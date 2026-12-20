@@ -16,7 +16,7 @@ Every repository gets one justfile at its root holding the eight **standard reci
 | `install`  | installs this checkout on this machine: `rake install`, a global npm install, `cargo install` into `~/.cargo/bin`, and so on |
 | `dev`      | starts the project locally: a web app's dev server, the checkout's own CLI with `*args`, or a library's console              |
 | `info`     | the one-line summary in bold, a blank line, then the longer description                                                      |
-| `homebrew` | prints the formula stanza (`url`, `sha256`, `version`, `license`, the install method) for tag `v<version>`; no casks         |
+| `homebrew` | prints the formula stanza (`url`, `version`, `sha256`, `license`, the install method) for tag `v<version>`; no casks         |
 
 ## 1. Detect the ecosystems
 
@@ -49,7 +49,7 @@ A recipe, an alias and an imported recipe all occupy a name: just refuses to par
 
 Sort each of the eight standard recipes into one **verdict**:
 
-- **missing**: nothing uses the name. Add the standard recipe.
+- **added**: nothing uses the name. Add the standard recipe.
 - **kept**: the name is taken and already does the standard job, in whatever words (`test: bundle exec rspec`, `ci: lint test-coverage`, `alias test := spec`). Leave it as it is.
 - **suffixed**: the name is taken for something else (`install` deploys to a staging box). Leave it as it is, add the standard recipe as `<name>-<tool>`, where `<tool>` names the primary ecosystem: `gem`, `npm` (or `pnpm`, `yarn`, `bun`), `cargo`, `uv`, `go`. So `install-gem`, `install-npm`, `install-cargo`, `dev-npm`, `info-cargo`. Tell the user about every clash. If the suffixed name is taken too, ask.
 
@@ -76,9 +76,20 @@ The private `default` makes a bare `just` list the recipes instead of running th
 For every recipe:
 
 - Take its body from the ecosystem's reference. Fill each `<placeholder>` with the real value read from the repository: the executable's name, the gem's require path.
-- Doc comment, per the `justfile-style` convention: a one-line recipe's comment is the command itself (`# cargo test {{ args }}`). Multi-line and shebang recipes get a short descriptive comment.
-- `test`, `lint` and `dev` take `*args` and pass them on, so `just test spec/foo_spec.rb:12` works.
+
+- Doc comment, per the `justfile-style` convention: a one-line recipe's comment is the command itself (`# cargo test "$@"`). Multi-line and shebang recipes get a short descriptive comment.
+
+- `test`, `lint` and `dev` take `*args`, carry the `[positional-arguments]` attribute and pass `"$@"`, so `just test spec/foo_spec.rb:12` works and `just dev "Harbour Station"` reaches the program as one argument. `{{ args }}` would split it at the space. The attribute is per recipe, so it changes nothing else in a merged file:
+
+  ```just
+  # bundle exec exe/ledgerline "$@"
+  [positional-arguments]
+  dev *args:
+      bundle exec exe/ledgerline "$@"
+  ```
+
 - Keep recipes short. Logic past a few lines goes in a shebang recipe (`#!/usr/bin/env bash` then `set -euo pipefail`). Reach for a script under `bin/` only when a recipe outgrows twenty lines.
+
 - A recipe that cannot apply (`install` in a web app that ships no package, `homebrew` for a library) still exists: it prints why on STDERR and exits 1.
 
 ### setup and the Brewfile

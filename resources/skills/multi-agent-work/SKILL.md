@@ -23,7 +23,7 @@ The project uses OpenLanes when its root has `.openlanes/config.yml`, or the leg
 
 ## 3. The build-review loop
 
-Read [`references/build-review-loop.md`](references/build-review-loop.md) before launching the first builder: model choice, both prompt templates, and how to idle, resume and stop agents.
+The `pr-review-cycle` skill owns what happens on each pull request: the implementer's and the reviewer's steps, the emoji review, and which labels each sets or removes. This section and its reference cover whom you launch and how you relay. Read [`references/build-review-loop.md`](references/build-review-loop.md) before launching the first builder: model choice, both briefs, and how to idle, resume and stop agents.
 
 ```mermaid
 flowchart LR
@@ -31,16 +31,16 @@ flowchart LR
   B --> R[Reviewer: review, labels]
   R -->|rejected| F[Builder: answer threads, fix, push]
   F --> R
-  R -->|approved or passed| C[Reviewer: rebase, force-with-lease, wait for CI]
-  C -->|red| F
-  C -->|green| M[Dispatcher: stop builder, merge, verify on main]
+  R -->|approved or passed| M[Reviewer, or you for a non-Claude reviewer: rebase, green CI, merge, verify]
+  M -->|red| F
+  M -->|merged| C[Dispatcher: stop builder, remove worktree]
 ```
 
 1. Create the task's worktree (section 4) and launch the **builder** on the cheapest model that can do the task, with a prompt written for that model. It builds, gets the checks green, opens the PR, reports the PR number, and waits.
-1. Launch the **reviewer** on Opus (Fable only once the user agrees). It reviews with `pr-review-toolkit:review-pr` in the emoji style its brief spells out, sets the labels, reports the verdict, and waits.
+1. Launch the **reviewer** on Opus (Fable only once the user agrees). It reviews and sets the labels. On `rejected` it reports and waits; on `approved` or `passed` it carries on to step 4 in the same run. A reviewer that is not a Claude Code sub-agent (Codex, Copilot, CodeRabbit) stops at its verdict, and you take step 4.
 1. **Rejected:** send the builder the review. It answers every comment, fixes, pushes, and reports. Send the reviewer back to re-review. Repeat until approved or passed.
-1. **Approved or passed:** the reviewer rebases the branch onto the default branch, pushes with `--force-with-lease --force-if-includes`, and waits for CI. Red goes back to step 3. Green: it reports the PR ready to merge, and exits.
-1. **You** stop the builder, merge the PR, verify the work reached the default branch, and remove the worktree.
+1. **Approved or passed:** the merger (`pr-review-cycle`, "Who merges") rebases the branch onto the default branch, pushes with a lease, waits for CI, merges and verifies the merge. Red CI goes back to step 3. On a `human-should-merge-this` PR whose risk is not clearly contained, it stops at green and you ask the user whether to merge.
+1. **You** stop the builder, check the merge verification, and remove the worktree.
 
 ## 4. Start every task in a fresh worktree
 
