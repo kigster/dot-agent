@@ -62,7 +62,7 @@ module Dot
         # @return [String]
         def missing_message(file)
           "no configuration at #{file}; run `dota checkout REPO` to fetch your profile " \
-            "or `dota generate NAME` to create one"
+            "or `dota generate NAME` to create one and publish it as a private repository"
         end
       end
     end
