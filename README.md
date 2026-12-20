@@ -212,7 +212,7 @@ Add `~/.agents/bin` to your `PATH`; `install` reminds you when it is missing. It
 | `$CODEX_HOME/AGENTS.md` (`~/.codex`)  | Codex                                                                                 |
 | `~/.config/AGENTS.md`                 | Amp, which ignores `XDG_CONFIG_HOME`                                                  |
 | `$XDG_CONFIG_HOME/opencode/AGENTS.md` | opencode                                                                              |
-| `$XDG_CONFIG_HOME/agents/AGENTS.md`   | the global path from [agents.md #91](https://github.com/agentsmd/agents.md/issues/91) |
+| `$XDG_CONFIG_HOME/agents/AGENTS.md`   | the path proposed in [agents.md #91](https://github.com/agentsmd/agents.md/issues/91) |
 
 Missing parent directories are created. A real file where a link goes is moved aside first, as `<name>.backup.on.<YYYY-MM-DD>`; earlier backups are never touched.
 
