@@ -11,12 +11,20 @@
 #   pr-reviews wait [--idle SECS] [--interval SECS] [--deadline EPOCH]
 #
 # `pending` derives everything from GitHub, so it holds no state between runs.
+# With no number it lists every open PR you authored: that is for a dispatcher
+# or a person answering their own PRs. A sub-agent in a review cycle always
+# passes its own PR number, or it takes on every other agent's PRs. Without a
+# number it surveys the first 100 open PRs; with more, the rest are not listed.
 # A comment, review body or thread reply is a reviewer's item when someone
 # else wrote it, or when it holds a finding: a line that opens with a review
 # emoji (🔴 🛑 🚫 🤔 👍) or a verdict (✅✅✅✅✅, ❌❌❌❌❌), after any
 # heading or list marker. Quoted lines ("> 🔴 ...") are not findings. The
 # content rule is what makes one login work for reviewer and implementer
-# alike; the author rule keeps a reviewer with its own login covered. Then:
+# alike; the author rule keeps a reviewer with its own login covered. On one
+# login, a reviewer's reply that rejects a rebuttal must open with the
+# finding's emoji, or it reads as an answer; one that accepts a rebuttal
+# carries no emoji, or it puts the thread back in the implementer's queue.
+# Then:
 #   - a thread needs a response when it is unresolved and its last comment is
 #     a reviewer's item;
 #   - a review body or conversation comment needs one when it is a reviewer's
@@ -30,14 +38,27 @@
 # "closed": a push to its branch would succeed and land where nobody looks.
 # A PR is "unreviewed" (and "reviewed": false) until it holds a reviewer's item.
 #
-# `wait` snapshots every item `pending` reports, then polls. It prints the
-# `pending` JSON and exits 0 as soon as an item appears that was not in the
-# snapshot, or exits 3 once --idle seconds (default 300) pass with nothing new
-# or --deadline (epoch seconds) is reached, whichever comes first.
+# `wait` snapshots every item a bare `pending` reports, then polls, so like a
+# bare `pending` it is for a dispatcher or a person, not for a sub-agent. It
+# prints the `pending` JSON and exits 0 as soon as an item appears that was not
+# in the snapshot, or exits 3 once --idle seconds (default 300) pass with
+# nothing new or --deadline (epoch seconds) is reached, whichever comes first.
+# It polls every --interval seconds (default 60), and only while a whole interval still
+# fits before the stop time: an --interval as long as the stop time, or a
+# --deadline already past, polls never and exits 3 at once. Every option takes
+# a whole number.
+#
+# Exit codes: 0 done, 2 usage, 3 `wait` saw nothing new, 4 the survey failed (a
+# `gh` call failed or the PR has more than 100 review threads; `gh`'s own error
+# is on STDERR). 4 is never "nothing to do": the reviews are unknown.
+# Reviews and conversation comments keep the newest 100, which is all the
+# status needs; review threads past 100 are refused with exit 4.
 
 # GraphQL variables ($t, $b) are meant literally inside single quotes.
 # shellcheck disable=SC2016
 set -euo pipefail
+# Without this, a failing command inside $(...) does not stop the script.
+shopt -s inherit_errexit
 
 # A stale GH_TOKEN shadows the keyring login and fails every call with 401.
 unset GH_TOKEN
@@ -53,13 +74,14 @@ query($owner: String!, $repo: String!, $number: Int!) {
     pullRequest(number: $number) {
       number title url state headRefName headRefOid isDraft reviewDecision
       author { login }
-      reviews(first: 100) {
+      reviews(last: 100) {
         nodes { id state body submittedAt url author { login __typename } }
       }
       comments(last: 100) {
         nodes { id databaseId body createdAt url author { login __typename } }
       }
-      reviewThreads(first: 100) {
+      reviewThreads(last: 100) {
+        pageInfo { hasPreviousPage }
         nodes {
           id isResolved isOutdated path line
           comments(last: 20) {
@@ -115,28 +137,43 @@ def answer: (.author.login // "") == $me and (finding | not);
   }
 JQ
 
-repo_coords() {
-  gh repo view --json owner,name -q '.owner.login + " " + .name'
+# Stops with exit 4. The reviews are unknown, so no caller may read this as
+# "nothing pending". `gh` has already printed its own error on STDERR.
+survey_failed() {
+  echo "pr-reviews: survey failed: $*" >&2
+  exit 4
+}
+
+# Exits 2 unless the file exists and has content.
+require_body_file() {
+  [[ -s $1 ]] || { echo "pr-reviews: empty body file: $1" >&2; exit 2; }
 }
 
 pending() {
-  local owner repo me numbers
-  read -r owner repo < <(repo_coords)
-  me=$(gh api user -q .login)
+  local coords owner repo me list raw n
+  local numbers=() summaries=()
+  coords=$(gh repo view --json owner,name -q '.owner.login + " " + .name') || survey_failed "gh repo view"
+  read -r owner repo <<<"$coords"
+  me=$(gh api user -q .login) || survey_failed "gh api user"
   if [[ $# -gt 0 ]]; then
     numbers=("$@")
   else
-    mapfile -t numbers < <(gh pr list --author @me --state open --limit 100 --json number -q '.[].number')
+    list=$(gh pr list --author @me --state open --limit 100 --json number -q '.[].number') || survey_failed "gh pr list"
+    [[ -z $list ]] || mapfile -t numbers <<<"$list"
   fi
   for n in "${numbers[@]}"; do
-    gh api graphql -f query="$PR_QUERY" -F owner="$owner" -F repo="$repo" -F number="$n" \
-      | jq --arg me "$me" "$SUMMARY"
-  done | jq -s '.'
+    raw=$(gh api graphql -f query="$PR_QUERY" -F owner="$owner" -F repo="$repo" -F number="$n") ||
+      survey_failed "gh api graphql for #$n"
+    [[ $(jq -r '.data.repository.pullRequest.reviewThreads.pageInfo.hasPreviousPage // false' <<<"$raw") == true ]] &&
+      survey_failed "#$n has more than 100 review threads, more than this survey reads"
+    summaries+=("$(jq --arg me "$me" "$SUMMARY" <<<"$raw")") || survey_failed "reading #$n"
+  done
+  printf '%s\n' "${summaries[@]}" | jq -s '.'
 }
 
 reply() {
   local thread=$1 body_file=$2
-  [[ -s $body_file ]] || { echo "pr-reviews: empty body file: $body_file" >&2; exit 2; }
+  require_body_file "$body_file"
   gh api graphql \
     -f query='mutation($t: ID!, $b: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $t, body: $b}) { comment { url } } }' \
     -F t="$thread" -F b=@"$body_file" \
@@ -159,24 +196,33 @@ fingerprints() {
       (.unanswered_comments[] | "\($n) comment \(.comment_id)")' | sort
 }
 
+# Takes the value of an option: a whole number, or a usage error.
+number_option() {
+  [[ $# -ge 2 && $2 =~ ^[0-9]+$ ]] || usage
+  echo "$2"
+}
+
 wait_for_reviews() {
   local idle=300 interval=60 deadline=0
   while [[ $# -gt 0 ]]; do
     case $1 in
-      --idle) idle=$2; shift 2 ;;
-      --interval) interval=$2; shift 2 ;;
-      --deadline) deadline=$2; shift 2 ;;
+      --idle) idle=$(number_option "$@"); shift 2 ;;
+      --interval) interval=$(number_option "$@"); shift 2 ;;
+      --deadline) deadline=$(number_option "$@"); shift 2 ;;
       *) usage ;;
     esac
   done
   local stop=$(( $(date +%s) + idle ))
   (( deadline > 0 && deadline < stop )) && stop=$deadline
-  local before now
-  before=$(pending | fingerprints)
+  local before now fresh
+  before=$(pending | fingerprints) || exit 4
   while (( $(date +%s) + interval <= stop )); do
     sleep "$interval"
-    now=$(pending)
-    if comm -13 <(echo "$before") <(echo "$now" | fingerprints) | grep -q .; then
+    now=$(pending) || exit 4
+    # Not `| grep -q .`: grep exits at the first line, and under pipefail the
+    # upstream SIGPIPE would then read as "nothing new".
+    fresh=$(comm -13 <(echo "$before") <(echo "$now" | fingerprints))
+    if [[ -n $fresh ]]; then
       echo "$now"
       return 0
     fi
@@ -189,7 +235,7 @@ case "${1:-}" in
   pending) shift; pending "$@" ;;
   reply) [[ $# -eq 3 ]] || usage; reply "$2" "$3" ;;
   resolve) [[ $# -eq 2 ]] || usage; resolve "$2" ;;
-  comment) [[ $# -eq 3 ]] || usage; gh pr comment "$2" --body-file "$3" ;;
+  comment) [[ $# -eq 3 ]] || usage; require_body_file "$3"; gh pr comment "$2" --body-file "$3" ;;
   wait) shift; wait_for_reviews "$@" ;;
   *) usage ;;
 esac
