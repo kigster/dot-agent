@@ -1,4 +1,4 @@
---title "dot-agent: keep a machine's coding agents, skills and plugins in sync"
+--title "Build a machine's coding agents, skills and plugins from one personal profile"
 --markup markdown
 --markup-provider redcarpet
 --readme README.md
@@ -6,6 +6,7 @@
 --protected
 --no-private
 lib/**/*.rb
+exe/*
 -
 LICENSE.txt
 CHANGELOG.md

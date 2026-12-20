@@ -16,7 +16,9 @@ jobs:
     name: Ruby ${{ matrix.ruby }}
     strategy:
       # The preview may fail for reasons of its own; it must not cancel the
-      # floor run, nor hide whether the floor run passed.
+      # floor run, nor hide whether the floor run passed. It still gates the
+      # merge: a red preview turns the check red, on purpose, so a break on the
+      # coming Ruby is seen before it ships.
       fail-fast: false
       matrix:
         # 4.0 is the gemspec's floor (required_ruby_version); '4.0' resolves to
@@ -26,7 +28,7 @@ jobs:
           - '4.1.0-preview1'
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Set up Ruby
@@ -48,7 +50,7 @@ jobs:
             echo "DOT_AGENT_FORBIDDEN=$RUNNER_TEMP/forbidden-identities.md" >> "$GITHUB_ENV"
           fi
       # The two commands `just ci` runs: lint, then the specs with coverage
-      # (the 95% floor lives in spec/spec_helper.rb). Only the floor entry,
+      # (the 95% floor lives in spec/spec_helper.rb and counts lines, not branches). Only the floor entry,
       # the first one, lints and enforces the floor: spec_helper.rb reads
       # COVERAGE by presence, so the variable must be unset, not empty, on the
       # preview, whose branch coverage may differ from the floor's.

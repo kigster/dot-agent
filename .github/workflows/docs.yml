@@ -1,7 +1,7 @@
 name: Docs
 
-# Builds the YARD site from .yardopts (the same one `rake doc` uses) and
-# publishes it to GitHub Pages: https://kigster.github.io/dot-agent/
+# Builds the YARD site from .yardopts (the file list and title `rake doc`
+# uses too) and publishes it to GitHub Pages: https://kigster.github.io/dot-agent/
 # Publishing needs Settings > Pages > Source set to "GitHub Actions".
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     name: Build YARD docs
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Set up Ruby
@@ -33,8 +33,7 @@ jobs:
           bundler-cache: true
       - name: Generate the YARD site
         run: bundle exec yard doc
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: doc
 
@@ -50,4 +49,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
