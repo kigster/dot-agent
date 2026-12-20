@@ -167,7 +167,7 @@ RSpec.describe Dot::Agent::Sources, "#tools" do
       it { expect { sources.tools("agents") }.to raise_error(Dot::Agent::ConfigError, /exists: must be a command line/) }
     end
 
-    describe "under -f, however the check answered" do
+    describe "under --reinstall, however the check answered" do
       let(:agents) { [{ "name" => "definitely-not-an-agent", "installer" => "exit 3", "exists" => "true" }] }
 
       before { despite_failures { sources.tools("agents", "install", reinstall: true) } }
