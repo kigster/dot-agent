@@ -21,7 +21,8 @@
   - `list`: every configured source, how it is narrowed, and what it installed. Reads only.
   - `agents [list|install|update] [NAME...]` and `executables ...`: report the entries of that block (the default), install what is missing (`--reinstall` reruns an installer for one already here), or run each `update:` line.
   - `examples`: print `configuration.example.yml`.
-  - `config edit`: open the profile's configuration in `$EDITOR`, then validate it.
+  - `checkout REPO`: clone the private profile repository into the profile directory.
+  - `configure [--with EDITOR]`: edit the profile's configuration, then validate it.
   - `config validate [FILE]`: check that file (default: the profile's) against `configuration.schema.json` and the installer's own checks.
 - Flags name their action: `--overwrite` replaces what is in `~/.agents` and repoints links aimed elsewhere; `--refetch` fetches every source again, atomically. There is no `--force`. `-n` / `--dry-run` works everywhere that writes.
 - `install` installs no executable on its own: `openlanes` and `agent-lock` are ordinary `executables:` entries in the profile.
@@ -46,6 +47,20 @@
 - Without a valid profile, `install` refuses and points at `generate`, before any side effect.
 - The profile's configuration decides everything installed: the gem's bundled skills, the profile's private ones, and every executable.
 - Sources are bundled (the gem's skills), remote (git or a command) or local (a path under the profile's `src/`). All of them install the same way: real files in `~/.agents`, then links into `~/.claude` and every agent's instructions file.
+
+## Checkout and configure
+
+- `checkout REPO` clones the private profile repository into the profile directory, through a scratch directory and one rename.
+- It runs git without a shell, as `git clone -- REPO DEST`, and rejects a `REPO` that starts with `-`.
+- It never writes over anything: a non-empty directory, a file or a symlink at the destination is refused. An empty directory is reused.
+- The directory is private to the user, mode 0700.
+- A clone that is not a profile (no `.dot-agent.yml`, or no `config/configuration.yml`) leaves nothing behind and exits 78.
+- It never touches credentials, and it redacts passwords in URLs it prints.
+- STDOUT stays empty.
+- `configure` opens the profile's `config/configuration.yml`. It is the command that edits the configuration.
+- Without `--with` it uses `$VISUAL`, then `$EDITOR`.
+- `--with` takes `vscode` (`code --wait`), `cursor` (`cursor --wait`), `vim`, `emacs` or `jetbrains`. `jetbrains` is the first of `rubymine`, `idea`, `webstorm` and `pycharm` found on `PATH`, run with `--wait`.
+- After the editor exits it validates the file with both validators (the JSON schema and the Ruby parser). An invalid file stays as edited, and the command exits 78.
 
 ## Global instructions
 
@@ -76,7 +91,8 @@
 - dry-cli with one abstract base command, `CLI::Command`, holding the shared flags and helpers. Deliverables go to STDOUT; progress goes to STDERR through `Reporter`, one glyph line per step.
 - Failures are exceptions, never result monads.
 - Specs follow the `ruby-rspec-conventions` skill: `subject` first, then `let`; no local or instance variables; nested `describe 'when ...'` blocks that override one `let` each; one-line `it { is_expected.to ... }` and `its(:attr)` from rspec-its; `described_class`, never the constant; `instance_double` over `double`; `expect { }` only for raises and changes.
-- SimpleCov enforces a 95% coverage floor.
+- SimpleCov enforces a 95% coverage floor on a whole-suite run, when `COVERAGE` is set (`just test-coverage`, CI). A single-spec run would always miss it.
+- `package_spec` reads the forbidden-names file from the owner's profile, or the one `DOT_AGENT_FORBIDDEN` names, and fails the build when the gem holds any of them.
 
 ## Tooling
 
