@@ -26,20 +26,20 @@ module Dot
       # @param paths [Paths]
       # @param reporter [Reporter]
       # @param dry_run [Boolean] say what would be copied, write nothing
-      # @param force [Boolean] replace what is already installed
+      # @param overwrite [Boolean] replace what is already installed
       # @param selection [Selection] which rows of the copy table this run covers
-      def initialize(paths:, reporter:, dry_run: false, force: false, selection: Selection.everything)
+      def initialize(paths:, reporter:, dry_run: false, overwrite: false, selection: Selection.everything)
         @paths = paths
         @reporter = reporter
         @dry_run = dry_run
-        @force = force
+        @overwrite = overwrite
         @selection = selection
-        @preflight = Preflight.new(paths:, reporter:, dry_run:, force:, selection:)
+        @preflight = Preflight.new(paths:, reporter:, dry_run:, overwrite:, selection:)
       end
 
       # @return [Summary] what was copied, left alone, skipped and refused
       # @raise [NotBuilt] when the sources build produced no skills
-      # @raise [LinkedHome] when ~/.agents is a symlink and force is off
+      # @raise [LinkedHome] when ~/.agents is a symlink and overwrite is off
       # @raise [Error] when a file cannot be copied
       def call
         preflight.require_built!
@@ -48,7 +48,7 @@ module Dot
         table = Table.for(paths)
         provenance = Provenance.load(paths.agents, labels: table.map(&:label))
         FileUtils.mkdir_p(paths.agents) unless dry_run
-        placer = Placer.new(agents: paths.agents, reporter:, dry_run:, force:, provenance:)
+        placer = Placer.new(agents: paths.agents, reporter:, dry_run:, overwrite:, provenance:)
         summary = table.select { selection.include?(it.part) }.sum(Summary.zero) { placer.call(it) }
         footer(summary)
         summary
@@ -69,7 +69,7 @@ module Dot
       attr_reader :dry_run
 
       # @return [Boolean]
-      attr_reader :force
+      attr_reader :overwrite
 
       # @return [Selection]
       attr_reader :selection
@@ -91,7 +91,7 @@ module Dot
       def footer(summary)
         reporter.say
         reporter.say("  #{reporter.paint(summary.to_s, 1)}")
-        return unless summary.kept_anything? && !force
+        return unless summary.kept_anything? && !overwrite
 
         reporter.say
         reporter.say("  #{reporter.paint("Edited or hand-made items were left alone. Re-run with --overwrite to replace them; " \
