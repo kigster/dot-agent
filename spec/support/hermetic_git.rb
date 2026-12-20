@@ -11,7 +11,7 @@ require "open3"
 # So every call here ignores the global and system configuration, never
 # prompts, signs nothing, runs no hook, and commits as a fictional author.
 # `git` raises when git fails, so a seed that did not happen cannot turn an
-# example into a pass that tests nothing. `spec/support/hermetic_git_spec.rb`
+# example into a pass that tests nothing. `spec/hermetic_git_spec.rb`
 # fails the build when a spec runs git any other way.
 module HermeticGit
   # The git that was first on PATH when the specs loaded: a spec may put a

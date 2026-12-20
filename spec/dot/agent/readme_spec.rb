@@ -4,7 +4,7 @@ require_relative "../../support/readme_guide"
 
 # The README is the guide the product is built to. Its Usage table and its
 # shell examples must name only commands that dispatch, and every command that
-# dispatches must be in the table.
+# dispatches must be in the table, in the order `dota --help` lists them.
 RSpec.describe "the README's commands", type: :aruba do
   # @return [Array<String>] the names the help under `command` lists, or the subcommands it names
   def listed_by(command)
@@ -24,7 +24,7 @@ RSpec.describe "the README's commands", type: :aruba do
 
   it { expect(documented).not_to be_empty }
   it { expect(documented).to include("config validate", "install", "completion") }
-  it { expect(documented).to match_array(registered) }
+  it { expect(documented).to eq(registered) }
   it { expect(in_shell_blocks).to include("install", "checkout", "generate", "completion") }
   it { expect(registered).to include(*in_shell_blocks) }
 

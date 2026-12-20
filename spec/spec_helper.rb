@@ -57,6 +57,13 @@ require "tmpdir"
 # than by accident, differently, on each machine.
 ENV["NO_COLOR"] = "1"
 
+# A second layer under `HermeticGit`: whatever git a spec starts, even one that
+# bypasses the helper, ignores the developer's global and system configuration
+# (signing keys, hooks, `insteadOf` rewrites). An example that needs an identity
+# sets its own through the helper.
+ENV["GIT_CONFIG_GLOBAL"] ||= File::NULL
+ENV["GIT_CONFIG_NOSYSTEM"] = "1"
+
 require "stringio"
 
 $stderr = StringIO.new

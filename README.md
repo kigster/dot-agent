@@ -81,8 +81,8 @@ dota install
 | `dota list`                      | Show every source, how it is narrowed, and what it installed                                                  |
 | `dota agents [VERB] [NAME…]`     | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line        |
 | `dota executables [VERB] […]`    | The same, for the `executables:` block                                                                        |
-| `dota config validate [FILE]`    | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks            |
 | `dota examples`                  | Print the example configuration                                                                               |
+| `dota config validate [FILE]`    | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks            |
 | `dota version`                   | Print the version                                                                                             |
 | `dota completion bash\|zsh`      | Print a shell completion script                                                                               |
 | `dota checkout REPO`             | Clone your private profile repository into the profile directory                                              |
