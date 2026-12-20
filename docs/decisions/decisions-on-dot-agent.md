@@ -7,7 +7,7 @@
 - The gem's floor is Ruby 4.0, which dry-cli-help and dry-cli-ui need. Its runtime dependencies are ordinary gemspec dependencies.
 - Everything the gem installs lives under `resources/` and ships inside the gem: `skills/`, `config/AGENTS.md` (the generic half of `~/.agents/AGENTS.md`), `bin/` (the helper scripts), `profile/` (the template `generate` copies), and the configuration template and schema.
 - The working tree (`.sources/`, `skills/`, `plugins/`) is built under `~/.local/share/dot-agent`, then copied into `~/.agents`.
-- `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` move each directory, for development and for specs.
+- `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` move each directory, for development and for specs; `CODEX_HOME` and `XDG_CONFIG_HOME` move the agents' own directories.
 - The version is a literal in `lib/dot/agent/version.rb`.
 
 ## Command line
@@ -80,7 +80,7 @@
 ## Global instructions
 
 - The installed file is `~/.agents/AGENTS.md`: the generic instructions plus the profile's additions. A profile section whose heading matches a generic one replaces it, with a warning.
-- There is no standard global path yet ([agents.md #91](https://github.com/agentsmd/agents.md/issues/91)); each agent reads its own, so each gets a relative symlink:
+- Each agent reads its own global instructions path, so each gets a relative symlink. The last one below is the path proposed in [agents.md #91](https://github.com/agentsmd/agents.md/issues/91), which is closed as completed; linking it costs nothing and covers an agent that adopts it:
   - `~/AGENTS.md`, `~/.claude/CLAUDE.md`
   - `$CODEX_HOME/AGENTS.md` (default `~/.codex`)
   - `~/.config/AGENTS.md` (Amp, which reads `$HOME/.config` and ignores `XDG_CONFIG_HOME`)
@@ -89,7 +89,7 @@
 - `--overwrite` saves an installed `~/.agents/AGENTS.md` that differs from the shipped one aside, dated, before replacing it. Copier and linker share one backup naming, `BackupName`.
 - An `AGENTS.md` still exactly as an earlier `install` wrote it is updated when the profile's half changes. An edited one is a conflict.
 - `-n` shows every link, even before `~/.agents` exists.
-- Every path comes from one `Paths` value built from the environment (`DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR`, `DOT_AGENT_RESOURCES`), so nothing below the CLI reads `ENV` or `Dir.home`.
+- Every path comes from one `Paths` value built from the environment (`DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR`, `DOT_AGENT_RESOURCES`, `CODEX_HOME`, `XDG_CONFIG_HOME`) and `Dir.home`, so nothing below the CLI reads `ENV` or `Dir.home`.
 - `pr-review-labels`, `setup-worktree`, `create-worktree` and `create-branch-name` stay standalone, ship in the gem, and `install` copies them to `~/.agents/bin`. `pr-review-labels` stays standard-library only and runs on Ruby 2.6.
 
 ## Configuration
@@ -107,7 +107,7 @@
 - Failures are exceptions, never result monads.
 - Specs follow the `ruby-rspec-conventions` skill: `subject` first, then `let`; no local or instance variables; nested `describe 'when ...'` blocks that override one `let` each; one-line `it { is_expected.to ... }` and `its(:attr)` from rspec-its; `described_class`, never the constant; `instance_double` over `double`; `expect { }` only for raises and changes.
 - SimpleCov enforces a 95% coverage floor on a whole-suite run, when `COVERAGE` is set (`just test-coverage`, CI). A single-spec run would always miss it.
-- `package_spec` reads the forbidden-names file from the owner's profile, or the one `DOT_AGENT_FORBIDDEN` names, and fails the build when the gem holds any of them.
+- `package_spec` reads the installed copy of the owner's forbidden-identities file, `~/.agents/context/forbidden-identities.md`, or the file `DOT_AGENT_FORBIDDEN` names, and fails the build when the gem holds any name or address in it. It skips when there is no such file.
 
 ## Tooling
 

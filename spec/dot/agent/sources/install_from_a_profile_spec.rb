@@ -102,7 +102,7 @@ RSpec.describe Dot::Agent::Sources, "#install from a profile" do
     before do
       sources.install
       FileUtils.mv(repo, "#{repo}-moved")
-      sources.install(force: true)
+      sources.install(refetch: true)
     end
 
     it("keeps the links") { expect(installed_skills).to eq(%w[alpha beta notes]) }
@@ -126,7 +126,7 @@ RSpec.describe Dot::Agent::Sources, "#install from a profile" do
       sources.install
       write_skill(File.join(repo, "skills", "gamma"))
       commit(repo)
-      sources.install(force: true)
+      sources.install(refetch: true)
     end
 
     it { expect(installed_skills).to eq(%w[alpha beta gamma notes]) }

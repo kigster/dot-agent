@@ -14,15 +14,15 @@ module Dot
         # @param runner [Runner]
         # @param configuration [Configuration] already read and checked
         # @param dry_run [Boolean]
-        # @param force [Boolean] fetch every source again, replacing each checkout only once its replacement is complete
+        # @param refetch [Boolean] fetch every source again, replacing each checkout only once its replacement is complete
         # @param executables [Boolean] false runs no installer of any kind
-        def initialize(paths:, reporter:, runner:, configuration:, dry_run:, force:, executables:)
+        def initialize(paths:, reporter:, runner:, configuration:, dry_run:, refetch:, executables:)
           @paths = paths
           @reporter = reporter
           @runner = runner
           @configuration = configuration
           @dry_run = dry_run
-          @force = force
+          @refetch = refetch
           @executables = executables
           @labels = Labels.new(work: paths.work, home: paths.home)
         end
@@ -77,7 +77,7 @@ module Dot
         attr_reader :dry_run
 
         # @return [Boolean]
-        attr_reader :force
+        attr_reader :refetch
 
         # @return [Boolean]
         attr_reader :executables
@@ -98,7 +98,7 @@ module Dot
         # @return [void]
         def tools
           if executables
-            Toolbox.new(reporter:, runner:, dry_run:, force:).install_all(configuration)
+            Toolbox.new(reporter:, runner:, dry_run:, reinstall: refetch).install_all(configuration)
           else
             reporter.say
             reporter.note("no installer runs (--no-executables, or refresh): agents: and executables: left alone, command sources not run")
@@ -206,7 +206,7 @@ module Dot
 
           checkout = checkout_for(source)
           return placement.place(checkout) if checkout.origin
-          return unless fetcher.fetch(checkout, refetch: force)
+          return unless fetcher.fetch(checkout, refetch:)
 
           manifest.checkouts[source.name] = true unless dry_run
           placement.place(checkout)

@@ -9,12 +9,12 @@ module Dot
         # @param reporter [Reporter]
         # @param runner [Runner]
         # @param dry_run [Boolean]
-        # @param force [Boolean] run the installer even for one already here
-        def initialize(reporter:, runner:, dry_run:, force:)
+        # @param reinstall [Boolean] run the installer even for one already here
+        def initialize(reporter:, runner:, dry_run:, reinstall:)
           @reporter = reporter
           @runner = runner
           @dry_run = dry_run
-          @force = force
+          @reinstall = reinstall
           @failures = []
         end
 
@@ -73,7 +73,7 @@ module Dot
         attr_reader :dry_run
 
         # @return [Boolean]
-        attr_reader :force
+        attr_reader :reinstall
 
         # @param kind [String]
         # @return [void]
@@ -88,14 +88,14 @@ module Dot
         # @return [void]
         def reconcile_one(kind, tool, installing:)
           here = tool.installed?(runner)
-          return reporter.ok("#{tool.name} #{reporter.paint(tool.evidence(runner), 2)}") if here && !force
+          return reporter.ok("#{tool.name} #{reporter.paint(tool.evidence(runner), 2)}") if here && !reinstall
 
           state = here ? "already installed" : "not installed"
           return reporter.note("#{tool.name} #{state}, and no installer: to run") unless tool.installer
           return reporter.note("#{tool.name} #{state} — `dota #{kind} install #{tool.name}` runs: #{tool.installer}") unless installing
           return reporter.note("#{tool.name} would run: #{tool.installer}") if dry_run
 
-          again = force && here ? reporter.paint(" (reinstalling)", 33) : ""
+          again = reinstall && here ? reporter.paint(" (reinstalling)", 33) : ""
           reporter.say("  #{reporter.paint("·", 2)} #{tool.name}#{again}: #{tool.installer}")
           status = runner.shell(tool.installer)
           return reporter.ok("#{tool.name} installed") if status.success?
