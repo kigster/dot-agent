@@ -14,14 +14,24 @@ RSpec.describe Dot::Agent do
     its(:superclass) { is_expected.to eq(StandardError) }
   end
 
+  # The executable runs the Launcher in this process, which ends in Kernel.exit.
   describe "exe/dota" do
     subject(:run_executable) { load executable_path }
 
     let(:executable_path) { File.expand_path("../../exe/dota", __dir__) }
-    let(:expected_banner) { /\Adot-agent #{Regexp.escape(described_class::VERSION)}: / }
 
-    describe "when run without arguments" do
-      it { expect { run_executable }.to output(expected_banner).to_stdout }
+    before { stub_const("ARGV", ["version"]) }
+
+    it "prints the version and exits with status 0" do
+      expect { run_executable }
+        .to output("#{described_class::VERSION}\n").to_stdout
+        .and raise_error(an_instance_of(SystemExit).and(have_attributes(status: 0)))
     end
+  end
+
+  describe "the library loader" do
+    subject { described_class.constants }
+
+    it { is_expected.to include(:Launcher, :Paths, :Selection, :CLI) }
   end
 end

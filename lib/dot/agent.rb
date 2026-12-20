@@ -1,14 +1,22 @@
 # frozen_string_literal: true
 
-require_relative "agent/version"
+require "dry/cli"
+require "dry/cli/help"
+require "dry/cli/ui"
+require "dry/cli/autocomplete/command"
+require "zeitwerk"
 
 # Namespace for the dot-agent gem.
 module Dot
-  # Synchronizes the configuration of AI coding agents (skills, plugins,
-  # sub-agents and instructions under ~/.agents, ~/.claude and ~/.codex)
-  # across machines.
+  # The dot-agent gem: one command line, `dota`, that a human runs to create
+  # and manage a machine's agentic environment: coding agents, skills,
+  # plugins and instructions under ~/.agents, ~/.claude and ~/.codex.
   module Agent
-    # Base class for every error dot-agent raises.
-    class Error < StandardError; end
   end
 end
+
+loader = Zeitwerk::Loader.for_gem_extension(Dot)
+loader.inflector.inflect("cli" => "CLI")
+# Named after the gem so `require "dot-agent"` works; it defines no constant.
+loader.ignore(File.expand_path("../dot-agent.rb", __dir__))
+loader.setup

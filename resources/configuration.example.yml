@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=./configuration.schema.json
+#
+# The configuration a curated profile starts with. `dota generate`
+# offers each source below by name, and the executables as one question.
+# CONFIGURATION.md documents every key.
+
+# The coding agents themselves, e.g.:
+#   - name: claude
+#     exists: command -v claude
+#     installer: curl -fsSL https://claude.ai/install.sh | bash
+agents: []
+
+executables:
+  - name: openlanes
+    exists: command -v openlanes
+    installer: gem install openlanes -N
+  - name: agent-lock
+    exists: command -v alock
+    installer: gem install agent-lock -N
+
+sources:
+  # The skills that ship with dot-agent. Narrow them with include_skills or
+  # exclude_skills, or delete the source to install none of them.
+  - name: bundled
+    type: skills
+    bundled: true
+
+  # Google Cloud data skills (BigQuery, dbt, Data Lineage, database onboarding, CI/CD design); widen or drop the filter.
+  - name: google-cloud-data
+    type: skills
+    repo: https://github.com/google/skills
+    path: skills/cloud
+    include_skills: /\A(bigquery-|dbt-|datalineage-|cloud-databases-onboarding\z|google-cicd-pipeline-design\z)/
+
+  # Skills and plugin bundles you check into the profile itself.
+  - name: private-skills
+    type: skills
+    local: src/skills
+  - name: private-plugins
+    type: plugins
+    local: src/plugins

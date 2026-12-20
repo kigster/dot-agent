@@ -28,7 +28,11 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
-      - name: Run the default task
-        run: bundle exec rake
+      # The two commands `just ci` runs: lint, then the specs with coverage
+      # (the 95% floor lives in spec/spec_helper.rb).
       - name: Lint
         run: bundle exec rubocop
+      - name: Run the specs with coverage
+        run: bundle exec rspec
+        env:
+          COVERAGE: 'true'

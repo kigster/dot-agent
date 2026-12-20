@@ -23,15 +23,26 @@ Gem::Specification.new do |spec|
   spec.metadata["changelog_uri"] = "https://github.com/kigster/dot-agent/blob/main/CHANGELOG.md"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  # Ships the files tracked by git, minus development-only ones.
-  gemspec = File.basename(__FILE__)
+  # Only what runs or gets installed: the library, the executable, and
+  # resources/, which holds everything copied into ~/.agents. A skill's evals/
+  # (test prompts and fixture repositories) stay in the repository.
   spec.files = IO.popen(%w[git ls-files -z], chdir: __dir__, err: IO::NULL) do |ls|
-    ls.readlines("\x0", chomp: true).reject do |f|
-      (f == gemspec) ||
-        f.start_with?(*%w[bin/ Gemfile .gitignore .rspec .ruby-version spec/ .github/ .rubocop.yml])
+    ls.readlines("\x0", chomp: true).select do |f|
+      next false if f.match?(%r{\Aresources/skills/[^/]+/evals/})
+
+      f.start_with?("lib/", "exe/", "resources/") || %w[README.md LICENSE.txt CHANGELOG.md].include?(f)
     end
   end
   spec.bindir = "exe"
-  spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
+  spec.executables = ["dota"]
   spec.require_paths = ["lib"]
+
+  spec.add_dependency "dry-cli", "~> 1.4"
+  spec.add_dependency "dry-cli-autocomplete", "~> 0.6"
+  spec.add_dependency "dry-cli-help", "~> 0.6"
+  spec.add_dependency "dry-cli-ui", "~> 0.7"
+  spec.add_dependency "inquirex", "~> 0.12.1"
+  spec.add_dependency "json_schemer", "~> 2.5"
+  spec.add_dependency "tty-prompt", "~> 0.23"
+  spec.add_dependency "zeitwerk", "~> 2.8"
 end

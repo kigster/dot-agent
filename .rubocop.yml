@@ -1,7 +1,6 @@
-# Relaxed Ruby Style (https://relaxed.ruby.style) as the base layer,
-# with the rake and rspec plugins on top.
-inherit_gem:
-  relaxed-rubocop: .rubocop.yml
+inherit_from:
+  - .rubocop-relaxed.yml
+  - .rubocop_todo.yml
 
 plugins:
   - rubocop-rake
@@ -9,4 +8,40 @@ plugins:
 
 AllCops:
   NewCops: enable
+  TargetRubyVersion: 4.0
   SuggestExtensions: false
+  Exclude:
+    - "pkg/**/*"
+    - "tmp/**/*"
+    - "vendor/**/*"
+    - "coverage/**/*"
+    - "plugins/**/*"
+    - "plugins-disabled/**/*"
+    - "skills/**/*"
+    - "resources/skills/**/*"
+    - ".sources/**/*"
+    - "workflow/**/*"
+    - "bin/pr-review-labels" # a link to exe/pr-review-labels
+
+# pr-review-labels is copied alone into ~/.agents/bin and run by macOS's
+# /usr/bin/ruby 2.6: no hash shorthand, no endless methods, and Struct needs
+# keyword_init.
+Style/HashSyntax:
+  Exclude:
+    - "exe/pr-review-labels"
+Style/RedundantStructKeywordInit:
+  Exclude:
+    - "exe/pr-review-labels"
+Style/ArgumentsForwarding:
+  Exclude:
+    - "exe/pr-review-labels"
+
+# Every string in this repo is double-quoted (relaxed.ruby.style leaves
+# Style/StringLiterals off); quotes inside an interpolation match the rest.
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+
+# Named after the gem, so `require "dot-agent"` and Bundler.require work.
+Naming/FileName:
+  Exclude:
+    - "lib/dot-agent.rb"
