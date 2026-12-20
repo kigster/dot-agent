@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../../support/readme_commands"
+require_relative "../../support/readme_guide"
 
 # The README is the guide the product is built to. Its Usage table and its
 # shell examples must name only commands that dispatch, and every command that
@@ -19,8 +19,8 @@ RSpec.describe "the README's commands", type: :aruba do
   let(:registered) do
     listed_by("dota --help").flat_map { |name| groups.include?(name) ? listed_by("dota #{name} --help").map { |sub| "#{name} #{sub}" } : [name] }
   end
-  let(:documented) { ReadmeCommands.usage_rows(groups:).map { it.join(" ") } }
-  let(:in_shell_blocks) { ReadmeCommands.shell_commands(groups:).map { it.join(" ") } }
+  let(:documented) { ReadmeGuide.usage_rows(groups:).map { it.join(" ") } }
+  let(:in_shell_blocks) { ReadmeGuide.shell_commands(groups:).map { it.join(" ") } }
 
   it { expect(documented).not_to be_empty }
   it { expect(documented).to include("config validate", "install", "completion") }
@@ -28,7 +28,7 @@ RSpec.describe "the README's commands", type: :aruba do
   it { expect(in_shell_blocks).to include("install", "checkout", "generate", "completion") }
   it { expect(registered).to include(*in_shell_blocks) }
 
-  ReadmeCommands.usage_rows(groups: %w[config]).map { it.join(" ") }.each do |words|
+  ReadmeGuide.usage_rows(groups: %w[config]).map { it.join(" ") }.each do |words|
     describe "dota #{words}" do
       subject(:command) { last_command_started }
 

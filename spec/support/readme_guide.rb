@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
-# What the README says `dota` can do, read back out of it: the commands in the
-# Usage table, and every command word in the fenced shell blocks. The README
-# is the guide for the product, so a spec compares these lists with the
-# registry instead of trusting two hand-kept copies to agree.
-module ReadmeCommands
+# What the README promises, read back out of it: the commands in the Usage
+# table, every command word in the fenced shell blocks, and the links the
+# Instructions table names. The README is the guide for the product, so a spec
+# compares these lists with the product instead of trusting two hand-kept
+# copies to agree.
+module ReadmeGuide
   # @return [String] the README at the repository root
   PATH = File.expand_path("../../README.md", __dir__)
 
@@ -16,6 +17,9 @@ module ReadmeCommands
 
   # @return [Regexp] the word after `dota` where a command is being run, not mentioned
   INVOCATION = /(?:\A|\s|\$\()dota\s+(?<word>[a-z][a-z-]*)(?:\s+(?<next_word>[a-z][a-z-]*))?/
+
+  # @return [Regexp] a row of the Instructions table: the link, first in backticks
+  LINK_ROW = /\A\|\s*`(?<link>[^`]+AGENTS\.md|[^`]+CLAUDE\.md)`/
 
   module_function
 
@@ -29,6 +33,13 @@ module ReadmeCommands
   # @return [Array<Array<String>>] the distinct command words of every `dota` call in a shell block
   def shell_commands(groups:)
     File.read(PATH).scan(FENCE).flatten.flat_map { it.lines.flat_map { |line| invocations(line, groups:) } }.uniq
+  end
+
+  # @return [Array<String>] the instruction links of the Instructions table, as written:
+  #   `~/AGENTS.md`, `$CODEX_HOME/AGENTS.md` and so on
+  def instruction_links
+    section = File.read(PATH)[/^### Instructions\n(.*?)(?=^## )/m, 1]
+    section.lines.filter_map { LINK_ROW.match(it)&.[](:link) }
   end
 
   # @param text [String] a table cell such as `generate [OPTIONS]`, `config validate [FILE]`, `completion bash\|zsh`
