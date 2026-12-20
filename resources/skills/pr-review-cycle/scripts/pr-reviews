@@ -10,17 +10,25 @@
 #   pr-reviews comment <PR> <body-file>
 #   pr-reviews wait [--idle SECS] [--interval SECS] [--deadline EPOCH]
 #
-# `pending` derives everything from GitHub, so it holds no state between runs:
+# `pending` derives everything from GitHub, so it holds no state between runs.
+# A comment, review body or thread reply is a reviewer's item when someone
+# else wrote it, or when it holds a finding: a line that opens with a review
+# emoji (🔴 🛑 🚫 🤔 👍) or a verdict (✅✅✅✅✅, ❌❌❌❌❌), after any
+# heading or list marker. Quoted lines ("> 🔴 ...") are not findings. The
+# content rule is what makes one login work for reviewer and implementer
+# alike; the author rule keeps a reviewer with its own login covered. Then:
 #   - a thread needs a response when it is unresolved and its last comment is
-#     not ours;
-#   - a review body or conversation comment needs one when someone else posted
-#     it after our latest conversation comment.
-# Bot notices that a review did not happen ("Review limit reached", "Review
-# skipped") are not reviews: they need no answer and do not count as one.
+#     a reviewer's item;
+#   - a review body or conversation comment needs one when it is a reviewer's
+#     item posted after our latest answer, a conversation comment of ours
+#     that holds no finding.
+# A bot's notice that no review happened ("Review limit reached", "Review
+# skipped", Copilot's "insufficient remaining quota") is not a review: it
+# needs no answer and does not count as one. Only a Bot author's comment can
+# be a notice, so a person quoting the phrase is still a reviewer.
 # A PR named on the command line that is no longer open reports "merged" or
 # "closed": a push to its branch would succeed and land where nobody looks.
-# A PR is "unreviewed" when nobody else has reviewed, commented or opened a
-# thread on it yet.
+# A PR is "unreviewed" (and "reviewed": false) until it holds a reviewer's item.
 #
 # `wait` snapshots every item `pending` reports, then polls. It prints the
 # `pending` JSON and exits 0 as soon as an item appears that was not in the
@@ -46,16 +54,16 @@ query($owner: String!, $repo: String!, $number: Int!) {
       number title url state headRefName headRefOid isDraft reviewDecision
       author { login }
       reviews(first: 100) {
-        nodes { id state body submittedAt url author { login } }
+        nodes { id state body submittedAt url author { login __typename } }
       }
       comments(last: 100) {
-        nodes { id databaseId body createdAt url author { login } }
+        nodes { id databaseId body createdAt url author { login __typename } }
       }
       reviewThreads(first: 100) {
         nodes {
           id isResolved isOutdated path line
           comments(last: 20) {
-            nodes { databaseId body createdAt url author { login } }
+            nodes { databaseId body createdAt url author { login __typename } }
           }
         }
       }
@@ -66,32 +74,37 @@ GRAPHQL
 
 # Reduces one pullRequest object to what an agent acts on.
 read -r -d '' SUMMARY <<'JQ' || true
-def notice: (.body // "") | test("Review limit reached|Review skipped");
+def finding: (.body // "") | split("\n")
+  | any(test("^[\\s#*-]*(🔴|🛑|🚫|🤔|👍|✅✅✅✅✅|❌❌❌❌❌)"));
+def notice: (.author.__typename // "") == "Bot"
+  and ((.body // "") | test("Review limit reached|Review skipped|insufficient remaining quota"));
+def reviewer_item: (notice | not) and ((.author.login // "") != $me or finding);
+def answer: (.author.login // "") == $me and (finding | not);
 .data.repository.pullRequest as $pr
-| ([$pr.comments.nodes[] | select(.author.login == $me) | .createdAt] | max // "") as $answered_at
+| ([$pr.comments.nodes[] | select(answer) | .createdAt] | max // "") as $answered_at
 | ([$pr.reviewThreads.nodes[]
     | select(.isResolved | not)
-    | select(.comments.nodes[-1].author.login != $me)
+    | select(.comments.nodes | length > 0)
+    | select(.comments.nodes[-1] | reviewer_item)
     | {
         thread_id: .id, path, line, outdated: .isOutdated,
         url: .comments.nodes[0].url,
         conversation: [.comments.nodes[] | {author: .author.login, body, at: .createdAt}]
       }]) as $threads
 | ([$pr.reviews.nodes[]
-    | select(.author.login != $me and (.body | length) > 0 and .submittedAt > $answered_at)
-    | select(notice | not)
+    | select(reviewer_item and (.body | length) > 0 and .submittedAt > $answered_at)
     | {review_id: .id, author: .author.login, state, body, url, at: .submittedAt}]) as $reviews
 | ([$pr.comments.nodes[]
-    | select(.author.login != $me and .createdAt > $answered_at)
-    | select(notice | not)
+    | select(reviewer_item and .createdAt > $answered_at)
     | {comment_id: .id, author: .author.login, body, url, at: .createdAt}]) as $comments
 | ([$pr.reviews.nodes[], $pr.comments.nodes[], $pr.reviewThreads.nodes[].comments.nodes[]]
-    | map(select(.author.login != $me and (notice | not))) | length) as $outside
+    | map(select(reviewer_item)) | length) as $outside
 | {
     number: $pr.number, title: $pr.title, url: $pr.url,
     branch: $pr.headRefName, head: $pr.headRefOid, draft: $pr.isDraft,
     review_decision: $pr.reviewDecision,
     state: $pr.state,
+    reviewed: ($outside > 0),
     status: (if $pr.state != "OPEN" then ($pr.state | ascii_downcase)
              elif $outside == 0 then "unreviewed"
              elif ($threads + $reviews + $comments | length) > 0 then "needs-response"
