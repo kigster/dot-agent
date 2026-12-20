@@ -27,6 +27,7 @@ module Dot
         end
       end
 
+      register "checkout", Checkout
       register "configure", Configure
       register "list", List
       register "agents", Agents
