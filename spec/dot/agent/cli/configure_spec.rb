@@ -19,13 +19,17 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
   let(:flags) { "" }
   let(:replacement) { nil }
   let(:status) { 0 }
+  let(:signal) { nil }
+  # Anything a group needs done to the home after it is set up and before the command runs.
+  let(:prepare) { nil }
 
   before do
     install_profile(home, profile_config) if profile_config
-    installed.each { install_editor(it, replacement:, status:) }
+    installed.each { install_editor(it, replacement:, status:, signal:) }
     FileUtils.mkdir_p(scripts_dir)
     { "HOME" => home, "XDG_CONFIG_HOME" => File.join(home, ".config"), "PATH" => scripts_dir,
       "VISUAL" => visual, "EDITOR" => editor }.each { |name, value| set_environment_variable(name, value) }
+    prepare
     run_command_and_stop("dota configure #{flags}", fail_on_error: false)
   end
 
@@ -64,6 +68,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
       let(:installed) { [] }
 
       it { is_expected.to have_exit_status(64) }
+      it { expect(command.stdout).to eq("") }
       it { expect(command.stderr).to include("rubymine", "idea", "webstorm", "pycharm", "Command-line Launcher") }
     end
   end
@@ -73,6 +78,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:installed) { %w[vim] }
 
     it { is_expected.to have_exit_status(64) }
+    it { expect(command.stdout).to eq("") }
     it { expect(command.stderr).to include("`code` is not on PATH", "Shell Command: Install 'code'") }
   end
 
@@ -81,6 +87,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:installed) { [] }
 
     it { is_expected.to have_exit_status(64) }
+    it { expect(command.stdout).to eq("") }
     it { expect(command.stderr).to include("`emacs` is not on PATH") }
     it { expect(command.stderr).not_to include("Install") }
   end
@@ -89,6 +96,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:flags) { "--with nano" }
 
     it { is_expected.to have_exit_status(64) }
+    it { expect(command.stdout).to eq("") }
     it { expect(command.stderr).to include('"nano"', "vscode, cursor, vim, emacs, jetbrains") }
     it { expect(arguments_of("vim")).to be_nil }
   end
@@ -117,6 +125,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
 
     describe "when neither is set" do
       it { is_expected.to have_exit_status(64) }
+      it { expect(command.stdout).to eq("") }
       it { expect(command.stderr).to include("set $VISUAL or $EDITOR, or pass --with") }
     end
 
@@ -124,37 +133,92 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
       let(:editor) { "vim 'oops" }
 
       it { is_expected.to have_exit_status(64) }
-      it { expect(command.stderr).to include("cannot read the editor command") }
+      it { expect(command.stdout).to eq("") }
+      it { expect(command.stderr).to include("cannot read $EDITOR") }
     end
 
     describe "when the program is not installed" do
       let(:editor) { "nonexistent-editor" }
 
       it { is_expected.to have_exit_status(64) }
-      it { expect(command.stderr).to include("cannot run nonexistent-editor") }
+      it { expect(command.stdout).to eq("") }
+      it { expect(command.stderr).to include("$EDITOR names \"nonexistent-editor\"", "not an executable on PATH") }
     end
-  end
-
-  describe "when there is no profile" do
-    let(:profile_config) { nil }
-    let(:flags) { "--with vim" }
-
-    it { is_expected.to have_exit_status(78) }
-    it { expect(command.stderr).to include("no configuration at", "dota checkout REPO", "dota generate NAME") }
-    it { expect(arguments_of("vim")).to be_nil }
   end
 
   describe "--profile DIR" do
     let(:other_profile) { expand_path("elsewhere") }
     let(:flags) { "--with vim --profile #{other_profile}" }
 
-    before do
+    let(:prepare) do
       FileUtils.mkdir_p(File.join(other_profile, "config"))
+      File.write(File.join(other_profile, ".dot-agent.yml"), "schema_version: 1\ntype: personal-profile\n")
       File.write(File.join(other_profile, "config", "configuration.yml"), valid_config)
-      run_command_and_stop("dota configure #{flags}", fail_on_error: false)
     end
 
     it { expect(arguments_of("vim")).to eq([File.join(other_profile, "config", "configuration.yml")]) }
+  end
+
+  describe "when the profile exists without a configuration" do
+    let(:flags) { "--with vim" }
+
+    let(:prepare) { FileUtils.rm(config_file) }
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(command.stderr).to include("no configuration at ~/.config/dot-agent/profile/config/configuration.yml") }
+    it { expect(command.stdout).to eq("") }
+    it { expect(arguments_of("vim")).to be_nil }
+  end
+
+  describe "when there is no profile at all" do
+    let(:profile_config) { nil }
+    let(:flags) { "--with vim" }
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(command.stdout).to eq("") }
+    it { expect(command.stderr).to include("no profile at ~/.config/dot-agent/profile", "dota generate") }
+    it { expect(arguments_of("vim")).to be_nil }
+  end
+
+  describe "when the directory is not marked as a profile" do
+    let(:flags) { "--with vim" }
+    let(:prepare) { FileUtils.rm(File.join(home, ".config", "dot-agent", "profile", ".dot-agent.yml")) }
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(command.stdout).to eq("") }
+    it { expect(command.stderr).to include("is not a dot-agent profile", ".dot-agent.yml") }
+    it { expect(arguments_of("vim")).to be_nil }
+  end
+
+  describe "when the edit leaves a file the schema accepts and the installer refuses" do
+    let(:flags) { "--with vim" }
+    let(:replacement) do
+      "sources:\n  - name: bad\n    type: skills\n    repo: git@example.com:x.git\n    include_skills: \"/(unclosed/\"\n"
+    end
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(command.stdout).to eq("") }
+    it { expect(command.stderr).to include("not a valid regular expression", "stays as you edited it") }
+    it { expect(File.read(config_file)).to eq(replacement) }
+  end
+
+  describe "when the edit leaves a YAML syntax error" do
+    let(:flags) { "--with vim" }
+    let(:replacement) { "sources: [unclosed\n" }
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(command.stderr).to include("is not valid YAML", "stays as you edited it") }
+    it { expect(command.stdout).to eq("") }
+    it { expect(File.read(config_file)).to eq(replacement) }
+  end
+
+  describe "when the editor is interrupted" do
+    let(:flags) { "--with vim" }
+    let(:signal) { "INT" }
+
+    it { is_expected.to have_exit_status(130) }
+    it { expect(command.stderr).to include("interrupted while vim was open", "not validated") }
+    it { expect(command.stdout).to eq("") }
   end
 
   describe "when the edit makes the file invalid" do
@@ -162,6 +226,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:replacement) { invalid_config }
 
     it { is_expected.to have_exit_status(78) }
+    it { expect(command.stdout).to eq("") }
     it { expect(command.stderr).to include("breaks the schema", "stays as you edited it") }
     it { expect(File.read(config_file)).to eq(invalid_config) }
   end
@@ -180,6 +245,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:status) { 3 }
 
     it { is_expected.to have_exit_status(1) }
+    it { expect(command.stdout).to eq("") }
     it { expect(command.stderr).to include("vim exited with status 3", "not validated") }
     it { expect(command.stderr).not_to include("breaks the schema") }
   end
@@ -208,5 +274,6 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:installed) { [] }
 
     it { is_expected.to have_exit_status(64) }
+    it { expect(command.stdout).to eq("") }
   end
 end

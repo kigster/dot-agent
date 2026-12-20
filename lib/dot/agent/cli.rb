@@ -28,6 +28,9 @@ module Dot
       end
 
       register "configure", Configure
+      register "list", List
+      register "agents", Agents
+      register "executables", Executables
       register "install", Install
       register "refresh", Refresh
       register "version", Version, aliases: ["-V", "--version"]
