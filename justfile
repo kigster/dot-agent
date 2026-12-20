@@ -26,10 +26,10 @@ recipes:
 version:
     @echo {{ version }}
 
-# Create a personal profile, then open its configuration in $EDITOR
+# Create a personal profile, then open its configuration in an editor
 init:
     {{ rbenv }} exe/dota generate
-    {{ rbenv }} exe/dota config edit
+    {{ rbenv }} exe/dota configure
 
 # Install what the configuration lists into ~/.agents, then link it into ~/.claude
 install *args:

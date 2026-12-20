@@ -37,7 +37,7 @@ just ci                           # lint + test-coverage, what CI runs
 just lefthook                     # every pre-commit hook against the whole tree
 
 exe/dota --help                 # the CLI from the checkout
-just init                         # dota generate, then config edit
+just init                         # dota generate, then configure
 just doctor                       # dota install --dry-run
 just install                      # dota install
 just refresh                      # dota refresh
@@ -61,7 +61,7 @@ flowchart LR
 
 - **`exe/dota`** puts `lib/` on the load path (no Bundler, so a Gemfile in the user's directory cannot change which gems load) and calls `Dot::Agent::Launcher.new(ARGV).execute!`.
 - **`Launcher`** runs the dry-cli registry with injected streams, points `$stdin` at its own input for the run, maps `Dot::Agent::Error` subclasses to exit codes, and exits only through `kernel.exit`.
-- **`CLI`** (`lib/dot/agent/cli.rb`, commands under `cli/`): `install`, `refresh`, `generate`, `list`, `agents`, `executables`, `examples`, `config edit|validate`, `version`, `completion`. `agents` and `executables` share `CLI::Tools`. A command parses flags and calls library objects; it holds no logic of its own. Every command inherits `CLI::Command`, which adds `--profile`, `-v` and the `paths` and `reporter` helpers.
+- **`CLI`** (`lib/dot/agent/cli.rb`, commands under `cli/`): `install`, `refresh`, `generate`, `list`, `agents`, `executables`, `examples`, `configure`, `config validate`, `version`, `completion`. `agents` and `executables` share `CLI::Tools`. A command parses flags and calls library objects; it holds no logic of its own. Every command inherits `CLI::Command`, which adds `--profile`, `-v` and the `paths` and `reporter` helpers.
 - **`Generator`** (`generator.rb`, `generator/`): creates a profile from `resources/profile/`; `Questionnaire` derives its questions from `configuration.example.yml` and walks them with Inquirex.
 - **`Sources`** (`sources.rb`, `sources/`): finds the profile (`ConfigurationFile`, which refuses a missing profile before anything runs), reads and validates its configuration, installs agents and executables, clones or runs each source into `~/.local/share/dot-agent/.sources`, and builds `skills/` and `plugins/` there.
 - **`Selection`** (`selection.rb`): which parts a run covers, from `install --[no-]skills --[no-]plugins --[no-]agents-md`. Copier and Linker ask it `include?`; nothing else reads those flags.

@@ -71,19 +71,19 @@ dota install
 
 ## Usage
 
-| Command                       | What it does                                                                                                  |
-| :---------------------------- | :------------------------------------------------------------------------------------------------------------ |
-| `dota generate`               | Create a personal profile, a git repository holding the configuration `install` reads                         |
-| `dota install`                | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
-| `dota refresh`                | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                   |
-| `dota list`                   | Show every source, how it is narrowed, and what it installed                                                  |
-| `dota agents [VERB] [NAME…]`  | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line        |
-| `dota executables [VERB] […]` | The same, for the `executables:` block                                                                        |
-| `dota configure [--with EDITOR]` | Open the profile's configuration in your editor, then validate it                                          |
-| `dota config validate [FILE]` | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks            |
-| `dota examples`               | Print the example configuration                                                                               |
-| `dota version`                | Print the version                                                                                             |
-| `dota completion bash\|zsh`   | Print a shell completion script                                                                               |
+| Command                          | What it does                                                                                                  |
+| :------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| `dota generate`                  | Create a personal profile, a git repository holding the configuration `install` reads                         |
+| `dota install`                   | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
+| `dota refresh`                   | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                   |
+| `dota list`                      | Show every source, how it is narrowed, and what it installed                                                  |
+| `dota agents [VERB] [NAME…]`     | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line        |
+| `dota executables [VERB] […]`    | The same, for the `executables:` block                                                                        |
+| `dota configure [--with EDITOR]` | Open the profile's configuration in your editor, then validate it                                             |
+| `dota config validate [FILE]`    | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks            |
+| `dota examples`                  | Print the example configuration                                                                               |
+| `dota version`                   | Print the version                                                                                             |
+| `dota completion bash\|zsh`      | Print a shell completion script                                                                               |
 
 Every command that writes takes `-n` / `--dry-run`, and every command takes `--profile DIR`, `-v` (full backtrace on failure) and `--help`.
 

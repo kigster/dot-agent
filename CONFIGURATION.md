@@ -20,7 +20,7 @@ Without a profile, `install` stops before it installs, copies or links anything,
 
 ```bash
 dota generate                    # create a profile; see the README for its flows
-dota config edit                 # open the profile's configuration in $EDITOR, then validate it
+dota configure --with vscode     # open the profile's configuration in an editor, then validate it
 dota config validate             # check the profile's configuration with both validators
 dota config validate other.yml   # check any other file
 dota examples                    # print the example a curated profile starts with
