@@ -27,20 +27,20 @@ module Dot
         end
       end
 
-      register "checkout", Checkout
-      register "configure", Configure
+      register "generate", Generate
+      register "install", Install
+      register "refresh", Refresh
       register "list", List
       register "agents", Agents
       register "executables", Executables
-      register "install", Install
-      register "refresh", Refresh
-      register "generate", Generate
-      register "examples", Examples
       register "config" do |config|
         config.register "validate", Config::Validate
       end
+      register "examples", Examples
       register "version", Version, aliases: ["-V", "--version"]
       register "completion", Dry::CLI::Autocomplete::Command[self, program_name: "dota"]
+      register "checkout", Checkout
+      register "configure", Configure
     end
   end
 end
