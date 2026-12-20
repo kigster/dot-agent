@@ -1,6 +1,6 @@
 # The build-review loop
 
-One builder and one reviewer per pull request, both sub-agents, both resumable. You dispatch, relay and merge; they build and review.
+One builder and one reviewer per pull request, both sub-agents, both resumable. You dispatch and relay; the builder builds; the reviewer reviews. A Claude Code reviewer you spawned also merges; for any other reviewer (Codex, Copilot, CodeRabbit), you merge, following `pr-review-cycle`'s reviewer.md sections 3 and 4. Once the merge is verified, you remove the worktree.
 
 ## Choosing models
 
@@ -23,7 +23,7 @@ Write the prompt for the model that reads it:
 - Launch each agent with the Agent tool, `model` set explicitly and `run_in_background: true`. Record its id.
 - A sub-agent that has reported is idle: resume it with `SendMessage` to its id, carrying the new instructions.
 - `TaskStop` stops a running agent. An idle builder needs no stop: you simply never resume it.
-- A sub-agent can write only in the worktree your session is in, and a resumed one follows your session rather than the worktree it started in. So every agent run happens while you are in its task's worktree: the builder's first run and each resume, and the reviewer's review, re-reviews and rebase. Stay there until the report arrives, then move to the next. Agents for different worktrees run one after another, never side by side; tasks overlap only while their PRs wait on CI or the user. SKILL.md section 6 counts open tasks against the CPU cap.
+- A sub-agent can write only in the worktree your session is in, and a resumed one follows your session rather than the worktree it started in. So every agent run happens while you are in its task's worktree: the builder's first run and each resume, and the reviewer's review, re-reviews, rebase and merge. Stay there until the report arrives, then move to the next. Agents for different worktrees run one after another, never side by side; tasks overlap only while their PRs wait on CI or the user. SKILL.md section 6 counts open tasks against the CPU cap.
 - To move between worktrees, call `ExitWorktree` with `action: "keep"` first, then `EnterWorktree` with `path`. `EnterWorktree` accepts any path from `git worktree list` only on the first entry from the launch directory; from inside a worktree it refuses every `.worktrees/` path. Exit the same way before you remove a worktree.
 - Keep a ledger in the conversation, one row per task: branch, worktree, builder id and model, reviewer id and model, PR number, state.
 
@@ -41,81 +41,40 @@ Decisions already made: <docs/decisions/... path, or bullets>
 Work only in <worktree>, on branch <branch>. It exists and is seeded.
 Read the project's AGENTS.md (or CLAUDE.md) and follow it. Load these skills first:
 <the skills it lists>, <language conventions: ruby-conventions, ruby-rspec-conventions,
-python-conventions, markdown-conventions, as they apply>, agent-lock.
+python-conventions, markdown-conventions, as they apply>, agent-lock, pr-review-cycle.
 
-Before writing, claim the narrowest scope you will change, and release it when your files are on disk:
-  cd <worktree> && AGENT_ID=<builder AGENT_ID> alock acquire "<scope>" "<why>" -u redis://localhost:6379/0
-  cd <worktree> && AGENT_ID=<builder AGENT_ID> alock release "<scope>" -u redis://localhost:6379/0
-REFUSED means do not write there: report who holds it.
-
-To finish:
-1. <lint and test command> passes. Fix failures yourself.
-2. Atomic commits, imperative subjects of at most 50 characters, no AI attribution or co-author lines.
-3. Push with `git push -u origin HEAD` (the branch starts with no upstream), open the PR (the
-   /create-pr skill if installed, else `(unset GH_TOKEN; gh pr create --fill)`), and confirm it with
-   `(unset GH_TOKEN; gh pr view <n> --json state,commits)`.
-4. Reply with the PR number and URL, what changed, and the check results. Then stop.
-
-When you are resumed with a review: load pr-review-respond, answer every thread
-("Fixed in <sha>", or a rebuttal with evidence), get the checks green, push, add the
-review-addressed label, and reply the same way.
+You are the implementer of the pr-review-cycle skill: read its references/implementer.md.
+Your AGENT_ID signs every alock call; the checks are <lint and test command>.
+Build the task, then open the pull request as its section 1 says, report, and stop.
+When you are resumed with a review, answer it as its sections 2, 3 and 5 say, report, and stop.
 ```
 
 ## The reviewer's brief
 
 ```text
 You are <reviewer AGENT_ID>, the reviewer of <PR URL>. Branch <branch> is checked out at <worktree>;
-its base is <base>.
+its base is <base>. The checks are <lint and test command>.
 
-1. pr-review-labels <PR URL> start
-2. In <worktree>, run the pr-review-toolkit:review-pr skill with the aspects `code comments tests errors types`.
-   Never `simplify`: it edits code. Its agents scope by `git diff --name-only`, which is empty on a pushed
-   branch, so tell each of them the change is `git diff <base>...HEAD`.
-3. Post ONE review of type COMMENT. Every comment opens with 🔴 bug, 🛑 hazard, 🚫 rewrite,
-   🤔 could be better, or 👍 earned praise. Then a verdict comment: ✅✅✅✅✅, or ❌❌❌❌❌ while
-   any 🔴, 🛑 or 🚫 is open. Never approve, request changes or merge.
-4. pr-review-labels <PR URL> verdict approved|passed|rejected, then opsec ok|issue, then risk low|human.
-5. Reply with the verdict, the labels, and every 🔴, 🛑 and 🚫 with file:line. Then stop.
-
-When resumed after the builder's fixes: re-review the new commits and the open threads. Once nothing
-blocks, lift your own blocks: `pr-review-labels --clear-blocking <PR URL> verdict approved|passed`, and
-`pr-review-labels --clear-blocking <PR URL> opsec ok` if you had set opsec issue.
-
-Once the verdict is approved or passed:
-1. cd <worktree> && git fetch origin && git merge --ff-only origin/<branch>
-   This takes in commits pushed on GitHub (an applied suggestion, "Update branch"). If it fails,
-   reply with the error and stop.
-2. git rebase <base>. If it stops on conflicts, claim the conflicted files before editing them:
-     AGENT_ID=<reviewer AGENT_ID> alock acquire "<file>" "rebase conflict" -u redis://localhost:6379/0
-   (one call per file in `git diff --name-only --diff-filter=U`), resolve, `git rebase --continue`,
-   then release each file the same way with `alock release "<file>"`. Rerun <lint and test command>.
-3. git push --force-with-lease --force-if-includes origin <branch>
-   A rejection means someone pushed while you rebased: start again at step 1.
-4. (unset GH_TOKEN; gh pr checks <n> --watch)
-5. Red: reply with the failing checks and stop. Green: reply "PR #<n> is approved, rebased and
-   green: ready to merge", and finish.
+Load the pr-review-cycle skill and the agent-lock skill. You are the reviewer: read
+references/reviewer.md and follow it. Review and set the labels as its section 1 says.
+Rejected: report and stop. Approved or passed: in the same run, rebase, merge and verify as
+its sections 3 and 4 say, then report and stop. When resumed after the builder's fixes,
+re-review as its section 2 says, with the same two outcomes.
 ```
 
 ## Relaying
 
 - **Rejected, or CI red:** resume the builder with the reviewer's report and the PR URL. When it reports back, resume the reviewer. After three rounds on the same finding, bring the user in.
 
-- **Ready to merge:** the reviewer has exited. Stop the builder if it is running, then merge, with the repository's own merge method when it has one:
+- **Red CI after the reviewer's rebase:** resume the builder with the failing checks. Once it pushes the fix, resume the reviewer to re-review the new commits (reviewer.md section 2) before sections 3 and 4: a fix nobody reviewed never merges.
 
-  ```bash
-  (unset GH_TOKEN; gh pr merge <n> --squash)
-  ```
+- **Approved or passed, but the reviewer stopped before merging with nothing new to review** (a failed fast-forward, no checks after 5 minutes, a lease it lost): once the cause is dealt with, resume the reviewer to finish its sections 3 and 4.
 
-- **Verify it reached the default branch.** A squash rewrites hashes, so compare content, not commits:
+- **Waiting on the owner:** the merger stopped at green on a `human-should-merge-this` PR whose risk it could not call contained. Ask the user whether it may be merged, with the reviewer's reasons. On a yes, merge and verify as `pr-review-cycle`'s reviewer.md section 3 step 6 and section 4 say. Keep the worktree until the PR merges.
 
-  ```bash
-  (unset GH_TOKEN; gh pr view <n> --json state,baseRefName,mergeCommit)  # MERGED, into <base> without origin/
-  git -C <primary> fetch origin
-  set -o pipefail; git -C <primary> diff --name-only -z <base>...<branch> |
-    xargs -0 -r git -C <primary> -c core.quotePath=false diff --exit-code --stat <branch> <merge commit> --
-  ```
+- **Approved or passed by a reviewer that is not a Claude Code sub-agent:** you are the merger. Run `pr-review-cycle`'s reviewer.md sections 3 and 4 yourself, in the task's worktree.
 
-  The names travel NUL-separated, so spaces, emoji and other non-ASCII characters in a path survive. The last command exits 0 when every file the branch changed reached the default branch as the branch had it. A non-zero exit means they differ: stop and show the user its output.
+- **Merged:** the reviewer reports the merge verified on the default branch. Stop the builder if it is running. A verification that failed goes to the user with its output.
 
 - **Remove the worktree** once verified. Call `ExitWorktree` with `action: "keep"` if your session is in it. Record the branch tip in your report first:
 

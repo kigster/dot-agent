@@ -29,13 +29,15 @@ setup:
     if command -v brew >/dev/null; then brew bundle --no-upgrade; fi
     bundle install
 
-# bundle exec rubocop {{ args }}
+# bundle exec rubocop "$@"
+[positional-arguments]
 lint *args:
-    bundle exec rubocop {{ args }}
+    bundle exec rubocop "$@"
 
-# bundle exec rspec {{ args }}
+# bundle exec rspec "$@"
+[positional-arguments]
 test *args:
-    bundle exec rspec {{ args }}
+    bundle exec rspec "$@"
 
 # bundle exec rake install
 install:
@@ -53,7 +55,7 @@ install:
 | Rails   | `bin/dev` when it exists, otherwise `bin/rails server`                           |
 | Hanami  | `bundle exec hanami dev`                                                         |
 | Rack    | `bundle exec rackup`                                                             |
-| CLI     | `dev *args:` then `bundle exec exe/<cli> {{ args }}`                             |
+| CLI     | `[positional-arguments]` and `dev *args:`, then `bundle exec exe/<cli> "$@"`     |
 | Library | `bin/console` when it exists, otherwise `bundle exec irb -Ilib -r<require-path>` |
 
 The CLI runs `exe/<cli>` from the checkout, never the copy a `gem install` put on `PATH`. `<require-path>` is the file under `lib/` that the gem's users require: `lib/ledgerline.rb` gives `-rledgerline`.

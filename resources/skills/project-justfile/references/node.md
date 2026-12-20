@@ -34,9 +34,10 @@ setup:
     if command -v brew >/dev/null; then brew bundle --no-upgrade; fi
     npm ci
 
-# npm test -- {{ args }}
+# npm test -- "$@"
+[positional-arguments]
 test *args:
-    npm test -- {{ args }}
+    npm test -- "$@"
 
 # Pack this checkout and install the tarball globally
 install:
@@ -48,19 +49,19 @@ install:
 ```
 
 - `setup`: the install command from the table above.
-- `test`: `npm test -- {{ args }}`; `pnpm test {{ args }}`, `yarn test {{ args }}`, `bun run test {{ args }}`. Plain `bun test` runs Bun's own runner, not the `test` script.
-- `lint`: the `lint` script when there is one (`<pm> run lint {{ args }}`). Otherwise the configured tool: `npx eslint . {{ args }}` with an `eslint.config.*`, `npx biome check . {{ args }}` with a `biome.json`. Add `npx tsc --noEmit` on its own line when there is a `tsconfig.json` and the lint script does not type-check already. Nothing configured: check syntax with `for f in <bin and lib files>; do node --check "$f"; done`, say so in the report, and propose a linter.
+- `test`: `npm test -- "$@"`; `pnpm test "$@"`, `yarn test "$@"`, `bun run test "$@"`. Plain `bun test` runs Bun's own runner, not the `test` script.
+- `lint`: the `lint` script when there is one (`<pm> run lint "$@"`). Otherwise the configured tool: `npx eslint . "$@"` with an `eslint.config.*`, `npx biome check . "$@"` with a `biome.json`. Add `npx tsc --noEmit` on its own line when there is a `tsconfig.json` and the lint script does not type-check already. Nothing configured: check syntax with `for f in <bin and lib files>; do node --check "$f"; done`, say so in the report, and propose a linter.
 - `install`: `npm pack` builds what a registry install would get (it runs `prepare` and `prepack`), so the global copy does not depend on the checkout. Use `npm` whatever `<pm>` is: it ships with Node and needs no global-bin setup. An application that is not published (`"private": true`) has nothing to install: print that on STDERR and exit 1.
 
 ## dev
 
-| Kind    | Recipe body                                                                   |
-| ------- | ----------------------------------------------------------------------------- |
-| Web app | `<pm> run dev`                                                                |
-| CLI     | `dev *args:` then `node <bin path> {{ args }}`, the path from the `bin` field |
-| Library | `node --interactive --eval "globalThis.pkg = require('.')"`                   |
+| Kind    | Recipe body                                                                                           |
+| ------- | ----------------------------------------------------------------------------------------------------- |
+| Web app | `<pm> run dev`                                                                                        |
+| CLI     | `[positional-arguments]` and `dev *args:`, then `node <bin path> "$@"`, the path from the `bin` field |
+| Library | `node --interactive --eval "globalThis.pkg = require('.')"`                                           |
 
-When `bin` points at build output (`dist/cli.js`) that a `build` script produces, build first: `<pm> run build && node dist/cli.js {{ args }}`. When the CLI is TypeScript run straight from source, `npx tsx src/cli.ts {{ args }}`. Never call the bare command name: that finds the globally installed copy.
+When `bin` points at build output (`dist/cli.js`) that a `build` script produces, build first: `<pm> run build && node dist/cli.js "$@"`. When the CLI is TypeScript run straight from source, `npx tsx src/cli.ts "$@"`. Never call the bare command name: that finds the globally installed copy.
 
 ## Brewfile
 
