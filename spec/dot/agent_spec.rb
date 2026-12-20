@@ -14,10 +14,10 @@ RSpec.describe Dot::Agent do
     its(:superclass) { is_expected.to eq(StandardError) }
   end
 
-  describe "exe/dot-agent" do
+  describe "exe/dota" do
     subject(:run_executable) { load executable_path }
 
-    let(:executable_path) { File.expand_path("../../exe/dot-agent", __dir__) }
+    let(:executable_path) { File.expand_path("../../exe/dota", __dir__) }
     let(:expected_banner) { /\Adot-agent #{Regexp.escape(described_class::VERSION)}: / }
 
     describe "when run without arguments" do

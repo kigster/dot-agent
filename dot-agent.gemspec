@@ -12,11 +12,10 @@ Gem::Specification.new do |spec|
     dot-agent keeps the configuration of AI coding agents (Claude Code, Codex and
     others) in sync across machines: skills, plugins, sub-agents and instructions
     under ~/.agents, ~/.claude and ~/.codex, installed from a single YAML file.
-    It is the successor of the agent-sync gem.
   DESCRIPTION
   spec.homepage = "https://github.com/kigster/dot-agent"
   spec.license = "MIT"
-  spec.required_ruby_version = ">= 3.2.0"
+  spec.required_ruby_version = ">= 4.0"
 
   spec.metadata["allowed_push_host"] = "https://rubygems.org"
   spec.metadata["homepage_uri"] = spec.homepage

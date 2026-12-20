@@ -9,3 +9,5 @@
 
 # rspec failure tracking
 .rspec_status
+# Git worktrees made by create-worktree
+/.worktrees/
