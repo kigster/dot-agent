@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: ruby-cli-gem-no-justfile
+expected_outcome: |
+  A new justfile at the repository root starts with set shell := ["bash", "-euo", "pipefail", "-c"] and holds setup, test, lint, ci, install, dev, info and homebrew. ci depends on lint and then test. setup runs brew bundle --no-upgrade and bundle install, and a minimal Brewfile now exists. test runs bundle exec rspec and lint runs bundle exec rubocop. install runs rake install. dev passes its arguments to bundle exec exe/ledgerline, the checkout's executable. info prints the gemspec summary in bold (dropped under NO_COLOR), a blank line, then the gemspec description. homebrew reads version 0.3.1 and license MIT from the gemspec, the repository from git remote get-url origin, downloads the v0.3.1 tarball, and prints url, sha256, version, license and a Ruby gem install block, or fails on STDERR with a non-zero exit when the tag is not pushed. just --list parses the file, and the final report is a table of every recipe marked added.
+context:
+  scaffold_script: place-files.sh

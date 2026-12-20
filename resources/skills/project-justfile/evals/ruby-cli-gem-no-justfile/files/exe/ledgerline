@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative "../lib/ledgerline"
+
+Ledgerline.balances(ARGF.each_line).each do |account, total|
+  puts format("%<account>-20s %<total>10.2f", account:, total:)
+end

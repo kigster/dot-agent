@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: existing-justfile-install-clash
+expected_outcome: |
+  The existing justfile keeps its deploy_host variable, its alias t := test, its comments, its test recipe and its install recipe byte for byte, and gains no set shell line. Because install already means deploying to staging, the global npm install is added as install-npm, and the report names that clash. test is reported as kept, since it already runs the suite. The added recipes are setup (brew bundle --no-upgrade, then npm ci, with a minimal Brewfile created), lint, ci (depending on lint and test), install-npm (npm pack, then npm install --global of the tarball), dev (node bin/pathfinder.js with arguments passed through), info (the package.json description in bold, a blank line, then a longer description from the README) and homebrew (version 2.4.0 and license MIT from package.json, the v2.4.0 tarball, an npm install block). just --list parses the merged file, and the report is a table marking each recipe added, kept or suffixed.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,20 @@
+{
+  "name": "pathfinder-cli",
+  "version": "2.4.0",
+  "description": "Finds the shortest walking route between two stops on a city transit map.",
+  "license": "MIT",
+  "author": "Alan Turing <alan.turing@manchester.edu>",
+  "repository": "github:alan-turing/pathfinder-cli",
+  "type": "commonjs",
+  "main": "lib/index.js",
+  "bin": {
+    "pathfinder": "bin/pathfinder.js"
+  },
+  "files": ["bin", "lib"],
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

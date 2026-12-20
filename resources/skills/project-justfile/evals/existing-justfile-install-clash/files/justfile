@@ -1,0 +1,12 @@
+# The staging box `just install` copies the CLI onto
+deploy_host := "staging.local"
+
+alias t := test
+
+# node --test test/
+test:
+    node --test test/
+
+# Copy the CLI onto the staging box
+install:
+    ./scripts/deploy-local.sh {{ deploy_host }}
