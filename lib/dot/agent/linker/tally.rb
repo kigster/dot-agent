@@ -14,7 +14,7 @@ module Dot
 
         # Count one more outcome of the given kind.
         #
-        # @param key [Symbol] one of {Summary.members}
+        # @param key [Symbol] one of `Summary.members`
         # @return [Integer] the new count
         # @raise [KeyError] when key is not a Summary member, so a typo fails loudly
         def bump(key) = counts[key] = counts.fetch(key) + 1
