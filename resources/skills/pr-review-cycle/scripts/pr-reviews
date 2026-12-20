@@ -43,10 +43,10 @@
 # prints the `pending` JSON and exits 0 as soon as an item appears that was not
 # in the snapshot, or exits 3 once --idle seconds (default 300) pass with
 # nothing new or --deadline (epoch seconds) is reached, whichever comes first.
-# It polls every --interval seconds (default 60), and only while a whole interval still
-# fits before the stop time: an --interval as long as the stop time, or a
-# --deadline already past, polls never and exits 3 at once. Every option takes
-# a whole number.
+# It polls every --interval seconds (default 60), and only while a whole
+# interval still fits before the stop time: an --interval as long as the stop
+# time, or a --deadline already past, polls never and exits 3 at once. Every
+# option takes a whole number.
 #
 # Exit codes: 0 done, 2 usage, 3 `wait` saw nothing new, 4 the survey failed (a
 # `gh` call failed or the PR has more than 100 review threads; `gh`'s own error
