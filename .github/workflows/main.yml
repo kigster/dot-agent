@@ -28,6 +28,19 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
+      # Optional: the privacy gate in spec/dot/agent/package_spec.rb checks the
+      # built gem against a list of forbidden names and emails that cannot live
+      # in the repository. Store that list as the repository secret
+      # FORBIDDEN_IDENTITIES to enforce it here; without the secret (a fork's
+      # pull request has none) this step does nothing and the example skips.
+      - name: Write the forbidden identities list
+        env:
+          FORBIDDEN_IDENTITIES: ${{ secrets.FORBIDDEN_IDENTITIES }}
+        run: |
+          if [ -n "$FORBIDDEN_IDENTITIES" ]; then
+            printf '%s\n' "$FORBIDDEN_IDENTITIES" > "$RUNNER_TEMP/forbidden-identities.md"
+            echo "DOT_AGENT_FORBIDDEN=$RUNNER_TEMP/forbidden-identities.md" >> "$GITHUB_ENV"
+          fi
       # The two commands `just ci` runs: lint, then the specs with coverage
       # (the 95% floor lives in spec/spec_helper.rb).
       - name: Lint
