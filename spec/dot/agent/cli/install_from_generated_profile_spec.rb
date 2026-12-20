@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "open3"
 require "yaml"
 
 # The profile's own skills reach the machine the way every other source's do:
@@ -36,4 +37,37 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
   it { expect(File.symlink?(agents_skill) || File.symlink?(File.dirname(agents_skill))).to be(false) }
   it { expect(File.realpath(File.join(home, ".claude", "skills", "notes", "SKILL.md"))).to eq(File.realpath(agents_skill)) }
   it("installs none of the gem's skills") { expect(Dir.children(File.join(agents, "skills"))).to eq(%w[notes]) }
+
+  # The warning keeps a configuration tried on one machine from being mistaken
+  # for the one every machine pulls, so it needs a profile with a history.
+  describe "when the profile is committed" do
+    let(:git_identity) do
+      { "GIT_AUTHOR_NAME" => "Alan Turing", "GIT_AUTHOR_EMAIL" => "alan.turing@manchester.edu",
+        "GIT_COMMITTER_NAME" => "Alan Turing", "GIT_COMMITTER_EMAIL" => "alan.turing@manchester.edu" }
+    end
+    # The warning is drawn in a box that wraps it, so only its first words are matched.
+    let(:warning) { /configuration\.yml has uncommitted/ }
+
+    before do
+      Open3.capture2e(git_identity, "git", "-C", profile, "add", "--all")
+      Open3.capture2e(git_identity, "git", "-C", profile, "commit", "--quiet", "-m", "Start the profile")
+    end
+
+    describe "and its configuration is unchanged" do
+      before { run_command_and_stop("dota install --no-agents-md", fail_on_error: false) }
+
+      it { is_expected.to have_exit_status(0) }
+      it { is_expected.not_to have_output(warning) }
+    end
+
+    describe "and its configuration is edited" do
+      before do
+        File.write(File.join(profile, "config", "configuration.yml"), "# edited on this machine\n", mode: "a")
+        run_command_and_stop("dota install --no-agents-md", fail_on_error: false)
+      end
+
+      it { is_expected.to have_exit_status(0) }
+      it { is_expected.to have_output(warning) }
+    end
+  end
 end
