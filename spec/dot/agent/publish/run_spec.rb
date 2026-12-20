@@ -72,6 +72,20 @@ RSpec.describe Dot::Agent::Publish::Run do
     it { expect(err.string).to include("published the profile to alan-turing/config (private)") }
   end
 
+  describe "when the create fails and gh cannot say whether the repository exists" do
+    let(:remote) { nil }
+    let(:github_cli) do
+      instance_double(Dot::Agent::Publish::Gh, signed_in!: nil, login: "alan-turing", create: pushed,
+                                               create_arguments: %w[repo create alan-turing/config --private]).tap do |cli|
+        allow(cli).to receive(:exists?).and_invoke(->(_slug) { false }, ->(_slug) { raise Dot::Agent::ConfigError, "offline" })
+      end
+    end
+
+    it "falls back to the create command" do
+      expect { run }.to raise_error(Dot::Agent::ConfigError, %r{To retry: gh repo create alan-turing/config --private})
+    end
+  end
+
   describe "when a signal arrives before anything is published" do
     let(:committer) { instance_double(Dot::Agent::Publish::Committer, identity!: nil).tap { allow(it).to receive(:commit).and_raise(Interrupt) } }
 
