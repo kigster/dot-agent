@@ -23,7 +23,7 @@ Gem::Specification.new do |spec|
   spec.metadata["changelog_uri"] = "https://github.com/kigster/dot-agent/blob/main/CHANGELOG.md"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  # Only what runs or gets installed: the library, the executable, and
+  # Only what runs or gets installed: the library, the executables, and
   # resources/, which holds everything copied into ~/.agents. A skill's evals/
   # (test prompts and fixture repositories) stay in the repository.
   spec.files = IO.popen(%w[git ls-files -z], chdir: __dir__, err: IO::NULL) do |ls|
@@ -34,7 +34,7 @@ Gem::Specification.new do |spec|
     end
   end
   spec.bindir = "exe"
-  spec.executables = ["dota"]
+  spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
   spec.add_dependency "dry-cli", "~> 1.4"

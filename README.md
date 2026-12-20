@@ -57,7 +57,7 @@ dota install --dry-run     # see what it would do
 dota install               # do it
 ```
 
-The executable is `dota`.
+The command is `dota`. The gem also puts `pr-review-labels` on your `PATH`, a standalone helper that sets review-verdict labels on a pull request.
 
 On another machine, check out your profile instead of generating one:
 
@@ -224,7 +224,7 @@ Missing parent directories are created. A real file where a link goes is moved a
 | `resources/profile/`                  | The template `generate` copies into a new profile                             |
 | `resources/skills/`                   | Skills written for this setup, installed by a `bundled: true` source          |
 | `resources/bin/`                      | The helper scripts copied into `~/.agents/bin`                                |
-| `exe/pr-review-labels`                | The review-label script, also copied into `~/.agents/bin`                     |
+| `exe/pr-review-labels`                | The review-label script, installed on `PATH` and copied into `~/.agents/bin`  |
 | `resources/configuration.example.yml` | The example configuration, with its schema beside it                          |
 
 The gem is public and ships nothing personal: no one's instructions, context, private paths or email addresses. Personal material lives in a profile.

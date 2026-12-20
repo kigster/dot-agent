@@ -121,12 +121,12 @@ RSpec.describe "the packaged gem" do
 
   it { is_expected.to include(*shippable) }
 
-  it("ships only the library, the executable, resources and the top-level documents") do
+  it("ships only the library, the executables, resources and the top-level documents") do
     expect(files).to all(match(%r{\A((lib|exe|resources)/.+|README\.md|CHANGELOG\.md|LICENSE\.txt)\z}))
   end
 
-  it { is_expected.to include("exe/dota", "resources/config/AGENTS.md", "resources/configuration.example.yml") }
-  it { expect(PackagedGem.specification.executables).to eq(["dota"]) }
+  it { is_expected.to include("exe/dota", "exe/pr-review-labels", "resources/config/AGENTS.md", "resources/configuration.example.yml") }
+  it { expect(PackagedGem.specification.executables).to eq(%w[dota pr-review-labels]) }
   it { is_expected.to include("resources/profile/.dot-agent.yml", "resources/profile/config/AGENTS.md") }
   it("ships every skill in the repository") { is_expected.to include(*shippable.grep(%r{\Aresources/skills/[^/]+/SKILL\.md\z})) }
   it("ships every skill's references") { is_expected.to include(*shippable.grep(%r{\Aresources/skills/[^/]+/references/.+\.md\z})) }
