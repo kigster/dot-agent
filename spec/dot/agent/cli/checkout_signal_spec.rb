@@ -38,7 +38,8 @@ RSpec.describe "dota checkout, signalled" do # rubocop:disable RSpec/DescribeCla
 
   after do
     Process.kill("KILL", dota)
-  rescue Errno::ESRCH
+    Process.wait(dota)
+  rescue Errno::ESRCH, Errno::ECHILD
     nil
   end
 
@@ -48,6 +49,7 @@ RSpec.describe "dota checkout, signalled" do # rubocop:disable RSpec/DescribeCla
       expect(status.exitstatus).to eq(130)
       expect(stderr).to match(/\Adota: interrupted; nothing was written to #{Regexp.escape(profile)}\n\z/)
       expect(FakeGit.alive?(git_pid)).to be(false)
+      expect(FakeGit.survivors(root)).to be_empty
       expect(Dir.children(root)).to contain_exactly("fake-bin", "git.pid", "dota.err")
     end
   end
