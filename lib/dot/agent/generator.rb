@@ -189,7 +189,7 @@ module Dot
         reporter.say
         reporter.note("next: commit it, then edit and install from it")
         ["git -C #{dir} add -A && git -C #{dir} commit -m 'Start my dot-agent profile'",
-         "dota config edit#{flag}", "dota install#{flag} --dry-run", "dota install#{flag}"]
+         "dota configure#{flag}", "dota install#{flag} --dry-run", "dota install#{flag}"]
           .each { reporter.say("    #{it}") }
       end
     end

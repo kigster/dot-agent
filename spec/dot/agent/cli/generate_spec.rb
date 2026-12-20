@@ -45,6 +45,8 @@ RSpec.describe Dot::Agent::CLI::Generate, type: :aruba do
     it("keeps the schema copy out of git") { expect(File.read(File.join(profile, ".gitignore"))).to include("config/configuration.schema.json") }
     it { expect(instructions).to include("## Tools this profile installs", "alock acquire", "openlanes") }
     it { is_expected.to have_output(%r{created ~/\.config/dot-agent/profile}) }
+    it { is_expected.to have_output(/dota configure$/) }
+    it("names no config edit") { expect(command.output).not_to include("config edit") }
     it { is_expected.to have_output(/dota install --dry-run/) }
     it("names no --profile for the default location") { expect(command.output).not_to include("--profile") }
 
