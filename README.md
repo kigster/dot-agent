@@ -51,10 +51,11 @@ It belongs to a set of three gems:
 ```bash
 gem install dot-agent      # Ruby 4.0 or newer
 
-dota generate              # create your profile; asks which flow at a terminal
-dota configure --with vscode  # opens the configuration file, then validates it; also cursor, vim, emacs, jetbrains
-dota install --dry-run     # see what it would do
-dota install               # do it
+dota generate my-dot-agent-config   # creates the profile repository in the profile folder, then pushes it to your GitHub account
+                                    # as a private repository; pass another argument to override the remote
+dota configure --with vscode        # opens the configuration file, then validates it; also cursor, vim, emacs, jetbrains
+dota install --dry-run              # see what it would do
+dota install                        # do it
 ```
 
 The executable is `dota`.
@@ -73,7 +74,7 @@ dota install
 
 | Command                          | What it does                                                                                                  |
 | :------------------------------- | :------------------------------------------------------------------------------------------------------------ |
-| `dota generate`                  | Create a personal profile, a git repository holding the configuration `install` reads                         |
+| `dota generate [NAME [REMOTE]]`  | Create a personal profile; with NAME, publish it as a private repository                                      |
 | `dota checkout REPO`             | Clone your private profile repository into the profile directory                                              |
 | `dota install`                   | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
 | `dota refresh`                   | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                   |
@@ -108,7 +109,28 @@ dota generate -y                    # take each default instead of asking, for a
 dota generate -n                    # ask and check everything, write nothing
 ```
 
-`generate` never writes over anything: it refuses a destination that exists unless it is an empty directory. It creates the directory private to you (mode 0700), runs `git init`, and makes no commit. It copies none of the gem's skills; those install through the profile's `bundled: true` source.
+`generate` never writes over anything: it refuses a destination that exists unless it is an empty directory. It creates the directory private to you (mode 0700) and runs `git init`. Without a NAME it makes no commit and publishes nothing. It copies none of the gem's skills; those install through the profile's `bundled: true` source.
+
+#### Publishing it
+
+```bash
+dota generate my-dot-agent-config                  # a private repository under your GitHub account
+dota generate my-org/my-dot-agent-config           # under an organization you belong to
+dota generate my-dot-agent-config -y               # skip the question
+dota generate my-dot-agent-config -n               # print the plan; no commit, no network, no gh call
+dota generate my-dot-agent-config git@git.example.com:you/profile.git   # push there instead of GitHub
+```
+
+With a NAME, `generate` creates the profile, commits it (`Start my dot-agent profile`), shows what it is about to publish (the repository, that it is private, how many files, the branch) and asks YES or NO. On YES it runs `gh repo create OWNER/NAME --private --source DIR --remote origin --push`; given a REMOTE it skips `gh` and runs `git remote add origin REMOTE` and `git push -u origin HEAD`.
+
+- The repository is always private. There is no `--public`.
+- It needs the GitHub CLI, signed in (`gh auth login`). `dota` never asks for, reads or stores a token; `gh` and git use your own credentials. A REMOTE with a password or token in it is refused, as with `checkout`.
+- NAME is `name` or `owner/name`, letters, digits, `.`, `_` and `-`. It is checked, together with `gh`, git's identity and the repository's absence, before anything is written: a repository that already exists is refused with a pointer to `dota checkout`.
+- `-y` skips the question; with nobody at a terminal and no `-y` it exits 64. Answering NO exits 1 with `not published`: the profile stays committed in its directory, and the command that publishes it later is printed.
+- If creating or pushing fails after the commit, the profile and its commit stay where they are, the one command to retry is printed, and it exits 78. A signal (Ctrl-C, `kill`) stops `gh` or git, prints the same line and exits 130.
+- It never sets a git identity for you: with no `user.name` and `user.email`, it stops before writing and says how to set them.
+
+When it is done it prints the next steps: `dota configure`, `dota install --dry-run`, `dota install`, and on another machine `dota checkout URL`.
 
 On another machine, run `checkout` instead of `generate`:
 

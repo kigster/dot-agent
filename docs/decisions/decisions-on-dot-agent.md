@@ -15,7 +15,7 @@
 - Built per the `ruby-cli-tools` skill: dry-cli, dry-cli-help, dry-cli-autocomplete, dry-cli-ui, Zeitwerk, a `Launcher`, and an in-process Aruba suite. Specs run commands through the Launcher rather than spawning processes, so the suite stays fast.
 - A human runs these commands to create and manage the local agentic environment. Coding agents never run the gem afterwards.
 - Every command that sets up the agentic environment is a subcommand of `dota`:
-  - `generate`: create a personal profile, the private git repository whose `config/configuration.yml` every other command reads.
+  - `generate [NAME [REMOTE]]`: create a personal profile, the private git repository whose `config/configuration.yml` every other command reads; with NAME, also publish it.
   - `install`: assemble skills and plugins from the profile's configuration (`Sources`), copy them into `~/.agents` with every link resolved (`Copier`), then link `~/.agents` into `~/.claude` and every agent's instructions file to `~/.agents/AGENTS.md` (`Linker`).
   - `refresh`: `git pull` every source, copy the changed skills and plugins over the ones in `~/.agents`, and relink. Runs no agent, executable or command installers.
   - `list`: every configured source, how it is narrowed, and what it installed. Reads only.
@@ -47,6 +47,21 @@
 - Without a valid profile, `install` refuses and points at `generate`, before any side effect.
 - The profile's configuration decides everything installed: the gem's bundled skills, the profile's private ones, and every executable.
 - Sources are bundled (the gem's skills), remote (git or a command) or local (a path under the profile's `src/`). All of them install the same way: real files in `~/.agents`, then links into `~/.claude` and every agent's instructions file.
+
+## Publishing a generated profile
+
+- `generate NAME` creates the local profile, commits it (`Start my dot-agent profile`) and publishes it as a private repository. Without NAME it behaves as before: no commit, no push.
+- The flow on a first machine is `gem install dot-agent`, `dota generate my-dot-agent-config`, `dota configure --with vscode`, `dota install --dry-run`, `dota install`.
+- A repository is created through the `gh` CLI: `gh repo create OWNER/NAME --private --source DIR --remote origin --push`. NAME is `name` or `owner/name`.
+- A second argument REMOTE, a git address, skips `gh`: `git remote add origin REMOTE`, `git push -u origin HEAD`. REMOTE follows the rules of `checkout REPO`: no credentials, no leading `-`. REMOTE without NAME is a usage error.
+- The repository is always private. There is no `--public` flag.
+- dota never asks for, reads or stores a token. `gh` and git use the user's own credentials; `gh` must be installed and signed in, and a missing or signed-out `gh` is a usage error (64) that says to run `gh auth login`.
+- `generate NAME` confirms before it creates the repository and pushes. The question shows the repository, that it is private, the number of files and the branch. `-y` skips it; `-n` prints the plan and does nothing; no terminal and no `-y` is a usage error (64).
+- Answering NO exits 1 (`not published`), leaving the committed profile in place and printing the command that publishes it.
+- Before anything is written it checks NAME, the remote, the question, git's identity, `gh`, and that the repository does not exist. An existing repository is refused (exit 78) with a pointer to `dota checkout`.
+- A failure after the commit keeps the profile and its commit, prints the one command to retry and exits 78. A signal stops the child process, prints the same command and exits 130.
+- dota sets no git identity: with none configured it stops before writing and points at `git config`.
+- Every external command runs as an argument list, never through a shell, and anything printed masks credentials in URLs.
 
 ## Checkout and configure
 
