@@ -5,8 +5,7 @@ require "json"
 
 RSpec::Matchers.define_negated_matcher :not_change, :change unless RSpec::Matchers.method_defined?(:not_change)
 
-# Ported from the copy examples in spec/install_spec.rb, against the layout the
-# gem has now: shipped files under resources/, generated ones in a work dir.
+# Shipped files live under resources/, generated ones in a work dir.
 # Every example builds a real tree in a temp directory and asserts on disk.
 RSpec.describe Dot::Agent::Copier do
   subject(:summary) { copier.call }
@@ -700,8 +699,8 @@ RSpec.describe Dot::Agent::Copier do
     it { expect { summary }.to raise_error(Dot::Agent::Error, /could not copy .*gone/) }
   end
 
-  # ~/.agents being a link to a checkout is never replaced by a directory
-  # without --overwrite: doing it silently breaks a machine set up that way.
+  # A symlinked ~/.agents is never replaced by a directory without --overwrite,
+  # because the link may point at the only copy of what it holds.
   describe "when ~/.agents is a symlink" do
     before do
       FileUtils.mkdir_p([home, File.join(tmp, "checkout")])

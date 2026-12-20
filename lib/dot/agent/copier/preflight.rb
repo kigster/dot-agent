@@ -7,7 +7,7 @@ module Dot
     class Copier
       # The two checks that run before anything is copied, each of which can
       # stop the run: a sources build that produced no skills, and a ~/.agents
-      # that is still a symlink to a checkout.
+      # that is a symlink.
       class Preflight
         # Built by the sources build rather than shipped, and required: plugins/
         # can legitimately be absent, if nothing configured installs a bundle.
@@ -84,9 +84,8 @@ module Dot
         # @return [void]
         # @raise [LinkedHome]
         def refuse_link
-          explain("That is a link to a checkout, where this step installs a directory of copies.",
-                  "Replacing it with a real directory is what this step is for, but it",
-                  "is not something to do without meaning to: pass --overwrite.")
+          explain("~/.agents is a symlink, and this step installs a directory of real copies in its place.",
+                  "Replacing the link is not something to do without meaning to: pass --overwrite.")
           raise LinkedHome, "#{paths.agents} is a symlink to #{File.readlink(paths.agents)}"
         end
 
