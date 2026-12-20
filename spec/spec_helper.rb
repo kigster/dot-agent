@@ -22,7 +22,9 @@ SimpleCov.start do
   # need no separate exclusion.
   cover "lib/**/*.rb"
 
-  minimum_coverage 95
+  # The floor applies to a whole-suite run only (`just test-coverage`, CI):
+  # a run of one spec file loads a fraction of lib/ and would always fail it.
+  minimum_coverage 95 if ENV["COVERAGE"]
   enable_coverage :branch
 
   self.formatters = [
@@ -31,10 +33,16 @@ SimpleCov.start do
   ]
 end
 
+# The suite swaps $stderr for a StringIO below; SimpleCov reports a missed
+# minimum on $stderr, so the real one is put back before it speaks.
+REAL_STDERR = $stderr
+
 SimpleCov.at_exit do
+  $stderr = REAL_STDERR
   SimpleCov.result.format!
   puts "Coverage: #{SimpleCov.result.covered_percent.round(2)}%" # rubocop:disable RSpec/Output
-  FileUtils.mv("coverage/badge.svg", File.join(BADGE_DIR, "coverage_badge.svg"))
+  # The tracked badge describes the whole suite; a partial run must not rewrite it.
+  FileUtils.mv("coverage/badge.svg", File.join(BADGE_DIR, "coverage_badge.svg")) if ENV["COVERAGE"]
 end
 
 require "tmpdir"

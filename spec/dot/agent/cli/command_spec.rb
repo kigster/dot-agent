@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "fileutils"
+require "tmpdir"
+
 RSpec.describe Dot::Agent::CLI::Command do
   let(:probe) do
     Class.new(described_class) do
@@ -48,9 +51,30 @@ RSpec.describe Dot::Agent::CLI::Command do
   end
 
   describe "without --profile" do
+    let(:scratch_home) { Dir.mktmpdir("command-home-") }
+    let(:scratch_environment) { { "HOME" => scratch_home, "XDG_CONFIG_HOME" => xdg_config_home } }
+    let(:xdg_config_home) { nil }
+
+    # Dir.home and Paths.default read the process environment, so the example
+    # runs against a scratch home and puts the real values back afterwards.
+    around do |example|
+      saved = scratch_environment.keys.to_h { [it, ENV.fetch(it, nil)] }
+      scratch_environment.each { |name, value| ENV[name] = value }
+      example.run
+    ensure
+      saved.each { |name, value| ENV[name] = value }
+      FileUtils.rm_rf(scratch_home)
+    end
+
     before { run }
 
-    it { expect(stdout.string).to eq("#{Dot::Agent::Paths.default.profile}\n") }
+    it { expect(stdout.string).to eq("#{scratch_home}/.config/dot-agent/profile\n") }
+
+    describe "with XDG_CONFIG_HOME set" do
+      let(:xdg_config_home) { "/xdg-scratch" }
+
+      it { expect(stdout.string).to eq("/xdg-scratch/dot-agent/profile\n") }
+    end
   end
 
   describe "the reporter" do
