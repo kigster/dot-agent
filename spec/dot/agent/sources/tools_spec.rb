@@ -170,7 +170,7 @@ RSpec.describe Dot::Agent::Sources, "#tools" do
     describe "under -f, however the check answered" do
       let(:agents) { [{ "name" => "definitely-not-an-agent", "installer" => "exit 3", "exists" => "true" }] }
 
-      before { despite_failures { sources.tools("agents", "install", force: true) } }
+      before { despite_failures { sources.tools("agents", "install", reinstall: true) } }
 
       it("installs anyway") { expect(output).to include("(reinstalling)").and include("installer exited 3") }
     end

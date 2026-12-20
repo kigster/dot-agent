@@ -140,7 +140,7 @@ RSpec.describe Dot::Agent::Sources, "#install" do
   describe "an install under -f, which is what wipes .sources" do
     before do
       sources.install
-      sources.install(force: true)
+      sources.install(refetch: true)
     end
 
     it("runs it again") { expect(runs).to eq(2) }
@@ -250,7 +250,7 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     describe "when -f wipes .sources" do
       before do
         sources.install
-        sources.install(force: true, executables: false)
+        sources.install(refetch: true, executables: false)
       end
 
       it("keeps the command's output") { expect(installed_skills).to eq(%w[alpha beta]) }
@@ -260,7 +260,7 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     describe "when -f wipes .sources, and the next run has executables again" do
       before do
         sources.install
-        sources.install(force: true, executables: false)
+        sources.install(refetch: true, executables: false)
         sources.install
       end
 

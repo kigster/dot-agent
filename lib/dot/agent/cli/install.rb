@@ -54,7 +54,7 @@ module Dot
 
           if assemble?(options, selection)
             reporter.say(reporter.paint("Assembling skills and plugins", 1))
-            sources.install(dry_run:, force: options[:refetch], executables: options[:executables])
+            sources.install(dry_run:, refetch: options[:refetch], executables: options[:executables])
           else
             sources.check
           end
