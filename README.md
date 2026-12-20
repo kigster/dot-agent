@@ -7,13 +7,13 @@
 
 ## The problem
 
-Every coding agent keeps its own copy of the same things. Claude Code, Codex, Pi, Grok, Cursor and opencode each look for global instructions, skills and plugins in a different directory, and the skills worth having are scattered across dozens of git repositories and marketplaces. Installing them by hand works on one machine for one agent. On the second laptop, or the third agent, the copies drift: a skill is updated in one place and stale in another, nobody remembers which repository a skill came from, dropping a source leaves its skills behind, a script that syncs the directories overwrites the skill you edited, and your personal instructions end up mixed into tools you meant to share.
+Every coding agent keeps its own copy of the same things. Claude Code, Codex, Amp and opencode each look for global instructions, skills and plugins in a different directory, and the skills worth having are scattered across dozens of git repositories and marketplaces. Installing them by hand works on one machine for one agent. On the second laptop, or the third agent, the copies drift: a skill is updated in one place and stale in another, nobody remembers which repository a skill came from, dropping a source leaves its skills behind, a script that syncs the directories overwrites the skill you edited, and your personal instructions end up mixed into tools you meant to share.
 
 ## The solution
 
-`dot-agent` builds the whole agentic environment of a machine from one personal profile: a private git repository holding a single YAML configuration, your own instructions and context, and any skills you write yourself. `dota install` installs the coding agents and the executables they rely on, fetches every source the configuration names, keeps only the skills and plugins you selected, and copies them into `~/.agents` as real files with a record of where each came from. It then links every agent's instructions file to one `~/.agents/AGENTS.md`. Clone the profile on another machine, run `dota install`, and that machine matches. Anything you added to `~/.agents` by hand stays where it is.
+`dot-agent` builds the whole agentic environment of a machine from one personal profile: a private git repository holding a single YAML configuration, your own instructions and context, and any skills you write yourself. `dota install` installs the coding agents and the executables they rely on, fetches every source the configuration names, keeps only the skills and plugins you selected, and copies them into `~/.agents` as real files with a record of where each came from. It then links every agent's instructions file to one `~/.agents/AGENTS.md`. Clone the profile on another machine, run `dota install`, and that machine matches. Anything you added to `~/.agents` by hand is left alone; only `--overwrite` replaces it, after saving a copy.
 
-A source rarely needs to be installed whole. This extract from a profile's `config/configuration.yml` takes five families of skills from Google's repository, two skills from a Ruby marketplace for Claude only, and every skill the gem ships except one:
+A source rarely needs to be installed whole. This extract from a profile's `config/configuration.yml` takes three families of skills and two single skills from Google's repository, two skills from a Ruby marketplace for Claude only, and every skill the gem ships except one:
 
 ```yaml
 sources:
@@ -57,10 +57,12 @@ dota install --dry-run     # see what it would do
 dota install               # do it
 ```
 
+The executable is `dota`.
+
 On another machine, clone your profile instead of generating one:
 
 ```bash
-git clone git@github.com:you/my-agent-profile ~/.config/dot-agent/profile
+git clone git@github.com:you/my-agent-profile "${XDG_CONFIG_HOME:-$HOME/.config}/dot-agent/profile"
 dota install
 ```
 
@@ -142,7 +144,7 @@ dota install --no-executables # run no agent, executable or source installer
 
 ### Choosing what to install
 
-`--[no-]skills`, `--[no-]plugins` and `--[no-]agents-md` pick the parts of a run:
+Three flags, and only these three, pick the parts of a run: `--[no-]skills`, `--[no-]plugins` and `--[no-]agents-md`. The other `--no-*` flags of `install` skip a step and combine freely.
 
 | Flags                        | Installs                                       |
 | :--------------------------- | :--------------------------------------------- |
@@ -166,7 +168,7 @@ The configuration is the profile's `config/configuration.yml`, at `${XDG_CONFIG_
 - `executables:` everything else that should be on `PATH`.
 - `sources:` where skills and plugins come from: a repository, a command, a framework, the gem's own skills with `bundled: true`, or the profile's `src/` with `local:`.
 
-A source is narrowed with `include_skills`, `exclude_skills`, `include_plugins` and `exclude_plugins`, regular expressions matched against each name, and limited to particular agents with `agents:`.
+A source is narrowed with `include_skills`, `exclude_skills`, `include_plugins` and `exclude_plugins`: Ruby regular expressions matched against each name, so anchor them with `\A` and `\z` to match a whole name rather than part of one. A source is limited to particular agents with `agents:` or `exclude_agents:`, whose names are matched against the profile's `agents:` block. A source that no configured agent would read is skipped and reported, and what it installed before is removed.
 
 [CONFIGURATION.md](CONFIGURATION.md) documents every key. [`resources/configuration.example.yml`](resources/configuration.example.yml) is what a curated profile starts with, and `resources/configuration.schema.json` validates it in your editor and in `dota config validate`.
 
@@ -175,7 +177,7 @@ A source is narrowed with `include_skills`, `exclude_skills`, `include_plugins` 
 1. **Installs** every missing entry under `agents:` and `executables:`.
 1. **Assembles** every source into `~/.local/share/dot-agent`: clones or pulls it into `.sources/<name>` (or runs its command there), then builds `skills/` and `plugins/`, applying each source's filters. A `bundled` or `local` source is read in place, from the gem or the profile. A fetch runs in a scratch directory and replaces the previous checkout only once it succeeds.
 1. **Copies** that into `~/.agents`, with `AGENTS.md` (the gem's generic text, then the profile's), the profile's context files, and helper scripts in `~/.agents/bin`. Every symlink is resolved, so `~/.agents` holds real files and depends on nothing else. An item `dota` copied and nobody edited since is brought up to date with its source. Anything else, a skill you made by hand or a copy you edited, is left alone and reported; `--overwrite` saves it under `~/.agents/.backups/` and installs the source's copy.
-1. **Links** every agent's global instructions file to `~/.agents/AGENTS.md` (see [Instructions](#instructions)), and `~/.agents` into `~/.claude`. A real file or directory in `~/.claude` is never replaced; it is reported as a conflict and skipped.
+1. **Links** every agent's global instructions file to `~/.agents/AGENTS.md` (see [Instructions](#instructions)), and `~/.agents` into `~/.claude`. Where a folder link into `~/.claude` would go, a real file or directory is never replaced; it is reported as a conflict and skipped. Instruction files are handled differently: a real one is moved aside first, as the next section describes.
 
 Add `~/.agents/bin` to your `PATH`; `install` reminds you when it is missing. It holds:
 
@@ -190,14 +192,14 @@ Add `~/.agents/bin` to your `PATH`; `install` reminds you when it is missing. It
 
 `~/.agents/AGENTS.md` is the gem's generic `AGENTS.md` followed by the profile's `config/AGENTS.md`. A profile section whose heading matches a generic one replaces it, and `install` says which. Every agent reads the file through a relative symlink:
 
-| Link                                  | Read by                                                                                    |
-| :------------------------------------ | :----------------------------------------------------------------------------------------- |
-| `~/AGENTS.md`                         | the agents.md convention                                                                   |
-| `~/.claude/CLAUDE.md`                 | Claude Code                                                                                |
-| `$CODEX_HOME/AGENTS.md` (`~/.codex`)  | Codex                                                                                      |
-| `~/.config/AGENTS.md`                 | Amp, which ignores `XDG_CONFIG_HOME`                                                       |
-| `$XDG_CONFIG_HOME/opencode/AGENTS.md` | opencode                                                                                   |
-| `$XDG_CONFIG_HOME/agents/AGENTS.md`   | the proposed global path, [agents.md #91](https://github.com/agentsmd/agents.md/issues/91) |
+| Link                                  | Read by                                                                               |
+| :------------------------------------ | :------------------------------------------------------------------------------------ |
+| `~/AGENTS.md`                         | the agents.md convention                                                              |
+| `~/.claude/CLAUDE.md`                 | Claude Code                                                                           |
+| `$CODEX_HOME/AGENTS.md` (`~/.codex`)  | Codex                                                                                 |
+| `~/.config/AGENTS.md`                 | Amp, which ignores `XDG_CONFIG_HOME`                                                  |
+| `$XDG_CONFIG_HOME/opencode/AGENTS.md` | opencode                                                                              |
+| `$XDG_CONFIG_HOME/agents/AGENTS.md`   | the global path from [agents.md #91](https://github.com/agentsmd/agents.md/issues/91) |
 
 Missing parent directories are created. A real file where a link goes is moved aside first, as `<name>.backup.on.<YYYY-MM-DD>`; earlier backups are never touched.
 
@@ -211,16 +213,16 @@ Missing parent directories are created. A real file where a link goes is moved a
 | `resources/bin/`                      | The helper scripts copied into `~/.agents/bin`                                |
 | `resources/configuration.example.yml` | The example configuration, with its schema beside it                          |
 
-The gem is public and ships nothing personal: no instructions, context, names or paths of its author. Personal material lives in a profile.
+The gem is public and ships nothing personal: no one's instructions, context, private paths or email addresses. Personal material lives in a profile.
 
 ## Developing
 
 ```bash
 git clone https://github.com/kigster/dot-agent && cd dot-agent
 bundle install
-just test        # the suite, in-process
-just lint        # rubocop
-exe/dota -h      # the CLI from the checkout
+bundle exec rspec        # the suite, in-process
+bundle exec rubocop      # lint
+bundle exec exe/dota -h  # the CLI from the checkout
 ```
 
 Point `HOME`, `XDG_CONFIG_HOME`, `CODEX_HOME`, `DOT_AGENT_ROOT`, `AGENTS_DIR` and `CLAUDE_DIR` at scratch directories to try it without touching your own. [AGENTS.md](AGENTS.md) describes the architecture and conventions.
