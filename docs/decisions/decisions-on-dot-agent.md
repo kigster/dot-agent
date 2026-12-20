@@ -58,9 +58,11 @@
 - dota never asks for, reads or stores a token. `gh` and git use the user's own credentials; `gh` must be installed and signed in, and a missing or signed-out `gh` is a usage error (64) that says to run `gh auth login`.
 - `generate NAME` confirms before it creates the repository and pushes. The question shows the repository, that it is private, the number of files and the branch. `-y` skips it; `-n` prints the plan and does nothing; no terminal and no `-y` is a usage error (64).
 - Answering NO exits 1 (`not published`), leaving the committed profile in place and printing the command that publishes it.
-- Before anything is written it checks NAME, the remote, the question, git's identity, `gh`, and that the repository does not exist. An existing repository is refused (exit 78) with a pointer to `dota checkout`.
-- A failure after the commit keeps the profile and its commit, prints the one command to retry and exits 78. A signal stops the child process, prints the same command and exits 130.
-- dota sets no git identity: with none configured it stops before writing and points at `git config`.
+- Before anything is written it checks NAME (at most 100 characters, 39 for the owner), the remote, the question, git's identity, `gh`, and that the repository does not exist. An existing repository is refused (exit 78) with a pointer to `dota checkout`. `-n` runs the pure checks (NAME, REMOTE) and nothing else: no commit, no `gh`, no network.
+- A REMOTE that is a local path is made absolute before it is shown or used.
+- dota sets no git identity and accepts none that git would guess: it asks git with `user.useConfigOnly`, before writing and again inside the new repository, and with none configured it stops and points at `git config --global`.
+- A commit that git refuses (a hook, signing) removes the generated profile, so the same command can be run again. Only what the run made is removed.
+- A failure after the commit keeps the profile and its commit, prints the one command to retry and exits 78. When `gh` already created the repository, that command adds `origin` and pushes instead of creating it again. A signal stops the child process, prints how to finish by hand and exits 130.
 - Every external command runs as an argument list, never through a shell, and anything printed masks credentials in URLs.
 
 ## Checkout and configure

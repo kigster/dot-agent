@@ -125,11 +125,12 @@ dota generate my-dot-agent-config git@git.example.com:you/profile.git   # push t
 With a NAME, `generate` creates the profile, commits it (`Start my dot-agent profile`), shows what it is about to publish (the repository, that it is private, how many files, the branch) and asks YES or NO. On YES it runs `gh repo create OWNER/NAME --private --source DIR --remote origin --push`; given a REMOTE it skips `gh` and runs `git remote add origin REMOTE` and `git push -u origin HEAD`.
 
 - The repository is always private. There is no `--public`.
-- It needs the GitHub CLI, signed in (`gh auth login`). `dota` never asks for, reads or stores a token; `gh` and git use your own credentials. A REMOTE with a password or token in it is refused, as with `checkout`.
-- NAME is `name` or `owner/name`, letters, digits, `.`, `_` and `-`. It is checked, together with `gh`, git's identity and the repository's absence, before anything is written: a repository that already exists is refused with a pointer to `dota checkout`.
+- It needs the GitHub CLI, signed in (`gh auth login`). `dota` never asks for, reads or stores a token; `gh` and git use your own credentials. A REMOTE with a password or token in it is refused, as with `checkout`. A REMOTE that is a path on this machine is made absolute first (a relative one would be read from inside the profile directory), so the plan shows what is pushed to.
+- NAME is `name` or `owner/name`, letters, digits, `.`, `_` and `-`, at most 100 characters (39 for the owner). It is checked, together with `gh`, git's identity and the repository's absence, before anything is written: a repository that already exists is refused with a pointer to `dota checkout`.
+- git must have a `user.name` and `user.email` configured; `generate` never sets one and never lets git guess `login@hostname`. Without them it stops before writing and says how to set them. If the commit itself is refused (a hook, signing), the generated profile is removed again, so the same command can be run once git is fixed.
 - `-y` skips the question; with nobody at a terminal and no `-y` it exits 64. Answering NO exits 1 with `not published`: the profile stays committed in its directory, and the command that publishes it later is printed.
-- If creating or pushing fails after the commit, the profile and its commit stay where they are, the one command to retry is printed, and it exits 78. A signal (Ctrl-C, `kill`) stops `gh` or git, prints the same line and exits 130.
-- It never sets a git identity for you: with no `user.name` and `user.email`, it stops before writing and says how to set them.
+- If creating or pushing fails after the commit, the profile and its commit stay where they are, the one command to retry is printed (when `gh` already created the repository, it pushes to it instead of creating it again), and it exits 78. A signal (Ctrl-C, `kill`) stops `gh` or git, prints how to finish by hand and exits 130.
+- `-n` checks the flow, NAME and REMOTE, writes nothing, makes no commit, and calls neither `gh` nor the network.
 
 When it is done it prints the next steps: `dota configure`, `dota install --dry-run`, `dota install`, and on another machine `dota checkout URL`.
 
