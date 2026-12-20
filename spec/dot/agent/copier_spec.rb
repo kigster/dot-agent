@@ -10,9 +10,9 @@ RSpec::Matchers.define_negated_matcher :not_change, :change unless RSpec::Matche
 RSpec.describe Dot::Agent::Copier do
   subject(:summary) { copier.call }
 
-  let(:copier) { described_class.new(paths:, reporter:, dry_run:, force:, selection:) }
+  let(:copier) { described_class.new(paths:, reporter:, dry_run:, overwrite:, selection:) }
   let(:dry_run) { false }
-  let(:force) { false }
+  let(:overwrite) { false }
   let(:selection) { Dot::Agent::Selection.everything }
   let(:tmp) { File.realpath(Dir.mktmpdir("copier")) }
   let(:home) { File.join(tmp, "home") }
@@ -321,7 +321,7 @@ RSpec.describe Dot::Agent::Copier do
     end
 
     describe "when the copy was edited and --overwrite is given" do
-      let(:force) { true }
+      let(:overwrite) { true }
       let(:backup) { File.join(paths.agents, ".backups", "skills", "create-plan.backup.on.#{Date.today.iso8601}") }
 
       before { File.write(agents_file("skills/create-plan/SKILL.md"), "mine\n") }
@@ -349,7 +349,7 @@ RSpec.describe Dot::Agent::Copier do
   end
 
   describe "--overwrite with something dot-agent did not put there" do
-    let(:force) { true }
+    let(:overwrite) { true }
 
     before do
       first_install
@@ -363,7 +363,7 @@ RSpec.describe Dot::Agent::Copier do
   end
 
   describe "--overwrite where a file stands in for a folder" do
-    let(:force) { true }
+    let(:overwrite) { true }
 
     before do
       write(paths.agents, "context", "a file, not a folder\n")
@@ -414,7 +414,7 @@ RSpec.describe Dot::Agent::Copier do
   # A link where a folder goes may be the only way back to what it named:
   # --overwrite moves it aside rather than deleting it.
   describe "--overwrite where a link stands in for a folder" do
-    let(:force) { true }
+    let(:overwrite) { true }
     let(:elsewhere) { File.join(tmp, "elsewhere") }
 
     before do
@@ -448,7 +448,7 @@ RSpec.describe Dot::Agent::Copier do
   end
 
   describe "--overwrite where a folder stands in for AGENTS.md" do
-    let(:force) { true }
+    let(:overwrite) { true }
 
     before do
       write(paths.agents, "AGENTS.md/precious.txt", "mine\n")
@@ -527,8 +527,8 @@ RSpec.describe Dot::Agent::Copier do
     it { expect(output).to include('AGENTS.md: the profile\'s "Tone" section replaces the generic one') }
   end
 
-  describe "a second install, forced" do
-    let(:force) { true }
+  describe "a second install, with overwrite" do
+    let(:overwrite) { true }
 
     before do
       first_install
@@ -550,8 +550,8 @@ RSpec.describe Dot::Agent::Copier do
 
   # --overwrite replaces an edited AGENTS.md, but only after saving it aside
   # under the dated name the link step uses for its backups.
-  describe "a second install, forced, over an edited AGENTS.md" do
-    let(:force) { true }
+  describe "a second install, with overwrite, over an edited AGENTS.md" do
+    let(:overwrite) { true }
     let(:saved) { agents_file("AGENTS.md.backup.on.#{Date.today.iso8601}") }
 
     before do
@@ -579,8 +579,8 @@ RSpec.describe Dot::Agent::Copier do
     end
   end
 
-  describe "a second install, forced, over an unedited AGENTS.md" do
-    let(:force) { true }
+  describe "a second install, with overwrite, over an unedited AGENTS.md" do
+    let(:overwrite) { true }
 
     before { first_install }
 
@@ -714,10 +714,10 @@ RSpec.describe Dot::Agent::Copier do
       expect { summary }.to raise_error(described_class::LinkedHome).and(not_change { File.symlink?(paths.agents) })
     end
 
-    describe "when forced" do
+    describe "when overwriting" do
       subject { File.ftype(paths.agents) }
 
-      let(:force) { true }
+      let(:overwrite) { true }
 
       before { copier.call }
 

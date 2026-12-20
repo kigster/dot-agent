@@ -32,6 +32,8 @@ module Dot
       register "list", List
       register "agents", Agents
       register "executables", Executables
+      register "install", Install
+      register "refresh", Refresh
       register "generate", Generate
       register "examples", Examples
       register "config" do |config|

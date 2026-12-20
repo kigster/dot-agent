@@ -16,13 +16,13 @@ module Dot
         # @param paths [Paths]
         # @param reporter [Reporter]
         # @param dry_run [Boolean]
-        # @param force [Boolean]
+        # @param overwrite [Boolean]
         # @param selection [Selection] which parts this run covers
-        def initialize(paths:, reporter:, dry_run:, force:, selection:)
+        def initialize(paths:, reporter:, dry_run:, overwrite:, selection:)
           @paths = paths
           @reporter = reporter
           @dry_run = dry_run
-          @force = force
+          @overwrite = overwrite
           @selection = selection
         end
 
@@ -44,11 +44,11 @@ module Dot
         # real directory there, but only when told to.
         #
         # @return [void]
-        # @raise [LinkedHome] when ~/.agents is a symlink and force is off
+        # @raise [LinkedHome] when ~/.agents is a symlink and overwrite is off
         def release_link!
           return unless File.symlink?(paths.agents)
 
-          refuse_link unless force
+          refuse_link unless overwrite
           reporter.warn("replacing the symlink at #{paths.agents}")
           FileUtils.rm(paths.agents) unless dry_run
         end
@@ -65,7 +65,7 @@ module Dot
         attr_reader :dry_run
 
         # @return [Boolean]
-        attr_reader :force
+        attr_reader :overwrite
 
         # @return [Selection]
         attr_reader :selection

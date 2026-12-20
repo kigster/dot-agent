@@ -17,14 +17,14 @@ module Dot
         # @param agents [String] the ~/.agents directory
         # @param reporter [Reporter]
         # @param dry_run [Boolean]
-        # @param force [Boolean]
+        # @param overwrite [Boolean]
         # @param provenance [Provenance] what earlier runs copied into skills/ and plugins/
-        def initialize(agents:, reporter:, dry_run:, force:, provenance:)
+        def initialize(agents:, reporter:, dry_run:, overwrite:, provenance:)
           @provenance = provenance
           @agents = agents
           @reporter = reporter
           @dry_run = dry_run
-          @force = force
+          @overwrite = overwrite
         end
 
         # @param entry [Entry, Bundle, Instructions]
@@ -52,7 +52,7 @@ module Dot
         attr_reader :dry_run
 
         # @return [Boolean]
-        attr_reader :force
+        attr_reader :overwrite
 
         # @param entry [Entry, Bundle, Instructions]
         # @param target [String]
@@ -61,8 +61,8 @@ module Dot
           # A folder of skills, commands or bundles is a set of independent
           # items, so one that is already installed still takes what it lacks.
           return place_items(entry, target) if items?(entry, target)
-          return current(entry) if current?(entry, target) && !force
-          return conflict(entry) if File.exist?(target) && !force && !ours?(entry, target)
+          return current(entry) if current?(entry, target) && !overwrite
+          return conflict(entry) if File.exist?(target) && !overwrite && !ours?(entry, target)
 
           replace(entry, target)
         end
@@ -164,7 +164,7 @@ module Dot
           return copy_new(entry, item, dest, name) unless File.exist?(dest) || File.symlink?(dest)
           return same(entry, dest) if same?(item, dest)
           return update(entry, item, dest, name) if provenance.unchanged?(entry.label, dest)
-          return keep(name) unless force
+          return keep(name) unless overwrite
 
           replace_item(entry, item, dest, name)
         end

@@ -56,11 +56,11 @@ module Dot
           end
 
           # A link that resolves to nothing is residue, not a decision, so
-          # repointing it needs no force: there is nothing on the other end to
+          # repointing it needs no overwrite: there is nothing on the other end to
           # protect. A moved target leaves exactly this behind, and an agent
           # reading ~/AGENTS.md through it quietly reads no instructions at all.
           return repoint(dest, want, "#{label} repointed from #{current}, which resolved to nothing") unless File.exist?(dest)
-          return repoint(dest, want, "#{label} repointed from #{current}") if context.force
+          return repoint(dest, want, "#{label} repointed from #{current}") if context.overwrite
 
           conflict(:warn, "#{label} points at #{current}, pass --overwrite to repoint it")
         end

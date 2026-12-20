@@ -101,7 +101,7 @@ module Dot
             Toolbox.new(reporter:, runner:, dry_run:, force:).install_all(configuration)
           else
             reporter.say
-            reporter.note("--no-executables: agents: and executables: left alone, command sources not run")
+            reporter.note("no installer runs (--no-executables, or refresh): agents: and executables: left alone, command sources not run")
           end
         end
 

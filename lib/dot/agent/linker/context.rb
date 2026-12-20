@@ -14,12 +14,12 @@ module Dot
       #   @return [Tally]
       # @!attribute [r] dry_run
       #   @return [Boolean] report what would happen, touch nothing
-      # @!attribute [r] force
+      # @!attribute [r] overwrite
       #   @return [Boolean] repoint symlinks that point somewhere else
       # @!attribute [r] selection
       #   @return [Selection] which parts the run links: :agents_md is the
       #     instruction links, anything else the shared folders
-      Context = Data.define(:paths, :reporter, :tally, :dry_run, :force, :selection) do
+      Context = Data.define(:paths, :reporter, :tally, :dry_run, :overwrite, :selection) do
         # @return [String] ~/.agents with every symlink on the way resolved.
         #   ~/.agents may itself be a link to a checkout, in which case
         #   ../../.agents/skills/foo and ../../github/you/repo/skills/foo name
