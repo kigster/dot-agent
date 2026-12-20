@@ -200,7 +200,42 @@ RSpec.describe Dot::Agent::Sources, "#install from a profile" do
       reconfigure("sources" => [remote, mine, { "name" => "other", "type" => "skills", "repo" => repo }])
     end
 
-    it { expect { sources.install }.to raise_error(Dot::Agent::ConfigError, /already there and dota did not make it/) }
+    it { expect { sources.install }.to raise_error(Dot::Agent::ConfigError, /already there and dota has no record of making it/) }
+  end
+
+  # A directory in staging that the manifest does not vouch for is refused
+  # whoever made it, and left exactly as it was; one `mv` is the way out.
+  shared_examples "a refused staging directory" do
+    let(:checkout_dir) { File.join(paths.staging, "up") }
+    let(:contents) { Dir.glob("**/*", File::FNM_DOTMATCH, base: checkout_dir).sort }
+
+    before do
+      FileUtils.mkdir_p(checkout_dir)
+      File.write(File.join(checkout_dir, "keep.txt"), "mine")
+      manifest_state
+    end
+
+    it { expect(attempt&.message).to eq("#{checkout_dir} is already there and dota has no record of making it; move it aside") }
+    it { expect { attempt }.not_to(change { contents }) }
+    it { expect { attempt }.not_to(change { File.read(File.join(checkout_dir, "keep.txt")) }) }
+
+    it "installs once the directory is moved aside" do
+      FileUtils.mv(checkout_dir, "#{checkout_dir}.aside")
+      sources.install
+      expect(installed_skills).to eq(%w[alpha beta notes])
+    end
+  end
+
+  describe "a staging directory and no manifest" do
+    let(:manifest_state) { FileUtils.rm_f(manifest_file) }
+
+    it_behaves_like "a refused staging directory"
+  end
+
+  describe "a staging directory and an empty manifest" do
+    let(:manifest_state) { File.write(manifest_file, "{}") }
+
+    it_behaves_like "a refused staging directory"
   end
 
   describe "a linked skill someone replaced after dota made it" do

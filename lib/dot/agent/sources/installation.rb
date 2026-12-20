@@ -131,7 +131,7 @@ module Dot
           return unless File.exist?(checkout.dir)
           return if manifest.checkouts.key?(checkout.source.name)
 
-          raise ConfigError, "#{checkout.dir} is already there and dota did not make it; move it aside"
+          raise ConfigError, "#{checkout.dir} is already there and dota has no record of making it; move it aside"
         end
 
         # Owners in the last manifest that the profile no longer lists at all.
