@@ -28,6 +28,8 @@ module Dot
       end
 
       register "configure", Configure
+      register "install", Install
+      register "refresh", Refresh
       register "version", Version, aliases: ["-V", "--version"]
     end
   end

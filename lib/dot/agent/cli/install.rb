@@ -1,0 +1,86 @@
+# frozen_string_literal: true
+
+module Dot
+  module Agent
+    module CLI
+      # Builds this machine's agentic environment from the personal profile in
+      # three steps: assemble skills and plugins from its configuration, copy
+      # them into ~/.agents with every link resolved, then link ~/.agents into
+      # ~/.claude and every agent's instructions file to ~/.agents/AGENTS.md.
+      #
+      # The profile is checked first, whatever the selection, so a missing or
+      # invalid profile is refused before anything is installed or written.
+      #
+      # `--[no-]skills`, `--[no-]plugins` and `--[no-]agents-md` narrow the run
+      # through a {Selection}, and each step runs only when the selection needs
+      # it: `--agents-md` alone fetches no source and runs no installer.
+      class Install < Command
+        desc "Install everything the profile lists into ~/.agents, then link it into ~/.claude"
+
+        option :dry_run, type: :boolean, default: false, aliases: ["-n"], desc: "Say what would happen, change nothing"
+        option :overwrite, type: :boolean, default: false,
+                           desc: "Replace what differs in ~/.agents, saving edits under ~/.agents/.backups first; repoint links that aim elsewhere"
+        option :refetch, type: :boolean, default: false,
+                         desc: "Fetch every source again; each checkout is replaced only once its new one is complete"
+        option :sources, type: :boolean, default: true, desc: "Assemble skills and plugins first (--no-sources copies what is there)"
+        option :setup, type: :boolean, default: true, desc: "Link ~/.agents into ~/.claude afterwards"
+        option :executables, type: :boolean, default: true,
+                             desc: "Run agent, executable and command installers (claude, npx, curl)"
+        # No default on the three selectors: absent (nil) means "no say", which
+        # is not the same as --no-x (false).
+        option :skills, type: :boolean,
+                        desc: "Install skills; alone or with --plugins/--agents-md, only those. --no-skills: all but skills"
+        option :plugins, type: :boolean,
+                         desc: "Install plugins; alone or with --skills/--agents-md, only those. --no-plugins: all but plugins"
+        option :agents_md, type: :boolean,
+                           desc: "Install ~/.agents/AGENTS.md and link every agent to it; alone, nothing else. " \
+                                 "--no-agents-md: all but that"
+
+        example ["", "--dry-run", "--agents-md", "--skills --plugins", "--no-skills", "--skills --no-executables",
+                 "--overwrite"]
+
+        # @param options [Hash{Symbol => Boolean, nil}] the flags above
+        # @return [void]
+        # @raise [Selection::Conflict] when --x and --no-y are mixed
+        def call(**options)
+          selection = Selection.from_flags(options)
+          dry_run = options[:dry_run]
+          paths = paths(profile: options[:profile])
+          sources = Sources.new(paths:, reporter:)
+          sources.ready!
+          ui.warn("#{sources.config_label} has uncommitted changes; installing the working copy") if sources.modified?
+
+          if assemble?(options, selection)
+            reporter.say(reporter.paint("Assembling skills and plugins", 1))
+            sources.install(dry_run:, force: options[:refetch], executables: options[:executables])
+          else
+            sources.check
+          end
+          # Only once the configuration passed: a refused run writes nothing.
+          sources.sync_schema(dry_run:)
+
+          Copier.new(paths:, reporter:, dry_run:, overwrite: options[:overwrite], selection:).call
+          link(paths:, dry_run:, overwrite: options[:overwrite], selection:) if options[:setup]
+          Copier::PathHint.new(paths:, reporter:).call if selection.include?(Selection::CORE)
+        end
+
+        private
+
+        # @param paths [Paths]
+        # @param dry_run [Boolean]
+        # @param overwrite [Boolean] repoint links that aim somewhere else
+        # @param selection [Selection]
+        # @return [void]
+        def link(paths:, dry_run:, overwrite:, selection:)
+          Linker.new(paths:, reporter:, dry_run:, overwrite:, selection:).call
+        end
+
+        # @param options [Hash{Symbol => Boolean, nil}]
+        # @param selection [Selection]
+        # @return [Boolean] whether to fetch sources: only skills, plugins and
+        #   the executables come from there, so AGENTS.md alone does not
+        def assemble?(options, selection) = options[:sources] && selection.environment?
+      end
+    end
+  end
+end
