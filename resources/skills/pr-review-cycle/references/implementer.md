@@ -2,7 +2,7 @@
 
 You build the change and answer its review. Every review comment gets an answer in its own thread. A comment is a claim to verify against the code, not an order: reviewers are often wrong, bots (Copilot, CodeRabbit) more often. Agreeing with a wrong comment ships a regression; a rebuttal with evidence is as good an answer as a fix.
 
-Survey, reply and wait go through `scripts/pr-reviews` in this skill's folder. Call it by its full path, from inside the repository's checkout. It unsets a stale `GH_TOKEN` itself. Wrap every other `gh` call as `(unset GH_TOKEN; gh ...)`.
+Survey, reply and wait go through `scripts/pr-reviews` in this skill's folder. Call it by its full path, from inside the repository's checkout. It unsets a stale `GH_TOKEN` itself. Wrap every other `gh` call as `(unset GH_TOKEN; gh ...)`. Tools and where to get them: SKILL.md, "What you need". `alock` uses its default lock store; add `-u <url>` to every call only when the project names another.
 
 ## 1. Open the pull request
 
@@ -11,8 +11,8 @@ Skip this when you were resumed with a review, or asked to answer reviews on pul
 1. Work in your own worktree, under `<primary>/.worktrees/` (section 3, "Workspace"). The dispatcher usually hands you one.
 1. Claim what you will change before the first write, as narrowly as covers it, and release it once your files are on disk. Sign every call with your own `AGENT_ID` when you are a sub-agent:
    ```bash
-   cd <worktree> && AGENT_ID=<your id> alock acquire "<scope>" "<why>" -u redis://localhost:6379/0
-   cd <worktree> && AGENT_ID=<your id> alock release "<scope>" -u redis://localhost:6379/0
+   cd <worktree> && AGENT_ID=<your id> alock acquire "<scope>" "<why>"
+   cd <worktree> && AGENT_ID=<your id> alock release "<scope>"
    ```
    `REFUSED` means another agent holds it: write nothing there, and report who holds it.
 1. Run the project's checks until they pass: `just lint && just test` where there is a justfile, otherwise whatever the project uses.
@@ -24,21 +24,25 @@ Skip this when you were resumed with a review, or asked to answer reviews on pul
 
 ```bash
 date +%s                                  # note it: the wait in section 4 needs it as <start>
-<skill-dir>/scripts/pr-reviews pending
+<skill-dir>/scripts/pr-reviews pending <n>
 ```
 
-`pending` lists every open pull request you authored, each with `reviewed` (whether any reviewer's item exists) and a `status`:
+A sub-agent in a review cycle surveys only its own pull request, `pending <n>` with the number the dispatcher gave you, here and everywhere below. `pending` with no number lists every open pull request by the same GitHub user, which on a shared login includes other agents' work: it is for a dispatcher, or a person answering all of their own PRs, and a sub-agent never runs it. `pending <n>` reports each pull request with `reviewed` (whether any reviewer's item exists) and a `status`:
 
 - `needs-response`: holds `unanswered_threads`, `unanswered_reviews` or `unanswered_comments`. Go to section 3 for each.
 - `unreviewed`: nobody has looked yet. Section 4 waits for it.
 - `answered`: your reply is the last word everywhere. Nothing to do unless the reviewer comes back.
-- `merged` or `closed`: only when you named the PR (`pending <n>`). Report it and leave it: its branch still accepts pushes, and nobody will see them.
+- `merged` or `closed`: report it and leave it: its branch still accepts pushes, and nobody will see them.
 
-`pending` tells a reviewer's items from your answers by login and by content, so it works when reviewer and implementer post as one GitHub user. A comment someone else wrote is a reviewer's item, and so is any comment with a finding: a line that opens with a review emoji or a verdict (`✅✅✅✅✅`, `❌❌❌❌❌`), after any heading or list marker. Your answers therefore carry no such line: quote a point with `>` rather than repeating its emoji. `pending` also skips the bot notices that say no review happened ("Review limit reached", "Review skipped", Copilot's "insufficient remaining quota"). A bot's walkthrough summary is still a review and gets an answer.
+`pending` tells a reviewer's items from your answers by login and by content, so it works when reviewer and implementer post as one GitHub user. A comment someone else wrote is a reviewer's item, and so is any comment with a finding: a line that opens with a review emoji or a verdict (`✅✅✅✅✅`, `❌❌❌❌❌`), after any heading or list marker. Your answers therefore carry no such line: quote a point with `>` rather than repeating its emoji. The reviewer follows the same rule from its side: its rejection of your rebuttal opens with the finding's emoji, so it shows up as unanswered, and its acceptance is plain text. `pending` also skips the bot notices that say no review happened ("Review limit reached", "Review skipped", Copilot's "insufficient remaining quota"). A bot's walkthrough summary is still a review and gets an answer.
 
 Another agent may be answering the same reviews. Re-run `pending <n>` right before you push or reply, and drop whatever someone else answered meanwhile.
 
-No open pull requests at all means there is nothing to wait for: report that and stop.
+When the survey fails, `pending` exits 4 and prints `gh`'s error on STDERR. That is not "nothing pending": the reviews are unknown. Report the error and stop; do not wait. A dispatcher's bare `pending` that lists no open pull requests at all means there is nothing to wait for: report that and stop.
+
+### Resumed with failing checks
+
+The dispatcher may resume you with failing checks instead of a review: CI went red after the merger's rebase. `pending <n>` may report `answered`; that does not matter. Work in the PR's worktree (section 3, "Workspace"), read the failing checks with `(unset GH_TOKEN; gh pr checks <n>)` and the failed run's log, fix spec-first, run the project's checks, commit and push. Then add `review-addressed`, report the fix's SHA and say it needs a re-review, and stop: the dispatcher resumes the reviewer, and nothing merges until it has read your fix.
 
 ## 3. Respond to one pull request
 
@@ -46,14 +50,14 @@ No open pull requests at all means there is nothing to wait for: report that and
 
 Work on the PR's `branch` in its own worktree under the primary checkout's `.worktrees/`; other agents may share the checkout you started in. The primary checkout is the first entry of `git worktree list`.
 
-1. `git worktree list` shows whether some worktree already has the branch. If one does, claim it there: `cd <worktree> && AGENT_ID=<your id> alock acquire . "responding to review on #<n>" -u redis://localhost:6379/0`. A refused claim means another agent is using it: skip this pull request and report it.
+1. `git worktree list` shows whether some worktree already has the branch. If one does, claim it there: `cd <worktree> && AGENT_ID=<your id> alock acquire . "responding to review on #<n>"`. A refused claim means another agent is using it: skip this pull request and report it.
 
 1. Otherwise create one. `create-worktree` puts it at `<primary>/.worktrees/<branch without its first prefix, other "/" as "-">`, seeds it with the git-ignored files the suite needs, and prints its path:
 
    ```bash
    git fetch origin <branch>
    wt=$(~/.agents/bin/create-worktree --branch <branch> --base origin/<branch>) && cd "$wt" &&
-     AGENT_ID=<your id> alock acquire . "responding to review on #<n>" -u redis://localhost:6379/0
+     AGENT_ID=<your id> alock acquire . "responding to review on #<n>"
    ```
 
    It refuses when a local branch of that name already exists. Then add the worktree yourself at the same path, where `<slug>` is the branch without its first prefix, other `/` as `-` (`dependabot/bundler/foo` gives `bundler-foo`), and seed it:
@@ -132,7 +136,7 @@ Every other label is the reviewer's, `review-rejected` and `review-opsec-issue` 
 
 ### Done when
 
-`pr-reviews pending <n>` reports `answered`, or every item left is one you chose to skip and will report. Release the claim with `AGENT_ID=<your id> alock release . -u redis://localhost:6379/0` in the worktree.
+`pr-reviews pending <n>` reports `answered`, or every item left is one you chose to skip and will report. Release the claim with `AGENT_ID=<your id> alock release .` in the worktree.
 
 ## 4. Wait for reviews in flight
 
@@ -142,10 +146,12 @@ Reviewers work concurrently: an unreviewed pull request may get its review in a 
 <skill-dir>/scripts/pr-reviews wait --deadline $(( <start> + 1800 ))
 ```
 
-It polls every 60 seconds and blocks for up to 5 minutes, so give the command at least 6 minutes before the shell times it out (a background run also works).
+It polls every 60 seconds and blocks for up to 5 minutes, so give the command at least 6 minutes before the shell times it out (a background run also works). `--idle` and `--interval` take whole seconds; a `--deadline` already past exits 3 at once, without polling.
 
 - **Exit 0**: something new arrived; it prints the fresh `pending` JSON. Go to section 3 for it, then wait again. Each wait starts a fresh 5-minute idle window.
 - **Exit 3**: 5 minutes with nothing new, or 30 minutes since `<start>`. Go to section 5.
+- **Exit 4**: a survey failed, so the reviews are unknown, and exit 3's "quiet" would be a guess. Report `gh`'s error and stop.
+- **Exit 2**: a usage error: an option without a whole number, or an unknown one.
 
 A sub-agent in the review cycle skips this section: its dispatcher resumes it when the reviewer reports.
 

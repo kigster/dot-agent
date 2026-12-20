@@ -45,8 +45,11 @@ python-conventions, markdown-conventions, as they apply>, agent-lock, pr-review-
 
 You are the implementer of the pr-review-cycle skill: read its references/implementer.md.
 Your AGENT_ID signs every alock call; the checks are <lint and test command>.
-Build the task, then open the pull request as its section 1 says, report, and stop.
-When you are resumed with a review, answer it as its sections 2, 3 and 5 say, report, and stop.
+Build the task, then open the pull request as its section 1 says, report its number, and stop.
+When you are resumed with a review, the message names your pull request's number <n>. Survey and
+answer that pull request only, with `pr-reviews pending <n>`, as its sections 2, 3 and 5 say. Never run
+`pending` without a number: with one GitHub login for every agent, it lists the other builders'
+pull requests too. Report, and stop.
 ```
 
 ## The reviewer's brief
@@ -64,9 +67,9 @@ re-review as its section 2 says, with the same two outcomes.
 
 ## Relaying
 
-- **Rejected, or CI red:** resume the builder with the reviewer's report and the PR URL. When it reports back, resume the reviewer. After three rounds on the same finding, bring the user in.
+- **Rejected, or CI red:** resume the builder with the reviewer's report, the PR URL and the PR number it surveys with `pending <n>`. When it reports back, resume the reviewer. After three rounds on the same finding, bring the user in.
 
-- **Red CI after the reviewer's rebase:** resume the builder with the failing checks. Once it pushes the fix, resume the reviewer to re-review the new commits (reviewer.md section 2) before sections 3 and 4: a fix nobody reviewed never merges.
+- **Red CI after the reviewer's rebase:** resume the builder with the failing checks and the PR number (implementer.md, "Resumed with failing checks"). Once it pushes the fix, resume the reviewer to re-review the new commits (reviewer.md section 2) before sections 3 and 4: a fix nobody reviewed never merges.
 
 - **Approved or passed, but the reviewer stopped before merging with nothing new to review** (a failed fast-forward, no checks after 5 minutes, a lease it lost): once the cause is dealt with, resume the reviewer to finish its sections 3 and 4.
 

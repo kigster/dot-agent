@@ -12,6 +12,14 @@ One pull request, two roles, each its own agent:
 
 A **dispatcher** (the session that launched both, or the user) relays between them, and merges when the reviewer cannot: findings go back to the same implementer, and the same reviewer re-reviews. Which agents to launch, on which models and in which worktrees, is the `multi-agent-work` skill.
 
+## What you need
+
+- **`gh`** (the GitHub CLI, logged in), **`jq`** and **Bash 4.4 or newer**, which `scripts/pr-reviews` uses. macOS ships Bash 3.2, so install a newer one (`brew install bash`) and keep it first on `PATH`.
+- **`~/.agents/bin/pr-review-labels`, `create-worktree` and `setup-worktree`**: `dota install` copies them into `~/.agents/bin`, which may not be on `PATH`. This skill calls them by their full path.
+- **`alock`**, advisory file locks, from the `agent-lock` gem: `gem install agent-lock`, and load the `agent-lock` skill before the first claim. It uses its default lock store. When the project names another store, add `-u <url>` to every `alock` call.
+- Optional: the `pr-review-toolkit:review-pr` skill (plugin `pr-review-toolkit`) for a deeper review, and the `/create-pr` skill to open a PR. Without them the reviewer reviews the diff itself, and the implementer uses `gh pr create --fill`.
+- Optional, for a dispatcher: `multi-agent-work` says when to use `lavish` (see that skill's own documentation) and OpenLanes (<https://github.com/kigster/openlanes>). This skill works without them.
+
 Find your role and read its reference before your first step:
 
 - **Implementer**, or anyone answering review comments on their own pull requests: [`references/implementer.md`](references/implementer.md)
@@ -60,6 +68,12 @@ Every review comment, and every line of the review summary, opens with its emoji
 
 The verdict comment is `✅✅✅✅✅` when nothing blocks, or `❌❌❌❌❌` while any 🔴, 🛑 or 🚫 is open, then one line of why and the blocking items.
 
+When reviewer and implementer post as one GitHub login, `scripts/pr-reviews` tells their comments apart by content: a comment that has a line opening with one of these emoji or a verdict is the reviewer's, any other comment of that login is an answer. So:
+
+- A reviewer who rejects a rebuttal, or answers a reply with a new point, opens the comment with the finding's emoji (🔴, 🛑, 🚫 or 🤔). Plain text there reads as the implementer's answer, and the thread is marked `answered`.
+- A reviewer who accepts a rebuttal writes plain text with no emoji. An opening 👍 would put the thread back in the implementer's queue.
+- The implementer never opens a line with one of these emoji: it quotes a point with `>` instead.
+
 ## Labels
 
 The reviewer sets its labels with `~/.agents/bin/pr-review-labels` (`--help` for usage). Each call creates a missing label with its colour, removes the other labels of its group, and refuses with exit 3 to remove a blocking label unless `--clear-blocking` says the reviewer who set it is lifting it. The implementer sets `review-addressed`, and whoever resolves conflicts with the base sets `conflicts-resolved`, both with `gh`.
@@ -77,6 +91,6 @@ The reviewer sets its labels with `~/.agents/bin/pr-review-labels` (`--help` for
 | `review-addressed`        | `#A2FF02` | Every thread answered, every blocking point fixed and pushed    | Implementer                  | The reviewer, when it starts the re-review                                      |
 | `conflicts-resolved`      | `#008B75` | Conflicts with the base were resolved on the branch             | Whoever resolved them        | Nobody                                                                          |
 
-- `review-rejected`, `review-opsec-issue` and the older `do not merge` block a merge. Risk labels never do.
+- `review-rejected`, `review-opsec-issue` and the older `do not merge` block a merge. Risk labels never block by themselves: `human-should-merge-this` only decides who merges, as "Who merges" says.
 - A verdict may be set while checks are still pending. The merge waits for green CI, and red CI goes back to the implementer.
 - Every label belongs to the agent that set it. A tool that replaces a PR's whole label set reads it first and writes back the full set.
