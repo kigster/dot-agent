@@ -56,15 +56,15 @@ module Dot
       # updates every source and links what it carries.
       #
       # @param dry_run [Boolean] say what would happen, write nothing
-      # @param force [Boolean] fetch every source again into scratch, each replacing its
+      # @param refetch [Boolean] fetch every source again into scratch, each replacing its
       #   checkout only once complete, and reinstall tools already present
       # @param executables [Boolean] false runs no installer: no agents, executables or commands
       # @return [Symbol] :installed
       # @raise [ConfigError] when there is no valid profile, or the configuration
       #   says something the installer will not guess past
-      def install(dry_run: false, force: false, executables: true)
+      def install(dry_run: false, refetch: false, executables: true)
         configuration = file.load
-        Installation.new(paths: resolved, reporter:, runner:, configuration:, dry_run:, force:, executables:).call
+        Installation.new(paths: resolved, reporter:, runner:, configuration:, dry_run:, refetch:, executables:).call
         :installed
       end
 
@@ -101,14 +101,14 @@ module Dot
       # @param verb [String, nil] nil reports, "install" installs what is missing, "update" runs `update:` lines
       # @param names [Array<String>] narrow the block to these; empty means all of it
       # @param dry_run [Boolean]
-      # @param force [Boolean] run the installer even for one already here
+      # @param reinstall [Boolean] run the installer even for one already here
       # @param executables [Boolean] false refuses any verb, since every verb runs an installer
       # @return [void]
       # @raise [UsageError] for a kind or verb nothing implements
       # @raise [ConfigError] for a name the block does not list, a verb --no-executables forbids,
       #   or no configuration at all
       # @raise [InstallerFailed] when any selected installer or update exited nonzero
-      def tools(kind, verb = nil, names = [], dry_run: false, force: false, executables: true)
+      def tools(kind, verb = nil, names = [], dry_run: false, reinstall: false, executables: true)
         raise UsageError, "unknown block #{kind.inspect}, expected #{Vocabulary::TOOL_KINDS.join(" or ")}" unless Vocabulary::TOOL_KINDS.include?(kind)
         raise UsageError, "unknown verb #{verb.inspect}, expected #{Vocabulary::TOOL_VERBS.join(" or ")}" unless verb.nil? || Vocabulary::TOOL_VERBS.include?(verb)
         # Refused before the block is even read, so whether it is empty cannot
@@ -118,7 +118,7 @@ module Dot
         selected = narrow(kind, file.load.tools(kind), names)
         return if selected.nil?
 
-        toolbox = Toolbox.new(reporter:, runner:, dry_run:, force:)
+        toolbox = Toolbox.new(reporter:, runner:, dry_run:, reinstall:)
         verb == "update" ? toolbox.update(kind, selected) : toolbox.reconcile(kind, selected, installing: verb == "install")
         raise InstallerFailed, "#{kind}: #{toolbox.failures.join(", ")} failed" if toolbox.failures.any?
       end

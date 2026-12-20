@@ -181,9 +181,9 @@ module Dot
         # @return [Boolean] whether dest is a real copy of exactly what item holds
         def same?(item, dest) = !File.symlink?(dest) && SafePath.content_fingerprint(item) == SafePath.content_fingerprint(dest)
 
-        # An identical copy is dot-agent's to keep current from now on, which
-        # is how an install made before copies were recorded is adopted. Only
-        # a plain one, though: a `.git` or a link inside is something the copy
+        # A copy identical to its source is dot-agent's: it is recorded, and
+        # from then on an update or a retirement may replace or remove it,
+        # even though this run did not write it. Only a plain one, though: a `.git` or a link inside is something the copy
         # never writes and the comparison never sees, so the folder is the
         # user's, and an update or retirement would delete it unsaved.
         #
