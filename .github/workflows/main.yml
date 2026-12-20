@@ -15,9 +15,15 @@ jobs:
     runs-on: ubuntu-latest
     name: Ruby ${{ matrix.ruby }}
     strategy:
+      # The preview may fail for reasons of its own; it must not cancel the
+      # floor run, nor hide whether the floor run passed.
+      fail-fast: false
       matrix:
+        # 4.0 is the gemspec's floor (required_ruby_version); '4.0' resolves to
+        # the latest 4.0 patch, while .ruby-version pins the one used locally.
         ruby:
-          - '4.0.6'
+          - '4.0'
+          - '4.1.0-preview1'
 
     steps:
       - uses: actions/checkout@v6
@@ -42,10 +48,18 @@ jobs:
             echo "DOT_AGENT_FORBIDDEN=$RUNNER_TEMP/forbidden-identities.md" >> "$GITHUB_ENV"
           fi
       # The two commands `just ci` runs: lint, then the specs with coverage
-      # (the 95% floor lives in spec/spec_helper.rb).
+      # (the 95% floor lives in spec/spec_helper.rb). Only the floor entry,
+      # the first one, lints and enforces the floor: spec_helper.rb reads
+      # COVERAGE by presence, so the variable must be unset, not empty, on the
+      # preview, whose branch coverage may differ from the floor's.
       - name: Lint
+        if: matrix.ruby == '4.0'
         run: bundle exec rubocop
       - name: Run the specs with coverage
+        if: matrix.ruby == '4.0'
         run: bundle exec rspec
         env:
           COVERAGE: 'true'
+      - name: Run the specs
+        if: matrix.ruby != '4.0'
+        run: bundle exec rspec
