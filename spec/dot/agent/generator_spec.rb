@@ -1,19 +1,24 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "find"
+require "open3"
 require "tmpdir"
 require "yaml"
 
 RSpec.describe Dot::Agent::Generator do
-  subject(:generator) { described_class.new(paths:, reporter:, prompt: nil, runner:) }
+  subject(:generator) { described_class.new(paths:, reporter:, prompt: nil) }
 
   let(:scratch) { Dir.mktmpdir("dot-agent-generator") }
   let(:home) { File.join(scratch, "home") }
   let(:profile) { File.join(home, ".config", "dot-agent", "profile") }
-  let(:paths) { Dot::Agent::Paths.default(env: { "XDG_CONFIG_HOME" => File.join(home, ".config") }, home:) }
+  let(:env) { { "XDG_CONFIG_HOME" => File.join(home, ".config") } }
+  let(:paths) { Dot::Agent::Paths.default(env:, home:) }
+  let(:real_git) { Open3.capture2("sh", "-c", "command -v git").first.strip }
+  # A shell script that stands in for git while an example runs, or nil to use the real one.
+  let(:git_script) { nil }
   let(:stream) { CapturedStream.new }
   let(:reporter) { Dot::Agent::Reporter.new(err: stream, color: false) }
-  let(:runner) { Dot::Agent::Sources::Runner.new }
   let(:flow) { "curated" }
   let(:answers) { nil }
   let(:dry_run) { false }
@@ -32,9 +37,52 @@ RSpec.describe Dot::Agent::Generator do
   # @return [String] the file's path
   def answers_file(name, body) = File.join(scratch, name).tap { File.write(it, body) }
 
+  # @param root [String] the tree to record
+  # @return [Hash{String => Array}] everything under the root,
+  #   by path: its type, mode, and content or link target, so "nothing
+  #   changed" is byte for byte, and a link counts as a link
+  def snapshot(root = scratch)
+    Find.find(root).to_h do |path|
+      stat = File.lstat(path)
+      detail = if stat.symlink? then File.readlink(path)
+               elsif stat.file? then File.binread(path)
+               end
+      [path.delete_prefix(root), [stat.ftype, stat.mode, detail]]
+    end
+  end
+
+  # Runs the generator expecting a refusal, and checks that it left the
+  # scratch directory exactly as it found it.
+  #
+  # @param error [Class]
+  # @param message [Regexp, nil]
+  def expect_refusal_to_change_nothing(error, message = nil)
+    before = snapshot
+    expect { run }.to raise_error(*[error, message].compact)
+    expect(snapshot).to eq(before)
+  end
+
+  # @param body [String] the text of an executable named git, put first on PATH
+  def install_git(body)
+    bin = File.join(scratch, "fake-bin")
+    FileUtils.mkdir_p(bin)
+    File.write(File.join(bin, "git"), "#!/bin/sh\n#{body}")
+    File.chmod(0o755, File.join(bin, "git"))
+    ENV["PATH"] = "#{bin}:#{ENV.fetch("PATH")}"
+  end
+
+  # @return [Boolean] whether the profile has a commit
+  def committed? = Open3.capture3("git", "-C", profile, "rev-parse", "--verify", "-q", "HEAD").last.success?
+
   before { FileUtils.mkdir_p(home) }
 
-  after { FileUtils.rm_rf(scratch) }
+  around do |example|
+    path = ENV.fetch("PATH")
+    example.run
+  ensure
+    ENV["PATH"] = path
+    FileUtils.rm_rf(scratch)
+  end
 
   describe "the curated flow" do
     before { run }
@@ -47,7 +95,7 @@ RSpec.describe Dot::Agent::Generator do
     it { expect(profile_files).to include(".dot-agent.yml", "config/configuration.schema.json", "context/forbidden-identities.md", "src/skills/.gitkeep", "src/plugins/.gitkeep") }
     it("copies none of the gem's skills") { expect(profile_files.grep(/SKILL\.md/)).to be_empty }
     it("keeps the schema copy out of git") { expect(File.read(File.join(profile, ".gitignore"))).to include("config/configuration.schema.json") }
-    it("makes no commit") { expect(Dir.glob(File.join(profile, ".git", "refs", "heads", "*"))).to be_empty }
+    it("makes no commit") { expect(committed?).to be(false) }
     it { expect(instructions).to include("## Tools this profile installs", "alock acquire", "openlanes") }
     it { expect(stream.string).to include("created ~/.config/dot-agent/profile") }
     it { expect(stream.string).to include("dota install --dry-run") }
@@ -75,10 +123,7 @@ RSpec.describe Dot::Agent::Generator do
 
     it { expect { run }.to raise_error(Dot::Agent::UsageError, /nobody at a terminal/) }
 
-    it("writes nothing") do
-      expect { run }.to raise_error(Dot::Agent::UsageError)
-      expect(File).not_to exist(profile)
-    end
+    it("writes nothing") { expect_refusal_to_change_nothing(Dot::Agent::UsageError, /nobody at a terminal/) }
   end
 
   describe "no flow and nobody at a terminal" do
@@ -121,10 +166,7 @@ RSpec.describe Dot::Agent::Generator do
 
     it { expect { run }.to raise_error(Dot::Agent::ConfigError, /breaks the schema/) }
 
-    it("writes nothing") do
-      expect { run }.to raise_error(Dot::Agent::ConfigError)
-      expect(File).not_to exist(profile)
-    end
+    it("writes nothing") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /breaks the schema/) }
   end
 
   describe "an answers file that is not a mapping" do
@@ -156,20 +198,31 @@ RSpec.describe Dot::Agent::Generator do
   describe "--dry-run" do
     let(:dry_run) { true }
 
-    before { run }
+    it("leaves the scratch directory byte for byte as it was") do
+      before = snapshot
+      run
+      expect(snapshot).to eq(before)
+    end
 
-    it { expect(File).not_to exist(File.join(home, ".config")) }
-    it { expect(stream.string).to include("dry run: nothing written", "config/configuration.yml", ".dot-agent.yml") }
-    it("does not suggest a commit") { expect(stream.string).not_to include("next:") }
+    it("reports what it would write") do
+      run
+      expect(stream.string).to include("dry run: nothing written", "config/configuration.yml", ".dot-agent.yml")
+    end
+
+    it("does not suggest a commit") do
+      run
+      expect(stream.string).not_to include("next:")
+    end
   end
 
   describe "a profile somewhere other than the default" do
     let(:profile) { File.join(scratch, "my profile") }
-    let(:paths) { Dot::Agent::Paths.default(env: { "XDG_CONFIG_HOME" => File.join(home, ".config") }, home:).with(profile:) }
+    let(:paths) { Dot::Agent::Paths.default(env:, home:).with(profile:) }
 
     before { run }
 
     it { expect(File).to exist(File.join(profile, ".dot-agent.yml")) }
+    it("writes nothing at the default location") { expect(File).not_to exist(File.join(home, ".config")) }
     it { expect(stream.string).to match(/dota install --profile .*my\\ profile/) }
   end
 
@@ -190,72 +243,97 @@ RSpec.describe Dot::Agent::Generator do
     end
 
     it { expect { run }.to raise_error(Dot::Agent::ConfigError, /already exists; generate never writes over it/) }
-
-    it("leaves it alone") do
-      expect { run }.to raise_error(Dot::Agent::ConfigError)
-      expect(Dir.children(profile)).to eq(%w[mine.txt])
-    end
+    it("leaves it alone") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /already exists/) }
   end
 
-  describe "over a symbolic link" do
+  describe "over a regular file" do
+    before do
+      FileUtils.mkdir_p(File.dirname(profile))
+      File.write(profile, "not a directory")
+    end
+
+    it { expect { run }.to raise_error(Dot::Agent::ConfigError, /already exists; generate never writes over it/) }
+    it("leaves the file intact") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /already exists/) }
+  end
+
+  describe "over a symbolic link to a directory" do
     before do
       FileUtils.mkdir_p([File.dirname(profile), File.join(scratch, "target")])
       File.symlink(File.join(scratch, "target"), profile)
     end
 
     it { expect { run }.to raise_error(Dot::Agent::ConfigError, /already exists/) }
+    it("writes nothing through it and keeps the link") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /already exists/) }
+  end
 
-    it("writes nothing through it") do
-      expect { run }.to raise_error(Dot::Agent::ConfigError)
-      expect(Dir.children(File.join(scratch, "target"))).to be_empty
+  # File.exist? follows the link and says no; only File.symlink? sees it. Without that
+  # guard the destination is treated as free, and the rollback would delete the link.
+  describe "over a dangling symbolic link" do
+    before do
+      FileUtils.mkdir_p(File.dirname(profile))
+      File.symlink(File.join(scratch, "nowhere"), profile)
     end
+
+    it { expect { run }.to raise_error(Dot::Agent::ConfigError, /already exists; generate never writes over it/) }
+    it("keeps the link, dangling, and creates nothing behind it") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /already exists/) }
   end
 
   describe "without git" do
-    let(:runner) { instance_double(Dot::Agent::Sources::Runner) }
-
-    before { allow(runner).to receive(:capture).and_raise(Errno::ENOENT) }
+    before do
+      FileUtils.mkdir_p(File.join(scratch, "empty-bin"))
+      ENV["PATH"] = File.join(scratch, "empty-bin")
+    end
 
     it { expect { run }.to raise_error(Dot::Agent::ConfigError, /git is not on PATH.*generate needs git/) }
-
-    it("writes nothing") do
-      expect { run }.to raise_error(Dot::Agent::ConfigError)
-      expect(File).not_to exist(File.join(home, ".config"))
-    end
+    it("writes nothing") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /generate needs git/) }
   end
 
   describe "with a git that fails its version check" do
-    let(:runner) { instance_double(Dot::Agent::Sources::Runner) }
-
-    before { allow(runner).to receive(:capture).and_return(["", "broken", instance_double(Process::Status, success?: false)]) }
+    before { install_git("echo broken >&2\nexit 1\n") }
 
     it { expect { run }.to raise_error(Dot::Agent::ConfigError, /git --version failed/) }
+    it("writes nothing") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /git --version failed/) }
   end
 
   # The profile is a git repository or it is nothing: no half-made directory
   # stays behind to make the retry refuse.
   describe "when git init fails" do
-    let(:runner) { instance_double(Dot::Agent::Sources::Runner) }
-    let(:succeeded) { instance_double(Process::Status, success?: true) }
-    let(:failed) { instance_double(Process::Status, success?: false) }
-
-    before do
-      allow(runner).to receive(:capture).with("git", "--version").and_return(["git version 2", "", succeeded])
-      allow(runner).to receive(:capture).with("git", "init", "--quiet", profile).and_return(["", "init refused\n", failed])
-    end
+    before { install_git("[ \"$1\" = init ] || exec #{real_git} \"$@\"\necho 'init refused' >&2\nexit 1\n") }
 
     it { expect { run }.to raise_error(Dot::Agent::ConfigError, /git init .* failed: init refused/) }
+    it("removes what it made") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /init refused/) }
 
-    it("removes what it made") do
-      expect { run }.to raise_error(Dot::Agent::ConfigError)
-      expect(File).not_to exist(profile)
+    describe "into an empty directory that was there already" do
+      before { FileUtils.mkdir_p(profile) }
+
+      it("keeps the directory, empty") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /init refused/) }
+    end
+  end
+
+  # `git init` succeeds, then the schema the generator copies vanishes, as a
+  # disk or permission failure would: everything made so far goes.
+  describe "when a step after git init fails" do
+    let(:resources) { File.join(scratch, "resources") }
+    let(:paths) { Dot::Agent::Paths.default(env: env.merge("DOT_AGENT_RESOURCES" => resources), home:) }
+
+    before do
+      FileUtils.cp_r(Dot::Agent::Paths.default(env: {}, home:).resources, resources)
+      install_git("#{real_git} \"$@\" || exit $?\n[ \"$1\" = init ] && rm -f #{resources}/configuration.schema.json\nexit 0\n")
+    end
+
+    it { expect { run }.to raise_error(SystemCallError, /configuration\.schema\.json/) }
+
+    it "leaves nothing behind" do
+      before = snapshot(home)
+      expect { run }.to raise_error(SystemCallError)
+      expect(snapshot(home)).to eq(before)
     end
 
     describe "into an empty directory that was there already" do
       before { FileUtils.mkdir_p(profile) }
 
-      it("keeps the directory and empties it") do
-        expect { run }.to raise_error(Dot::Agent::ConfigError)
+      it "keeps the directory, empty" do
+        expect { run }.to raise_error(SystemCallError)
         expect(Dir.children(profile)).to be_empty
       end
     end
