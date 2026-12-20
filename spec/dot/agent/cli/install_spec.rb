@@ -110,7 +110,7 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
       let(:flags) { run_flags }
 
       it { is_expected.to have_exit_status(78) }
-      it { is_expected.to have_output(%r{no profile at ~/\.config/dot-agent/profile; run `dota generate`}) }
+      it { is_expected.to have_output(%r{no profile at ~/\.config/dot-agent/profile; run `dota generate` to create one, or `dota checkout REPO`}) }
       it { expect(File).not_to exist(agents) }
       it { expect(File).not_to exist(claude) }
       it { expect(File).not_to exist(File.join(home, "AGENTS.md")) }
