@@ -1,13 +1,51 @@
+**/.DS_Store
+**/settings.local.json
 /.bundle/
-/.yardoc
 /_yardoc/
+/.yardoc/
 /coverage/
 /doc/
 /pkg/
 /spec/reports/
 /tmp/
+.idea/
 
 # rspec failure tracking
 .rspec_status
-# Git worktrees made by create-worktree
+
+# Developer secrets. Encrypted to .env.encrypted via sopsy; the plaintext never lands in git.
+.env
+.rubymate/
+
+# Assembled by `dota install` from the profile's configuration and the bundled
+# skills; a stale download must not outlive the source it came from.
+/plugins/*
+/skills/*
+.sources/
+
+# Bundler installs here when BUNDLE_PATH is set locally. Never committed.
+vendor/bundle/
+
+# Built by `gem build`. The gem is assembled from the checkout, not stored in it.
+*.gem
+
+# Per-machine, seeded from configuration.example.yml on a first run. Which
+# skills and which agents a machine should have is a property of the machine.
+/configuration.yml
+
+install.log
+/log/*
+skills-lock.json
+
+/.pi
+/.qwen
+/.zencoder
+/.agents
+/.claude
+/.grok
+/.hermes
+/.kiro
+/.lavish/
+
+# Git worktrees made by resources/bin/create-worktree.
 /.worktrees/
