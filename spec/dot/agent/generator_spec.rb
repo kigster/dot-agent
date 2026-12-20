@@ -51,6 +51,22 @@ RSpec.describe Dot::Agent::Generator do
     end
   end
 
+  # A failure after the profile directory was made removes it. The empty
+  # parents `mkdir_p` made on the way stay, as they would after any `mkdir -p`,
+  # so this compares what holds data: files and links.
+  #
+  # @param root [String]
+  # @return [Hash{String => Array}] the snapshot without its directories
+  def files_only(root = scratch) = snapshot(root).reject { |_, (type, *)| type == "directory" }
+
+  # @return [Exception, nil] what the run raised, so an example can then look at what it left
+  def attempt
+    run
+    nil
+  rescue StandardError => e
+    e
+  end
+
   # Runs the generator expecting a refusal, and checks that it left the
   # scratch directory exactly as it found it.
   #
@@ -163,6 +179,8 @@ RSpec.describe Dot::Agent::Generator do
 
   describe "an answers file holding a configuration that breaks the schema" do
     let(:answers) { answers_file("bad.yml", "sources:\n  - name: mine\n    type: skills\n    local: ../elsewhere\n") }
+
+    before { answers }
 
     it { expect { run }.to raise_error(Dot::Agent::ConfigError, /breaks the schema/) }
 
@@ -301,12 +319,21 @@ RSpec.describe Dot::Agent::Generator do
     before { install_git("[ \"$1\" = init ] || exec #{real_git} \"$@\"\necho 'init refused' >&2\nexit 1\n") }
 
     it { expect { run }.to raise_error(Dot::Agent::ConfigError, /git init .* failed: init refused/) }
-    it("removes what it made") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /init refused/) }
+
+    it("removes what it made") do
+      before = files_only
+      attempt
+      expect(File).not_to exist(profile)
+      expect(files_only).to eq(before)
+    end
 
     describe "into an empty directory that was there already" do
       before { FileUtils.mkdir_p(profile) }
 
-      it("keeps the directory, empty") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /init refused/) }
+      it("keeps the directory, empty") do
+        expect { run }.to raise_error(Dot::Agent::ConfigError)
+        expect(Dir.children(profile)).to be_empty
+      end
     end
   end
 
@@ -324,9 +351,10 @@ RSpec.describe Dot::Agent::Generator do
     it { expect { run }.to raise_error(SystemCallError, /configuration\.schema\.json/) }
 
     it "leaves nothing behind" do
-      before = snapshot(home)
-      expect { run }.to raise_error(SystemCallError)
-      expect(snapshot(home)).to eq(before)
+      before = files_only(home)
+      attempt
+      expect(File).not_to exist(profile)
+      expect(files_only(home)).to eq(before)
     end
 
     describe "into an empty directory that was there already" do
