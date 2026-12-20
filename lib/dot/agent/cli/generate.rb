@@ -20,7 +20,7 @@ module Dot
                       desc: "curated: the example as shipped; custom: ask about each part; minimal: nothing selected"
         option :answers, desc: "A YAML file of answers (flow, and each source or executables: true or false), " \
                                "or a whole configuration to use as it is"
-        option :dry_run, type: :boolean, default: false, aliases: ["-n"], desc: "Ask and check everything, write nothing"
+        option :dry_run, type: :boolean, default: false, aliases: ["-n"], desc: "Ask and check the flow, NAME and REMOTE; write nothing, commit nothing, call neither gh nor the network"
         option :yes, type: :boolean, default: false, aliases: ["-y"], desc: "Take each default instead of asking"
 
         example ["", "--flow minimal", "--flow custom", "--answers answers.yml --dry-run", "--directory ~/src/my-profile",

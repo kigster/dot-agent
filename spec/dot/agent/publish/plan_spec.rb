@@ -41,6 +41,46 @@ RSpec.describe Dot::Agent::Publish::Plan do
     it { expect { plan }.to raise_error(Dot::Agent::UsageError, /a remote needs a NAME/) }
   end
 
+  # git runs in the profile directory, so a path it was given relative to the
+  # directory the user typed it in would point somewhere else.
+  describe "with a remote that is a path" do
+    {
+      "../work/backup.git" => File.expand_path("../work/backup.git"),
+      "backup.git" => File.expand_path("backup.git"),
+      "~/backups/profile.git" => File.expand_path("~/backups/profile.git"),
+      "/srv/git/my profile.git" => "/srv/git/my profile.git",
+      "~/with space/p.git" => File.expand_path("~/with space/p.git"),
+      "./here/../there.git" => File.expand_path("there.git")
+    }.each do |typed, absolute|
+      describe typed.inspect do
+        let(:remote) { typed }
+
+        its("remote.location") { is_expected.to eq(absolute) }
+        its("remote.display") { is_expected.to eq(absolute) }
+      end
+    end
+  end
+
+  describe "with a remote that is not a path" do
+    [
+      "git@git.example.com:alan/config.git", "git.example.com:alan/config.git", "https://git.example.com/alan/config.git",
+      "ssh://git@git.example.com/alan/config.git", "file:///srv/git/config.git", "ext::ssh git.example.com %S config"
+    ].each do |address|
+      describe address.inspect do
+        let(:remote) { address }
+
+        its("remote.location") { is_expected.to eq(address) }
+      end
+    end
+  end
+
+  describe "with a name at GitHub's limits" do
+    it { expect(described_class.parse(name: "a" * 100, remote: nil).name.length).to eq(100) }
+    it { expect(described_class.parse(name: "#{"o" * 39}/#{"a" * 100}", remote: nil).owner.length).to eq(39) }
+    it { expect { described_class.parse(name: "a" * 101, remote: nil) }.to raise_error(Dot::Agent::UsageError, /at most 100 characters/) }
+    it { expect { described_class.parse(name: "#{"o" * 40}/x", remote: nil) }.to raise_error(Dot::Agent::UsageError, /39 for the owner/) }
+  end
+
   describe "with a remote that carries credentials" do
     let(:remote) { "https://alan:s3cret@git.example.com/config.git" }
 

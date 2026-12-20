@@ -6,8 +6,9 @@ module Dot
       # The GitHub CLI, driven as the user. It keeps its own login: dota never
       # sees, asks for or stores a token. Every call is an argument list.
       class Gh
-        # @return [Regexp] what `gh repo view` says about a repository that is not there
-        NOT_FOUND = /Could not resolve to a Repository|HTTP 404|not found/i
+        # @return [Regexp] what `gh repo view` says about a repository that is not there, and nothing broader:
+        #   any other "not found" (a missing user, a bad host) is an error, not permission to create
+        NOT_FOUND = %r{Could not resolve to a Repository with the name|HTTP 404: Not Found \(https://[^/\s]+/(?:api/v3/)?repos/}
 
         # @param command [Command] runs `gh`
         def initialize(command: Command.new)
@@ -17,9 +18,10 @@ module Dot
         # @return [void]
         # @raise [UsageError] when `gh` is not installed or not signed in, with the way to fix it
         def signed_in!
-          return if run("auth", "status").success?
+          result = run("auth", "status")
+          return if result.success?
 
-          raise UsageError, "gh is not signed in to GitHub; run `gh auth login`, then try again"
+          raise UsageError, "gh is not signed in to GitHub (#{result.detail}); run `gh auth login`, then try again"
         end
 
         # @return [String] the account `gh` is signed in as

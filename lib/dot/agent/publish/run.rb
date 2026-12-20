@@ -37,10 +37,11 @@ module Dot
           return preview(&) if dry_run
 
           slug = before_commit { prepare(&) }
-          summary = summarize(slug)
-          confirm(summary, slug)
-          publish(slug)
-          announce(slug)
+          after_commit(slug) do
+            confirm(summarize(slug), slug)
+            publish(slug)
+            announce(slug)
+          end
         end
 
         private
@@ -49,9 +50,26 @@ module Dot
         # @return [String, nil] the repository to create, nil when pushing to a remote
         def prepare
           slug = Preconditions.new(plan:, github_cli:, committer:, askable: yes || !prompt.nil?).check!
+          existed = File.exist?(directory)
           yield
-          committer.commit(directory)
+          commit_or_undo(existed)
           slug
+        end
+
+        # A profile that cannot be committed is taken back, so the same
+        # command can be run again instead of being refused as "already exists".
+        #
+        # @param existed [Boolean] whether the profile directory was there, empty, before the run
+        # @return [void]
+        # @raise [ConfigError] saying the profile was removed
+        def commit_or_undo(existed)
+          committer.commit(directory)
+        rescue ConfigError => e
+          Rollback.new(directory:, existed:).call
+          raise ConfigError, "#{e.message}\nnothing was published, and the generated profile was removed so the same command can be run again"
+        rescue SignalException
+          Rollback.new(directory:, existed:).call
+          raise
         end
 
         # @yield the steps before anything is published
@@ -60,7 +78,20 @@ module Dot
         def before_commit
           yield
         rescue SignalException
-          raise Interrupted, "interrupted before anything was published"
+          raise Interrupted, "interrupted before anything was published; nothing is left behind"
+        end
+
+        # A signal after the commit becomes {Interrupted}, which says where the
+        # profile is and how to go on. It spawns nothing: the message is text.
+        #
+        # @param slug [String, nil]
+        # @yield the steps from the question to the last line printed
+        # @return [Object] what the block returns
+        # @raise [Interrupted]
+        def after_commit(slug)
+          yield
+        rescue SignalException
+          raise Interrupted, "interrupted; the profile is committed in #{label} and may not be published. #{recovery.hint(slug)}"
         end
 
         # @return [Plan]
@@ -86,6 +117,9 @@ module Dot
 
         # @return [Pusher]
         attr_reader :pusher
+
+        # @return [Recovery]
+        def recovery = Recovery.new(plan:, directory:, github_cli:, pusher:)
 
         # @return [String] the local profile
         def directory = paths.profile
@@ -122,48 +156,35 @@ module Dot
         # @param summary [Summary]
         # @param slug [String, nil]
         # @return [void]
-        # @raise [Declined, Interrupted]
+        # @raise [Declined]
         def confirm(summary, slug)
           reporter.ok("committed the profile in #{label}")
           summary.lines.each { reporter.note(it) }
-          return if yes
-          return if interruptible(slug) { prompt.yes?(summary.question, default: false) }
+          return if yes || prompt.yes?(summary.question, default: false)
 
-          raise Declined, "not published: the profile stays in #{label}, committed. To publish it later: #{retry_command(slug)}"
+          raise Declined, "not published: the profile stays in #{label}, committed. To publish it later: #{recovery.command(slug)}"
         end
 
         # @param slug [String, nil]
         # @return [void]
-        # @raise [ConfigError, Interrupted]
+        # @raise [ConfigError]
         def publish(slug)
-          result = interruptible(slug) { plan.github? ? github_cli.create(slug, directory) : pusher.push(directory, plan.remote) }
+          result = plan.github? ? github_cli.create(slug, directory) : pusher.push(directory, plan.remote)
           return if result.success?
 
+          exists = repository_exists?(slug)
           raise ConfigError, "publishing failed: #{result.detail}\n" \
-                             "the profile is committed in #{label} and nothing else changed here. To retry: #{retry_command(slug)}"
-        end
-
-        # A signal, at the question or in `gh` or git, is turned into
-        # {Interrupted}, which says where the profile is and how to go on.
-        #
-        # @param slug [String, nil]
-        # @yield the step
-        # @return [Object] what the step returns
-        # @raise [Interrupted]
-        def interruptible(slug)
-          yield
-        rescue SignalException
-          raise Interrupted, "interrupted; the profile is committed in #{label} and may not be published. To publish it: #{retry_command(slug)}"
+                             "the profile is committed in #{label} and nothing else changed here. " \
+                             "#{"#{slug} exists, so retry by pushing to it, not by creating it. " if exists}" \
+                             "To retry: #{recovery.command(slug, repository_exists: exists)}"
         end
 
         # @param slug [String, nil]
-        # @return [String] the one command that publishes the committed profile
-        def retry_command(slug)
-          dir = directory.shellescape
-          return "git -C #{dir} push -u origin HEAD" if pusher.origin?(directory)
-          return "gh #{github_cli.create_arguments(slug, directory).shelljoin}" if plan.github?
-
-          "git -C #{dir} remote add origin #{plan.remote.display.shellescape} && git -C #{dir} push -u origin HEAD"
+        # @return [Boolean] whether the GitHub repository exists now; false when that cannot be told
+        def repository_exists?(slug)
+          plan.github? && github_cli.exists?(slug)
+        rescue ConfigError
+          false
         end
 
         # @param slug [String, nil]

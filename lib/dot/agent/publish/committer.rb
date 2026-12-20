@@ -9,44 +9,59 @@ module Dot
         # @return [String] the commit message generate suggests and publish uses
         MESSAGE = "Start my dot-agent profile"
 
+        # @return [String] the setting that makes git refuse an identity it would have to guess
+        CONFIG_ONLY = "user.useConfigOnly=true"
+
         # @param git [Git] runs `git`
         def initialize(git: Git.new)
           @git = git
         end
 
-        # Asks git the question `git commit` asks, before anything is written.
+        # Asks git who it would commit as, in the configuration only: git's
+        # own guess (`login@hostname`, from the account and the machine) is
+        # not an identity, so it is refused instead of published.
         #
+        # @param directory [String, nil] the repository whose local configuration counts too; nil before it exists
         # @return [void]
-        # @raise [ConfigError] when git has no name and email to commit as
-        def identity!
-          result = git.call("var", "GIT_AUTHOR_IDENT")
-          return if result.success?
+        # @raise [ConfigError] when git has no configured name and email to commit as
+        def identity!(directory = nil)
+          %w[GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT].each do |ident|
+            result = git.call(*in_directory(directory), "-c", CONFIG_ONLY, "var", ident)
+            next if result.success?
 
-          raise ConfigError, "git does not know who you are, so it cannot commit: #{result.detail}\n" \
-                             "set it with `git config --global user.name \"Your Name\"` and " \
-                             "`git config --global user.email you@example.com`, then try again"
+            raise ConfigError, "git has no user.name and user.email configured, so it cannot commit as you: #{result.detail}\n" \
+                               "set them with `git config --global user.name \"Your Name\"` and " \
+                               "`git config --global user.email you@example.com`, then try again"
+          end
         end
 
         # @param directory [String] the profile
         # @return [void]
-        # @raise [ConfigError] when git cannot stage or commit
+        # @raise [ConfigError] when git has no identity, or cannot stage or commit
         def commit(directory)
+          identity!(directory)
           check(git.call("-C", directory, "add", "--all"), "git add")
-          check(git.call("-C", directory, "commit", "--quiet", "-m", MESSAGE), "git commit")
+          check(git.call("-C", directory, "-c", CONFIG_ONLY, "commit", "--quiet", "-m", MESSAGE), "git commit")
         end
 
         # @param directory [String]
         # @return [Integer] how many files the repository tracks
-        def file_count(directory) = git.call("-C", directory, "ls-files").out.lines.count
+        # @raise [ConfigError] when git cannot list them
+        def file_count(directory) = output(git.call("-C", directory, "ls-files"), "git ls-files").lines.count
 
         # @param directory [String]
         # @return [String] the checked-out branch
-        def branch(directory) = git.call("-C", directory, "symbolic-ref", "--short", "HEAD").out.strip
+        # @raise [ConfigError] when git cannot name it
+        def branch(directory) = output(git.call("-C", directory, "symbolic-ref", "--short", "HEAD"), "git symbolic-ref").strip
 
         private
 
         # @return [Git]
         attr_reader :git
+
+        # @param directory [String, nil]
+        # @return [Array<String>] the arguments that point git at the directory, or none
+        def in_directory(directory) = directory ? ["-C", directory] : []
 
         # @param result [Result]
         # @param what [String]
@@ -54,6 +69,15 @@ module Dot
         # @raise [ConfigError]
         def check(result, what)
           raise ConfigError, "#{what} failed: #{result.detail}" unless result.success?
+        end
+
+        # @param result [Result]
+        # @param what [String]
+        # @return [String] what git printed
+        # @raise [ConfigError] when git failed
+        def output(result, what)
+          check(result, what)
+          result.out
         end
       end
     end

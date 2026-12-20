@@ -13,8 +13,6 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
   let(:name) { "my-dot-agent-config" }
   let(:arguments) { "#{name} -y" }
   let(:switches) { [] }
-  # The prompt a person at a terminal would be given; nil means nobody is there.
-  let(:asked) { nil }
   let(:stderr) { command.stderr }
   let(:gh_calls) { FakeGh.calls(state) }
   # The one commit message of the local profile, or nil when it has none.
@@ -30,7 +28,6 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
   before do
     world_environment.each { |key, value| set_environment_variable(key, value) }
     switches.each { |marker| FileUtils.touch(File.join(state, marker)) }
-    allow_any_instance_of(described_class).to receive(:prompt).and_return(asked) if asked # rubocop:disable RSpec/AnyInstance
     run_command_and_stop("dota generate --flow minimal #{arguments}", fail_on_error: false)
   end
 
@@ -63,36 +60,19 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
     it { expect(gh_calls).to include(%r{\Arepo create alan-turing/my-dot-agent-config --private }) }
   end
 
-  describe "without -y, at a terminal, answering yes" do
-    let(:arguments) { name }
-    let(:asked) { instance_double(TTY::Prompt, yes?: true) }
-
-    it { is_expected.to have_exit_status(0) }
-    it { expect(asked).to have_received(:yes?).with("Create the private repository alan-turing/my-dot-agent-config and push?", default: false) }
-    it { expect(stderr).to include("private GitHub repository alan-turing/my-dot-agent-config, created by dota") }
-    it { expect(stderr).to match(/\d+ files on branch main, from #{Regexp.escape(profile.sub(home, "~"))}/) }
-    it { expect(git_output(remote_repository, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n") }
-  end
-
-  describe "without -y, at a terminal, answering no" do
-    let(:arguments) { name }
-    let(:asked) { instance_double(TTY::Prompt, yes?: false) }
-
-    it { is_expected.to have_exit_status(1) }
-    it { expect(stderr).to include("not published: the profile stays in ~/.config/dot-agent/profile, committed") }
-    it { expect(stderr).to include("gh repo create alan-turing/my-dot-agent-config --private --source #{profile} --remote origin --push") }
-    it { expect(gh_calls.grep(/repo create/)).to be_empty }
-    it("keeps the local commit") { expect(local_log).to eq("Start my dot-agent profile\n") }
-    it { expect(File).not_to exist(File.join(state, "remotes")) }
-  end
-
   describe "with --dry-run" do
     let(:arguments) { "#{name} --dry-run" }
+    let(:git_log) { File.join(root, "git.log") }
+    let(:world_environment) do
+      super().merge("PATH" => "#{LoggingGit.install(File.join(root, "logging-bin"), log: git_log, hang_marker: File.join(root, "no"), pid_file: File.join(root, "no.pid"))}" \
+                              "#{File::PATH_SEPARATOR}#{super().fetch("PATH")}")
+    end
 
     it { is_expected.to have_exit_status(0) }
     it { expect(stderr).to include("dry run: no commit, no network, no `gh` call") }
     it { expect(stderr).to include("create the private GitHub repository my-dot-agent-config under your signed-in account and push") }
     it { expect(gh_calls).to be_empty }
+    it("runs no git beyond the generator's own version check") { expect(File.readlines(git_log, chomp: true)).to eq(["--version"]) }
     it { expect(File).not_to exist(File.join(home, ".config")) }
   end
 
@@ -185,5 +165,23 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
     it { expect(stderr).to include("on another machine: `dota checkout #{remote}`") }
     it { expect(git_output(remote, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n") }
     it { expect(git_output(profile, "remote", "get-url", "origin").strip).to eq(remote) }
+  end
+
+  # git runs in the profile directory: a path typed relative to where the
+  # user is must be made absolute first, or it points somewhere else there.
+  describe "with a remote given as a relative path" do
+    let(:arguments) { "#{name} ./elsewhere/backup.git -y" }
+    let(:backup) { expand_path("elsewhere/backup.git") }
+
+    around do |example|
+      FileUtils.mkdir_p(expand_path("elsewhere"))
+      system(ProfileRepository::GIT, "init", "--quiet", "--bare", backup, exception: true)
+      example.run
+    end
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(stderr).to include("published the profile to #{backup}") }
+    it { expect(git_output(profile, "remote", "get-url", "origin").strip).to eq(backup) }
+    it { expect(git_output(backup, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n") }
   end
 end

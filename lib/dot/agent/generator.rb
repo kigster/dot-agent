@@ -163,7 +163,7 @@ module Dot
         File.write(paths.config_file, "# yaml-language-server: $schema=./configuration.schema.json\n#{YAML.dump(config)}")
         File.write(paths.additions, instructions(config))
         reporter.ok("created #{label}")
-      rescue StandardError, Interrupt
+      rescue StandardError, SignalException
         made ? FileUtils.rm_rf(paths.profile) : FileUtils.rm_rf(Dir.children(paths.profile).map { File.join(paths.profile, it) })
         raise
       end

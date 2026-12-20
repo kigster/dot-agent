@@ -22,7 +22,9 @@ RSpec.describe Dot::Agent::Publish::Gh do
     describe "when gh is signed out" do
       let(:ok) { false }
 
-      it { expect { gh.signed_in! }.to raise_error(Dot::Agent::UsageError, /run `gh auth login`/) }
+      let(:err) { "You are not logged into any GitHub hosts." }
+
+      it { expect { gh.signed_in! }.to raise_error(Dot::Agent::UsageError, /not signed in to GitHub \(You are not logged into any GitHub hosts\.\); run `gh auth login`/) }
     end
 
     describe "when gh is not installed" do
@@ -64,11 +66,25 @@ RSpec.describe Dot::Agent::Publish::Gh do
       it { expect(gh).not_to exist("alan-turing/x") }
     end
 
-    describe "on an HTTP 404" do
+    describe "on an HTTP 404 for the repository" do
       let(:ok) { false }
-      let(:err) { "HTTP 404: Not Found" }
+      let(:err) { "HTTP 404: Not Found (https://api.github.com/repos/alan-turing/x)" }
 
       it { expect(gh).not_to exist("alan-turing/x") }
+    end
+
+    describe "on any other not found, which is no leave to create anything" do
+      let(:ok) { false }
+      let(:err) { "HTTP 404: Not Found (https://api.github.com/user)" }
+
+      it { expect { gh.exists?("alan-turing/x") }.to raise_error(Dot::Agent::ConfigError, /cannot check whether/) }
+    end
+
+    describe "on a host gh cannot find" do
+      let(:ok) { false }
+      let(:err) { "error: host not found" }
+
+      it { expect { gh.exists?("alan-turing/x") }.to raise_error(Dot::Agent::ConfigError, /host not found/) }
     end
 
     describe "on any other failure" do
