@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+require_relative "../../support/readme_commands"
+
+# The README is the guide the product is built to. Its Usage table and its
+# shell examples must name only commands that dispatch, and every command that
+# dispatches must be in the table.
+RSpec.describe "the README's commands", type: :aruba do
+  # @return [Array<String>] the names the help under `command` lists, or the subcommands it names
+  def listed_by(command)
+    run_command_and_stop(command)
+    last_command_started.stdout.scan(/^  (\w[\w-]*)\s{2,}\S/).flatten
+  end
+
+  let(:groups) do
+    run_command_and_stop("dota --help")
+    last_command_started.stdout.scan(/^  (\w+)\s+Subcommands:/).flatten
+  end
+  let(:registered) do
+    listed_by("dota --help").flat_map { |name| groups.include?(name) ? listed_by("dota #{name} --help").map { |sub| "#{name} #{sub}" } : [name] }
+  end
+  let(:documented) { ReadmeCommands.usage_rows(groups:).map { it.join(" ") } }
+  let(:in_shell_blocks) { ReadmeCommands.shell_commands(groups:).map { it.join(" ") } }
+
+  it { expect(documented).not_to be_empty }
+  it { expect(documented).to include("config validate", "install", "completion") }
+  it { expect(documented).to match_array(registered) }
+  it { expect(in_shell_blocks).to include("install", "checkout", "generate", "completion") }
+  it { expect(registered).to include(*in_shell_blocks) }
+
+  ReadmeCommands.usage_rows(groups: %w[config]).map { it.join(" ") }.each do |words|
+    describe "dota #{words}" do
+      subject(:command) { last_command_started }
+
+      before { run_command_and_stop("dota #{words} --help", fail_on_error: false) }
+
+      it { is_expected.to have_exit_status(0) }
+      it { is_expected.to have_output(/^  \S+ #{Regexp.escape(words)}\b/) }
+    end
+  end
+end
