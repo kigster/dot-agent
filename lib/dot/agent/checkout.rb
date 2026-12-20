@@ -30,6 +30,24 @@ module Dot
       def call(repo:, paths:, reporter:, dry_run: false, git: Git.new)
         Run.new(repository: Repository.parse(repo), paths:, reporter:, git:).call(dry_run:)
       end
+
+      # The address rules `call` applies, for a command that pushes to an
+      # address instead of cloning from it.
+      #
+      # @param text [String] an address as the user typed it
+      # @return [Repository] responds to `location` (handed to git unchanged) and `display` (safe to print)
+      # @raise [UsageError] when text is blank, starts with `-`, or carries credentials
+      def repository(text) = Repository.parse(text)
+
+      # @param text [String] anything about to be printed
+      # @return [String] text with the userinfo of every URL in it masked
+      def redact(text) = Repository.redact(text)
+
+      # Runs a cleanup with INT, TERM and HUP ignored, so a second signal cannot cut it short.
+      #
+      # @yield the cleanup
+      # @return [Object] what the block returns
+      def shield(&) = Shield.hold(&)
     end
   end
 end
