@@ -44,18 +44,19 @@ module Dot
       # @param answers [String, nil] a YAML file of answers, or a whole configuration to use as it is
       # @param yes [Boolean] take each default instead of asking
       # @param dry_run [Boolean] write nothing, list what would be written
+      # @param announce [Boolean] print the next steps; false when publishing prints its own
       # @return [void]
       # @raise [ConfigError] when the destination is taken, an answer is wrong,
       #   or the configuration would not validate
       # @raise [UsageError] when a question must be asked and there is no terminal
-      def call(flow: nil, answers: nil, yes: false, dry_run: false)
+      def call(flow: nil, answers: nil, yes: false, dry_run: false, announce: true)
         free!
         git!
         config = configuration(flow:, answers:, yes:)
         ConfigurationSchema.new(paths.config_schema).validate!(config)
         Sources.validate(config)
         dry_run ? preview : create(config)
-        next_steps(dry_run)
+        next_steps(dry_run) if announce
       end
 
       private
