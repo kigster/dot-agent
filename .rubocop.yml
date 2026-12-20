@@ -1,0 +1,12 @@
+# Relaxed Ruby Style (https://relaxed.ruby.style) as the base layer,
+# with the rake and rspec plugins on top.
+inherit_gem:
+  relaxed-rubocop: .rubocop.yml
+
+plugins:
+  - rubocop-rake
+  - rubocop-rspec
+
+AllCops:
+  NewCops: enable
+  SuggestExtensions: false
