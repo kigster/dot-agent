@@ -7,11 +7,15 @@ Gem::Specification.new do |spec|
   spec.version = Dot::Agent::VERSION
   spec.authors = ["Konstantin Gredeskoul"]
 
-  spec.summary = "Synchronize ~/.agents, ~/.claude and ~/.codex (skills, plugins, agents) across machines."
+  spec.summary = "Build a machine's coding agents, skills and plugins from one personal profile."
   spec.description = <<~DESCRIPTION
-    dot-agent keeps the configuration of AI coding agents (Claude Code, Codex and
-    others) in sync across machines: skills, plugins, sub-agents and instructions
-    under ~/.agents, ~/.claude and ~/.codex, installed from a single YAML file.
+    Every coding agent keeps its own copy of the same skills, plugins and
+    instructions, so the copies drift from one machine and one agent to the next.
+    dot-agent installs the agents and executables a personal profile (a private git
+    repository holding one YAML configuration) lists, copies the skills and plugins
+    it selects into ~/.agents, and links every agent's instructions file to one
+    ~/.agents/AGENTS.md. It also ships pr-review-labels, a helper that sets
+    review-verdict labels on a GitHub pull request.
   DESCRIPTION
   spec.homepage = "https://github.com/kigster/dot-agent"
   spec.license = "MIT"
