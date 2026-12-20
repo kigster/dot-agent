@@ -52,7 +52,7 @@ It belongs to a set of three gems:
 gem install dot-agent      # Ruby 4.0 or newer
 
 dota generate              # create your profile; asks which flow at a terminal
-dota config edit           # edit its configuration in $EDITOR; it is validated when you save
+dota configure --with vscode  # opens the configuration file, then validates it; also cursor, vim, emacs, jetbrains
 dota install --dry-run     # see what it would do
 dota install               # do it
 ```
@@ -79,7 +79,7 @@ dota install
 | `dota list`                   | Show every source, how it is narrowed, and what it installed                                                  |
 | `dota agents [VERB] [NAME…]`  | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line        |
 | `dota executables [VERB] […]` | The same, for the `executables:` block                                                                        |
-| `dota config edit`            | Open the profile's configuration in `$EDITOR`, then validate it                                               |
+| `dota configure [--with EDITOR]` | Open the profile's configuration in your editor, then validate it                                          |
 | `dota config validate [FILE]` | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks            |
 | `dota examples`               | Print the example configuration                                                                               |
 | `dota version`                | Print the version                                                                                             |
