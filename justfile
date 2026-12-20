@@ -88,7 +88,7 @@ clean:
 lefthook:
     {{ bundle }} lefthook run pre-commit --all-files
 
-# Tag v{{ version }}, publish the GH release, & refresh the Homebrew tap.
+# Tag v{{ version }} and publish the GH release.
 release:
     git fetch --tags
     git tag -f "v{{ version }}"
