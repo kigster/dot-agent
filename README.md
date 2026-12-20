@@ -59,10 +59,10 @@ dota install               # do it
 
 The executable is `dota`.
 
-On another machine, clone your profile instead of generating one:
+On another machine, check out your profile instead of generating one:
 
 ```bash
-git clone git@github.com:you/my-agent-profile "${XDG_CONFIG_HOME:-$HOME/.config}/dot-agent/profile"
+dota checkout git@github.com:you/my-agent-profile   # clones it into ${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile
 dota install
 ```
 
@@ -74,6 +74,7 @@ dota install
 | Command                          | What it does                                                                                                  |
 | :------------------------------- | :------------------------------------------------------------------------------------------------------------ |
 | `dota generate`                  | Create a personal profile, a git repository holding the configuration `install` reads                         |
+| `dota checkout REPO`             | Clone your private profile repository into the profile directory                                              |
 | `dota install`                   | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
 | `dota refresh`                   | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                   |
 | `dota list`                      | Show every source, how it is narrowed, and what it installed                                                  |
@@ -108,6 +109,16 @@ dota generate -n                    # ask and check everything, write nothing
 ```
 
 `generate` never writes over anything: it refuses a destination that exists unless it is an empty directory. It creates the directory private to you (mode 0700), runs `git init`, and makes no commit. It copies none of the gem's skills; those install through the profile's `bundled: true` source.
+
+On another machine, run `checkout` instead of `generate`:
+
+```bash
+dota checkout git@github.com:you/my-agent-profile             # into the default profile directory
+dota checkout ~/backups/my-agent-profile.git --profile ~/me   # any address git clone accepts, anywhere
+dota checkout git@github.com:you/my-agent-profile -n          # say what it would do; no network, nothing written
+```
+
+`checkout` clones with your own git credentials (an SSH key, `gh auth setup-git`, or a git credential helper); `dota` never asks for, reads or stores one. A URL with a password or token in it (`https://TOKEN@host/...`) is refused with exit status 64 before git runs, so a secret cannot end up in `.git/config` or the keychain; everything dota prints masks the userinfo of a URL as well. It never writes over anything: it refuses a destination that holds files, and points at `git -C DIR pull` when that is already a checkout. It clones into a hidden, private scratch directory beside the destination and renames it into place, private to you (mode 0700), only when the clone has a `.dot-agent.yml` and a `config/configuration.yml`, both regular files rather than links. Anything else exits with status 78, naming what is wrong, and removes the scratch directory and any parent directory it created. A signal that reaches `dota` alone (`kill`, a closed terminal) stops git, which is waited for, and exits with status 130. It runs no installer and changes nothing in the repository.
 
 A profile holds:
 
