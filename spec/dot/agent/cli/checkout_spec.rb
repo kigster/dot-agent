@@ -146,7 +146,7 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
     it { is_expected.to have_output_on_stderr(/Nothing was written/) }
 
     it "leaves nothing behind" do
-      expect(Dir.children(File.dirname(default_profile))).to be_empty
+      expect(File.exist?(File.join(home, ".config"))).to be(false)
     end
   end
 
@@ -165,7 +165,7 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
     its(:stdout) { is_expected.to eq("") }
 
     it "leaves nothing behind" do
-      expect(Dir.children(File.dirname(default_profile))).to be_empty
+      expect(File.exist?(File.join(home, ".config"))).to be(false)
     end
   end
 
@@ -178,6 +178,18 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
 
     it "runs nothing" do
       expect([File.exist?(File.join(scratch, "pwned")), File.exist?(File.join(home, ".config"))]).to eq([false, false])
+    end
+  end
+
+  describe "with credentials in the URL" do
+    let(:remote) { "https://ghp_ABCDEF123456@github.com/alan/profile.git" }
+
+    it { is_expected.to have_exit_status(64) }
+    it { is_expected.to have_output_on_stderr(/put no credentials in the URL; use an ssh key, `gh auth setup-git` or a git credential helper/) }
+    it { is_expected.not_to have_output(/ghp_ABCDEF123456/) }
+
+    it "runs nothing" do
+      expect(File.exist?(File.join(home, ".config"))).to be(false)
     end
   end
 

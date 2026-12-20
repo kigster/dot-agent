@@ -20,9 +20,14 @@ module ProfileRepository
   ENVIRONMENT = {
     "GIT_CONFIG_GLOBAL" => File::NULL,
     "GIT_CONFIG_NOSYSTEM" => "1",
+    "GIT_TERMINAL_PROMPT" => "0",
     "GIT_AUTHOR_NAME" => "Alan Turing", "GIT_AUTHOR_EMAIL" => "alan.turing@manchester.edu",
     "GIT_COMMITTER_NAME" => "Alan Turing", "GIT_COMMITTER_EMAIL" => "alan.turing@manchester.edu"
   }.freeze
+
+  # The git that was first on PATH when the specs loaded: a spec may put a
+  # fake `git` in front, and seeding a repository must not run that.
+  GIT = ENV.fetch("PATH").split(File::PATH_SEPARATOR).map { File.join(it, "git") }.find { File.executable?(it) }
 
   module_function
 
@@ -61,7 +66,72 @@ module ProfileRepository
   # @return [void]
   # @raise [RuntimeError] when git fails
   def git(dir, *args)
-    out, status = Open3.capture2e(ENVIRONMENT, "git", *args, chdir: dir)
+    out, status = Open3.capture2e(ENVIRONMENT, GIT, *args, chdir: dir)
     raise "git #{args.join(" ")} failed: #{out}" unless status.success?
+  end
+end
+
+# A `git` script for a spec to put first on PATH.
+module FakeGit
+  module_function
+
+  # @param dir [String] becomes the first PATH entry
+  # @param body [String] shell commands, run for `git clone` only; any other
+  #   git command (Bundler runs `git ls-files` while loading the gemspec)
+  #   goes to the real git
+  # @return [String] dir
+  def install(dir, body)
+    FileUtils.mkdir_p(dir)
+    path = File.join(dir, "git")
+    File.write(path, "#!/bin/sh\n[ \"$1\" = clone ] || exec #{ProfileRepository::GIT} \"$@\"\n#{body}\n")
+    File.chmod(0o755, path)
+    dir
+  end
+
+  # A git whose clone is a lambda of the directory it is given.
+  Scripted = Data.define(:action) do
+    # @param _repository [Object]
+    # @param into [String]
+    # @return [void]
+    def clone(_repository, into:) = action.call(into)
+  end
+
+  # Waits until a fake git has written its pid.
+  #
+  # @param file [String]
+  # @return [Integer]
+  def pid_from(file)
+    sleep 0.02 until File.exist?(file) && !File.empty?(file)
+    Integer(File.read(file))
+  end
+
+  # @param pid [Integer]
+  # @return [Boolean] whether a process with that pid exists
+  def alive?(pid)
+    Process.kill(0, pid)
+    true
+  rescue Errno::ESRCH
+    false
+  end
+end
+
+# Real git, with none of the developer's configuration: an `insteadOf`
+# rewrite, a signing requirement or a credential helper there would change
+# what a spec does. Set `fake_git` to a script to put a fake `git` in front.
+RSpec.shared_context "with a hermetic git" do
+  let(:root) { Dir.mktmpdir("dot-agent-spec") }
+  let(:fake_git) { nil }
+  let(:fake_bin) { File.join(root, "fake-bin") }
+  let(:pid_file) { File.join(root, "git.pid") }
+  let(:search_path) { fake_git ? "#{fake_bin}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}" : ENV.fetch("PATH") }
+
+  around do |example|
+    FakeGit.install(fake_bin, fake_git) if fake_git
+    saved = ENV.to_h
+    ENV.update(ProfileRepository::ENVIRONMENT.merge("HOME" => root, "PATH" => search_path))
+    example.run
+  ensure
+    ENV.replace(saved)
+    FileUtils.rm_rf(root)
   end
 end

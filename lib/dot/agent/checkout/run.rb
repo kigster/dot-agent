@@ -6,10 +6,11 @@ require "shellwords"
 module Dot
   module Agent
     module Checkout
-      # One checkout: check the destination, clone into a scratch directory
-      # beside it, verify the clone is a profile, rename it into place, and
-      # say what to do next. The scratch directory is removed on every path
-      # that does not end in the rename.
+      # One checkout: check the destination, clone into a private scratch
+      # directory beside it, verify the clone is a profile, rename it into
+      # place, and say what to do next. Whatever does not end in the rename is
+      # undone: the scratch directory is removed, and so are the parent
+      # directories this run created, if they are still empty.
       class Run
         # @param repository [Repository]
         # @param paths [Paths] `profile` is the destination
@@ -20,6 +21,7 @@ module Dot
           @paths = paths
           @reporter = reporter
           @git = git
+          @parents = Parents.new(File.dirname(paths.profile))
         end
 
         # @param dry_run [Boolean] stop after checking the destination
@@ -31,8 +33,6 @@ module Dot
 
           place
           announce
-        rescue Interrupt
-          raise Interrupted, "interrupted; nothing was written to #{target}"
         end
 
         private
@@ -49,6 +49,9 @@ module Dot
         # @return [#clone]
         attr_reader :git
 
+        # @return [Parents]
+        attr_reader :parents
+
         # @return [String] the profile directory
         def target = paths.profile
 
@@ -58,23 +61,57 @@ module Dot
           reporter.note("Dry run: nothing cloned, nothing written")
         end
 
-        # Clones beside the target, proves the clone is a profile, and renames
-        # it into place, private to the user as `generate` makes a profile; the scratch directory is gone whichever way it ends.
+        # Clones into a scratch directory, proves the clone is a profile, and
+        # renames it into place. A signal that reaches dota becomes
+        # {Interrupted}; whichever way it ends, an unplaced clone is removed.
         #
         # @return [void]
-        # @raise [ConfigError]
+        # @raise [ConfigError, Interrupted]
         def place
-          FileUtils.mkdir_p(File.dirname(target))
-          scratch = SafePath.scratch_beside(target)
+          placed = false
+          parents.create
+          scratch = make_scratch
           git.clone(repository, into: scratch)
           ProfileCheck.new(paths: paths.with(profile: scratch)).verify!(repository)
-          File.chmod(0o700, scratch)
-          File.rename(scratch, target)
-          scratch = nil
-        rescue SystemCallError => e
-          raise ConfigError, "cannot place the profile at #{target}: #{e.message}"
+          move_into_place(scratch)
+          placed = true
+        rescue SignalException
+          raise Interrupted, "interrupted; nothing was written to #{target}"
         ensure
-          FileUtils.rm_rf(scratch) if scratch
+          discard(scratch) unless placed
+        end
+
+        # The scratch is private from its first byte: git clones into an
+        # empty directory it did not create, and the mode stays as made here.
+        #
+        # @return [String] a new empty directory beside the target
+        # @raise [ConfigError]
+        def make_scratch
+          scratch = SafePath.scratch_beside(target)
+          Dir.mkdir(scratch, 0o700)
+          scratch
+        rescue SystemCallError => e
+          raise ConfigError, "cannot create a scratch directory beside #{target}: #{e.message}"
+        end
+
+        # @param scratch [String]
+        # @return [void]
+        # @raise [ConfigError]
+        def move_into_place(scratch)
+          File.rename(scratch, target)
+        rescue Errno::ENOTEMPTY, Errno::ENOTDIR, Errno::EEXIST
+          raise ConfigError, "something appeared at #{target} while cloning; checkout leaves it alone and removes the clone"
+        rescue SystemCallError => e
+          raise ConfigError, "cannot move the clone into #{target}: #{e.message}"
+        end
+
+        # @param scratch [String, nil]
+        # @return [void]
+        def discard(scratch)
+          Shield.hold do
+            FileUtils.rm_rf(scratch) if scratch
+            parents.remove
+          end
         end
 
         # @return [void]
