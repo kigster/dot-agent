@@ -27,6 +27,7 @@ module Dot
         end
       end
 
+      register "configure", Configure
       register "version", Version, aliases: ["-V", "--version"]
     end
   end
