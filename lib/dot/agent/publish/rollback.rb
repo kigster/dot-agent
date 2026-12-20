@@ -10,6 +10,13 @@ module Dot
       # repository or nothing, as in the generator. Only what the run made is
       # removed: the directory when it did not exist, else what is inside it.
       #
+      # `rm_rf` is safe here only because of an invariant held elsewhere:
+      # {Generator}'s `free!` refuses any destination that is not absent or an
+      # empty directory, and it runs before the block that creates the profile,
+      # so by the time a rollback can run, everything under the directory was
+      # written by this run. Do not call this on a path that did not pass
+      # `free!` first.
+      #
       # @!attribute [r] directory
       #   @return [String] the profile
       # @!attribute [r] existed
