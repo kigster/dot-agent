@@ -136,11 +136,33 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     it { is_expected.to have_output(/--overwrite/) }
   end
 
-  describe "with --refetch and no sources" do
-    let(:flags) { "--refetch" }
+  # --refetch does two things a plain run does not: it runs a command source
+  # again, and it reruns the installer of an executable already here. Each is
+  # read off a second run, with the flag and without it, so a flag that
+  # reaches neither fails here.
+  describe "a second run" do
+    let(:log) { File.join(home, "ran.log") }
+    let(:flags) { "" }
+    let(:second_flags) { "" }
+    let(:existing) do
+      { "fetch.sh" => "echo fetched >> #{log}\nmkdir -p .claude/skills/made\nprintf -- '---\\nname: made\\n---\\n' > .claude/skills/made/SKILL.md\n" }
+    end
+    let(:profile_config) do
+      "executables:\n  - name: present\n    exists: \"true\"\n    installer: echo reinstalled >> #{log}\n" \
+        "sources:\n  - name: generated\n    type: command\n    install: sh #{File.join(home, "fetch.sh")}\n"
+    end
+
+    before { run_command_and_stop("dota install #{second_flags}", fail_on_error: false) }
 
     it { is_expected.to have_exit_status(0) }
-    it { expect(File).to exist(File.join(agents, "skills", "tidy", "SKILL.md")) }
+    it("fetches and installs nothing again") { expect(File.readlines(log, chomp: true).tally).to eq("fetched" => 1) }
+
+    describe "with --refetch" do
+      let(:second_flags) { "--refetch" }
+
+      it { is_expected.to have_exit_status(0) }
+      it("fetches the source and reruns the installer") { expect(File.readlines(log, chomp: true).tally).to eq("fetched" => 2, "reinstalled" => 1) }
+    end
   end
 
   # install runs the profile's executable installers unless --no-executables.

@@ -137,7 +137,7 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     it { expect(output).to include("cmd: already installed") }
   end
 
-  describe "an install under -f, which is what wipes .sources" do
+  describe "an install under --refetch, which fetches every source again" do
     before do
       sources.install
       sources.install(refetch: true)
