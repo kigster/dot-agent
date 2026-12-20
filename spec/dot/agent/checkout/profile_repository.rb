@@ -17,17 +17,11 @@ module ProfileRepository
 
   # Git must not read the developer's own configuration: an `insteadOf`
   # rewrite or a signing requirement there would change what a run does.
-  ENVIRONMENT = {
-    "GIT_CONFIG_GLOBAL" => File::NULL,
-    "GIT_CONFIG_NOSYSTEM" => "1",
-    "GIT_TERMINAL_PROMPT" => "0",
-    "GIT_AUTHOR_NAME" => "Alan Turing", "GIT_AUTHOR_EMAIL" => "alan.turing@manchester.edu",
-    "GIT_COMMITTER_NAME" => "Alan Turing", "GIT_COMMITTER_EMAIL" => "alan.turing@manchester.edu"
-  }.freeze
+  # The git that was first on PATH when the specs loaded.
+  GIT = HermeticGit::GIT
 
-  # The git that was first on PATH when the specs loaded: a spec may put a
-  # fake `git` in front, and seeding a repository must not run that.
-  GIT = ENV.fetch("PATH").split(File::PATH_SEPARATOR).map { File.join(it, "git") }.find { File.executable?(it) }
+  # What keeps git, and the `dota` that runs it, independent of the machine.
+  ENVIRONMENT = HermeticGit::ENVIRONMENT
 
   module_function
 
@@ -55,8 +49,7 @@ module ProfileRepository
       File.write(File.join(work, name), body)
     end
     git(work, "init", "--quiet", "--initial-branch=main")
-    git(work, "add", ".")
-    git(work, "commit", "--quiet", "--allow-empty", "-m", "Seed the profile")
+    HermeticGit.commit_all(work, "Seed the profile")
     git(root, "clone", "--quiet", "--bare", work, bare)
     bare
   end
@@ -65,10 +58,7 @@ module ProfileRepository
   # @param args [Array<String>]
   # @return [void]
   # @raise [RuntimeError] when git fails
-  def git(dir, *args)
-    out, status = Open3.capture2e(ENVIRONMENT, GIT, *args, chdir: dir)
-    raise "git #{args.join(" ")} failed: #{out}" unless status.success?
-  end
+  def git(dir, *) = HermeticGit.git(dir, *)
 end
 
 # A `git` script for a spec to put first on PATH.

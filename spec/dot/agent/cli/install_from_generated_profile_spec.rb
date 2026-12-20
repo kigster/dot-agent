@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "fileutils"
-require "open3"
 require "yaml"
 
 # The profile's own skills reach the machine the way every other source's do:
@@ -41,17 +40,10 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
   # The warning keeps a configuration tried on one machine from being mistaken
   # for the one every machine pulls, so it needs a profile with a history.
   describe "when the profile is committed" do
-    let(:git_identity) do
-      { "GIT_AUTHOR_NAME" => "Alan Turing", "GIT_AUTHOR_EMAIL" => "alan.turing@manchester.edu",
-        "GIT_COMMITTER_NAME" => "Alan Turing", "GIT_COMMITTER_EMAIL" => "alan.turing@manchester.edu" }
-    end
     # The warning is drawn in a box that wraps it, so only its first words are matched.
     let(:warning) { /configuration\.yml has uncommitted/ }
 
-    before do
-      Open3.capture2e(git_identity, "git", "-C", profile, "add", "--all")
-      Open3.capture2e(git_identity, "git", "-C", profile, "commit", "--quiet", "-m", "Start the profile")
-    end
+    before { HermeticGit.commit_all(profile, "Start the profile") }
 
     describe "and its configuration is unchanged" do
       before { run_command_and_stop("dota install --no-agents-md", fail_on_error: false) }

@@ -109,26 +109,17 @@ RSpec.shared_context "with a sources sandbox" do
     File.write(File.join(dir, "plugin.json"), "{}")
   end
 
-  # gpgsign off explicitly: a machine that signs every commit cannot sign this
-  # one, and the suite would fail on whose laptop it ran rather than on
-  # anything the installer did.
-  #
   # @param dir [String]
   # @return [void]
   def commit(dir)
-    git(dir, "init", "-q", "-b", "main")
-    git(dir, "add", "-A")
-    git(dir, "-c", "user.email=alan.turing@manchester.edu", "-c", "user.name=Alan Turing",
-        "-c", "commit.gpgsign=false", "commit", "-qm", "seed", "--allow-empty")
+    HermeticGit.git(dir, "init", "-q", "-b", "main")
+    HermeticGit.commit_all(dir)
   end
 
   # @param dir [String]
   # @param args [Array<String>]
   # @return [void]
-  def git(dir, *args)
-    _out, err, status = Open3.capture3("git", "-C", dir, *args)
-    raise "git #{args.first} failed: #{err}" unless status.success?
-  end
+  def git(dir, *) = HermeticGit.git(dir, *)
 
   # A `type: command` source runs a real command, so the suite needs one. This
   # writes what `npx skills add` writes, without npm and without the network:

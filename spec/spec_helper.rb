@@ -62,6 +62,7 @@ require "stringio"
 $stderr = StringIO.new
 
 require_relative "support/captured_stream"
+require_relative "support/hermetic_git"
 
 $LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
 require "dot/agent"

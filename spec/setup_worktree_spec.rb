@@ -15,10 +15,7 @@ RSpec.describe "resources/bin/setup-worktree" do
 
   after { FileUtils.remove_entry(root) if File.directory?(root) }
 
-  def git(dir, *args)
-    _out, err, status = Open3.capture3("git", "-C", dir, *args)
-    raise "git #{args.first} failed: #{err}" unless status.success?
-  end
+  def git(dir, *) = HermeticGit.git(dir, *)
 
   # @param path [String] repo-relative
   # @param body [String]
@@ -40,9 +37,7 @@ RSpec.describe "resources/bin/setup-worktree" do
     write(".gitignore", ".env\n.env.*\nconfig/credentials/*.key\nconfig/master.key\n")
     write("tracked.txt", "tracked\n")
     write(".env.example", "TRACKED_SAMPLE=1\n")
-    git(main, "add", "-A")
-    git(main, "-c", "user.email=alan.turing@manchester.edu", "-c", "user.name=Alan Turing", "-c", "commit.gpgsign=false",
-        "commit", "-qm", "seed")
+    HermeticGit.commit_all(main)
 
     write(".env", "SECRET=from-main\n")
     write("config/credentials/test.key", "testkey\n")
@@ -183,9 +178,7 @@ RSpec.describe "resources/bin/setup-worktree" do
       FileUtils.mkdir_p(bare)
       git(bare, "init", "-q", "-b", "main")
       File.write(File.join(bare, "only.txt"), "x\n")
-      git(bare, "add", "-A")
-      git(bare, "-c", "user.email=alan.turing@manchester.edu", "-c", "user.name=Alan Turing", "-c", "commit.gpgsign=false",
-          "commit", "-qm", "seed")
+      HermeticGit.commit_all(bare)
       git(bare, "worktree", "add", "-q", bare_tree, "-b", "side")
     end
 

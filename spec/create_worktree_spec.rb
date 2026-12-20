@@ -50,12 +50,7 @@ RSpec.describe "resources/bin/create-worktree" do
   after { FileUtils.remove_entry(root) if File.directory?(root) }
 
   # @return [String] git's STDOUT
-  def git(dir, *args)
-    out, err, status = Open3.capture3(git_env, "git", "-C", dir, *args)
-    raise "git #{args.first} failed: #{err}" unless status.success?
-
-    out
-  end
+  def git(dir, *) = HermeticGit.git(dir, *, env: git_env)
 
   # @return [CreateWorktreeSpec::Result]
   def run(*, chdir: main)
@@ -130,7 +125,7 @@ RSpec.describe "resources/bin/create-worktree" do
 
     it "sets no upstream on the branch" do
       result
-      _out, _err, status = Open3.capture3(git_env, "git", "-C", main, "config", "--get", "branch.alan/fix-login-bug.remote")
+      _out, _err, status = HermeticGit.run(main, "config", "--get", "branch.alan/fix-login-bug.remote", env: git_env)
       expect(status).not_to be_success
     end
   end

@@ -107,8 +107,7 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
     File.write(File.join(seed, "config", "configuration.yml"), configuration)
     FileUtils.mkdir_p(File.join(seed, "src", "skills", "my-skill"))
     File.write(File.join(seed, "src", "skills", "my-skill", "SKILL.md"), "---\nname: my-skill\ndescription: mine\n---\nHello\n")
-    ProfileRepository.git(seed, "add", "-A")
-    ProfileRepository.git(seed, "commit", "--quiet", "-m", "Start my profile")
+    HermeticGit.commit_all(seed, "Start my profile")
     bare = File.join(scratch, "my-agent-profile.git")
     ProfileRepository.git(scratch, "clone", "--quiet", "--bare", seed, bare)
     bare
