@@ -1,0 +1,84 @@
+# Decisions on dot-agent
+
+## Packaging
+
+- The repository is the Ruby gem `dot-agent`, module `Dot::Agent`, files under `lib/dot/agent/`.
+- One executable, `dota`. The program name in help and usage text is `dota`.
+- The gem's floor is Ruby 4.0, which dry-cli-help and dry-cli-ui need. Its runtime dependencies are ordinary gemspec dependencies.
+- Everything the gem installs lives under `resources/` and ships inside the gem: `skills/`, `config/AGENTS.md` (the generic half of `~/.agents/AGENTS.md`), `bin/` (the helper scripts), `profile/` (the template `generate` copies), and the configuration template and schema.
+- The working tree (`.sources/`, `skills/`, `plugins/`) is built under `~/.local/share/dot-agent`, then copied into `~/.agents`.
+- `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` move each directory, for development and for specs.
+- The version is a literal in `lib/dot/agent/version.rb`.
+
+## Command line
+
+- Built per the `ruby-cli-tools` skill: dry-cli, dry-cli-help, dry-cli-autocomplete, dry-cli-ui, Zeitwerk, a `Launcher`, and an in-process Aruba suite. Specs run commands through the Launcher rather than spawning processes, so the suite stays fast.
+- A human runs these commands to create and manage the local agentic environment. Coding agents never run the gem afterwards.
+- Every command that sets up the agentic environment is a subcommand of `dota`:
+  - `generate`: create a personal profile, the private git repository whose `config/configuration.yml` every other command reads.
+  - `install`: assemble skills and plugins from the profile's configuration (`Sources`), copy them into `~/.agents` with every link resolved (`Copier`), then link `~/.agents` into `~/.claude` and every agent's instructions file to `~/.agents/AGENTS.md` (`Linker`).
+  - `refresh`: `git pull` every source, copy the changed skills and plugins over the ones in `~/.agents`, and relink. Runs no agent, executable or command installers.
+  - `list`: every configured source, how it is narrowed, and what it installed. Reads only.
+  - `agents [list|install|update] [NAME...]` and `executables ...`: report the entries of that block (the default), install what is missing (`--reinstall` reruns an installer for one already here), or run each `update:` line.
+  - `examples`: print `configuration.example.yml`.
+  - `config edit`: open the profile's configuration in `$EDITOR`, then validate it.
+  - `config validate [FILE]`: check that file (default: the profile's) against `configuration.schema.json` and the installer's own checks.
+- Flags name their action: `--overwrite` replaces what is in `~/.agents` and repoints links aimed elsewhere; `--refetch` fetches every source again, atomically. There is no `--force`. `-n` / `--dry-run` works everywhere that writes.
+- `install` installs no executable on its own: `openlanes` and `agent-lock` are ordinary `executables:` entries in the profile.
+- `install --[no-]skills`, `--[no-]plugins` and `--[no-]agents-md` are three-state, through one `Selection`:
+  - none installs everything;
+  - `--x` (combinable) installs only those parts and only the steps they need;
+  - `--no-x` installs everything except x;
+  - `--x` with `--no-y` is a usage error, exit 2.
+- The three options have no default, so absent differs from `--no-x`. Everything no selector names (context, bin, the source fetch, executables) is the core, in every run but a `--x` one. `--agents-md` alone fetches no source and installs nothing else.
+- Nothing in `lib/` calls `exit`. Errors are `Dot::Agent::Error` subclasses carrying their exit code, and the Launcher maps them: 2 mixed selectors, 64 usage, 65 `~/.agents` is a symlink, 66 nothing to link, 70 skills not built, 78 configuration, 130 interrupted.
+
+## Profile
+
+- A personal profile is a private git repository. `generate` creates it at `${XDG_CONFIG_HOME:-$HOME/.config}/dot-agent/profile/` by default, or in a directory the user names.
+- Layout: `README.md`, `.gitignore`, the marker `.dot-agent.yml`, `config/configuration.yml`, `config/AGENTS.md` (personal additions to the global instructions), `context/`, `src/skills/`, `src/plugins/`, and an optional `justfile`.
+- `src/skills/` and `src/plugins/` hold only what the owner adds. A profile never holds copies of the gem's bundled skills; those reach a machine through a `bundled: true` source, which the configuration includes, narrows or leaves out.
+- `generate` offers three Inquirex flows: curated defaults, custom choices, and minimal. Its questions come from the sources in `configuration.example.yml`. A file of answers, or a whole configuration, drives it without a TTY. It needs no LLM.
+- `generate` never writes over an existing profile: it refuses anything but an empty directory. `-n` writes nothing.
+- The profile's git remote is the only shared state. A machine syncs by pulling the private profile repository and running `install`. There is no Redis, database or service behind it.
+- The gem keeps the provisioning engine, the generic global instructions, reusable skills, and neutral examples and templates. Context, preferences, the customized configuration, and private skills and plugins live in the profile.
+- `install` resolves the profile from any working directory and installs from its working tree, with no confirmation. It warns in yellow when the configuration has uncommitted changes.
+- Without a valid profile, `install` refuses and points at `generate`, before any side effect.
+- The profile's configuration decides everything installed: the gem's bundled skills, the profile's private ones, and every executable.
+- Sources are bundled (the gem's skills), remote (git or a command) or local (a path under the profile's `src/`). All of them install the same way: real files in `~/.agents`, then links into `~/.claude` and every agent's instructions file.
+
+## Global instructions
+
+- The installed file is `~/.agents/AGENTS.md`: the generic instructions plus the profile's additions. A profile section whose heading matches a generic one replaces it, with a warning.
+- There is no standard global path yet ([agents.md #91](https://github.com/agentsmd/agents.md/issues/91)); each agent reads its own, so each gets a relative symlink:
+  - `~/AGENTS.md`, `~/.claude/CLAUDE.md`
+  - `$CODEX_HOME/AGENTS.md` (default `~/.codex`)
+  - `~/.config/AGENTS.md` (Amp, which reads `$HOME/.config` and ignores `XDG_CONFIG_HOME`)
+  - `$XDG_CONFIG_HOME/opencode/AGENTS.md`, `$XDG_CONFIG_HOME/agents/AGENTS.md` (default `~/.config`); an empty or relative value counts as unset, per the XDG spec
+- Missing parent directories are created. A real file where a link goes is moved aside as `<name>.backup.on.<YYYY-MM-DD>`, never on top of an earlier backup. Earlier backups are never touched.
+- `--overwrite` saves an installed `~/.agents/AGENTS.md` that differs from the shipped one aside, dated, before replacing it. Copier and linker share one backup naming, `BackupName`.
+- An `AGENTS.md` still exactly as an earlier `install` wrote it is updated when the profile's half changes. An edited one is a conflict.
+- `-n` shows every link, even before `~/.agents` exists.
+- Every path comes from one `Paths` value built from the environment (`DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR`, `DOT_AGENT_RESOURCES`), so nothing below the CLI reads `ENV` or `Dir.home`.
+- `pr-review-labels`, `setup-worktree`, `create-worktree` and `create-branch-name` stay standalone, ship in the gem, and `install` copies them to `~/.agents/bin`. `pr-review-labels` stays standard-library only and runs on Ruby 2.6.
+
+## Configuration
+
+- Source types: `skills`, `plugin` and `plugins` clone a repository; `command` runs `install:` and adopts the skills and bundles it wrote; `framework` runs `install:` the same way and adopts nothing, because a framework installs more than skills or plugins, wherever it likes. Filters, `path` and `adopt` are refused on a framework.
+- `agents:` and `executables:` entries carry an `update:` line. Only `dota agents update` and `dota executables update` run it; `install` and `refresh` never do.
+- The configuration is checked twice: by `configuration.schema.json` through json_schemer (editors and `config validate`), and by the Ruby parser in `Sources` (the messages `install` prints). `check_spec.rb` holds them to the same answers.
+
+## Code conventions
+
+- Value objects are `Data.define`; `Struct` only in `exe/pr-review-labels`, which must run on Ruby 2.6.
+- State goes through accessors (private when internal); `@ivar` is assigned only in `initialize`.
+- YARD on every module, class, method and attribute; `bundle exec yard stats --list-undoc` stays at 100%.
+- dry-cli with one abstract base command, `CLI::Command`, holding the shared flags and helpers. Deliverables go to STDOUT; progress goes to STDERR through `Reporter`, one glyph line per step.
+- Failures are exceptions, never result monads.
+- Specs follow the `ruby-rspec-conventions` skill: `subject` first, then `let`; no local or instance variables; nested `describe 'when ...'` blocks that override one `let` each; one-line `it { is_expected.to ... }` and `its(:attr)` from rspec-its; `described_class`, never the constant; `instance_double` over `double`; `expect { }` only for raises and changes.
+- SimpleCov enforces a 95% coverage floor.
+
+## Tooling
+
+- `bundle exec rspec` and `bundle exec rubocop` both run from the root.
+- RuboCop uses the skill template (relaxed.ruby.style, `rubocop-rake`, `rubocop-rspec`, new cops on) and a generated `.rubocop_todo.yml` for what autocorrect cannot fix.
