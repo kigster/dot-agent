@@ -1,0 +1,6 @@
+.env*
+*.key
+*.pem
+.DS_Store
+# The gem's schema, which every install refreshes
+config/configuration.schema.json
