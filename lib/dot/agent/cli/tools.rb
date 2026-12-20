@@ -29,7 +29,7 @@ module Dot
           raise UsageError, "unknown verb #{verb.inspect}, expected #{VERBS.join(", ")}" unless VERBS.include?(verb)
 
           Sources.new(paths:, reporter:)
-                 .tools(kind, verb == "list" ? nil : verb, Array(names), dry_run:, force: reinstall)
+                 .tools(kind, verb == "list" ? nil : verb, Array(names), dry_run:, reinstall:)
         end
 
         private

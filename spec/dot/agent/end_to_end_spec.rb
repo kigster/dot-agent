@@ -1,0 +1,194 @@
+# frozen_string_literal: true
+
+require "digest"
+require "etc"
+require "open3"
+require_relative "../../support/editor_scripts"
+require_relative "../../support/readme_guide"
+require_relative "checkout/profile_repository"
+
+# The README's two walks, run for real: real git, a stand-in editor, and a
+# home, a profile directory and a working directory made for the example. No
+# network: the profile's remote is a bare repository on disk, and the only
+# sources are the gem's own skills and the profile's.
+RSpec.describe "the README's walk-throughs", type: :aruba do
+  include EditorScripts
+
+  let(:scratch) { expand_path("scratch") }
+  let(:home) { File.join(scratch, "home") }
+  let(:scripts_dir) { File.join(scratch, "editors") }
+  let(:profile) { File.join(home, ".config", "dot-agent", "profile") }
+  let(:agents) { File.join(home, ".agents") }
+  let(:claude) { File.join(home, ".claude") }
+  let(:configuration) do
+    <<~YAML
+      agents: []
+      executables:
+        - name: shell
+          exists: command -v sh
+          installer: exit 1
+      sources:
+        - name: bundled
+          type: skills
+          bundled: true
+          include_skills: /\\Amarkdown-conventions\\z/
+        - name: private-skills
+          type: skills
+          local: src/skills
+    YAML
+  end
+  let(:outcomes) { {} }
+  let(:snapshots) { {} }
+  let(:real_home) { Etc.getpwuid.dir }
+  # What a real home would show if a command had written there: the places `install` touches.
+  let(:real_home_places) do
+    %w[.agents .config/dot-agent .local/share/dot-agent AGENTS.md .claude/CLAUDE.md .codex/AGENTS.md .config/AGENTS.md]
+      .to_h { |place| [place, lstat_of(File.join(real_home, place))] }
+  end
+
+  let!(:real_home_before) { real_home_places }
+
+  before do
+    FileUtils.mkdir_p([home, scripts_dir])
+    ProfileRepository::ENVIRONMENT
+      .merge("HOME" => home, "XDG_CONFIG_HOME" => File.join(home, ".config"), "CODEX_HOME" => File.join(home, ".codex"),
+             "DOT_AGENT_ROOT" => File.join(home, ".local", "share", "dot-agent"), "AGENTS_DIR" => agents,
+             "CLAUDE_DIR" => claude, "PATH" => "#{scripts_dir}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}")
+      .each { |name, value| set_environment_variable(name, value) }
+    install_editor("code", replacement: "#{configuration}\n# reviewed on this machine\n")
+  end
+
+  # @return [Hash{String => String}] every file and link under root, git's own files left out
+  def tree_of(root)
+    paths = Dir.glob("**/*", File::FNM_DOTMATCH, base: root).grep_v(%r{(\A|/)(\.git(/|\z)|\.\.?\z)})
+    paths.sort.to_h { [it, entry_of(File.join(root, it))] }
+  end
+
+  # @return [String] a link's target, "dir", or a file's digest
+  def entry_of(path)
+    return "-> #{File.readlink(path)}" if File.symlink?(path)
+
+    File.directory?(path) ? "dir" : Digest::SHA256.file(path).hexdigest
+  end
+
+  # @param written [String] a link as the README writes it, like `$CODEX_HOME/AGENTS.md`
+  # @return [String] where that is in the scratch home
+  def link_path(written)
+    written.sub("~", home).sub("$CODEX_HOME", File.join(home, ".codex")).sub("$XDG_CONFIG_HOME", File.join(home, ".config"))
+  end
+
+  # @return [Array] whether the link exists, whether it is relative, and where it resolves
+  def link_facts(link) = [File.symlink?(link), !File.readlink(link).start_with?("/"), File.realpath(link)]
+
+  # @return [Array, nil] what a stat of the path shows, without following a link
+  def lstat_of(path)
+    return unless File.exist?(path) || File.symlink?(path)
+
+    stat = File.lstat(path)
+    [stat.mtime, stat.ftype, (File.readlink(path) if stat.symlink?), (Dir.children(path).sort if stat.directory?)]
+  end
+
+  # Runs one `dota` command and keeps what it did under `name`.
+  #
+  # @return [void]
+  def dota(name, arguments)
+    run_command_and_stop("dota #{arguments}", fail_on_error: false)
+    outcomes[name] = last_command_started
+  end
+
+  # A profile made by `dota generate`, given the configuration above and one
+  # skill of its own, committed, and cloned bare: the repository the owner
+  # would have pushed.
+  #
+  # @return [String] the bare repository's path
+  def publish_profile
+    seed = File.join(scratch, "seed")
+    run_command_and_stop("dota generate --flow minimal -y --directory #{seed}")
+    File.write(File.join(seed, "config", "configuration.yml"), configuration)
+    FileUtils.mkdir_p(File.join(seed, "src", "skills", "my-skill"))
+    File.write(File.join(seed, "src", "skills", "my-skill", "SKILL.md"), "---\nname: my-skill\ndescription: mine\n---\nHello\n")
+    ProfileRepository.git(seed, "add", "-A")
+    ProfileRepository.git(seed, "commit", "--quiet", "-m", "Start my profile")
+    bare = File.join(scratch, "my-agent-profile.git")
+    ProfileRepository.git(scratch, "clone", "--quiet", "--bare", seed, bare)
+    bare
+  end
+
+  describe "setting up another machine" do
+    before do
+      dota(:checkout, "checkout #{publish_profile}")
+      dota(:configure, "configure --with vscode")
+      snapshots[:before_dry_run] = tree_of(home)
+      dota(:dry_run, "install --dry-run")
+      snapshots[:after_dry_run] = tree_of(home)
+      dota(:install, "install --no-executables")
+      snapshots[:after_install] = tree_of(home)
+      dota(:again, "install")
+      dota(:list, "list")
+      dota(:refresh, "refresh")
+      dota(:validate, "config validate")
+    end
+
+    it { expect(outcomes.values.map(&:exit_status)).to all(eq(0)) }
+    it { expect(real_home_places).to eq(real_home_before) }
+    it { expect(snapshots[:after_dry_run]).to eq(snapshots[:before_dry_run]) }
+    it { expect(tree_of(home)).to eq(snapshots[:after_install]) }
+    it { expect(outcomes[:list].stdout).to include("bundled").and include("private-skills") }
+
+    it "clones a private profile, and keeps the schema copy out of git" do
+      expect([File.stat(profile).mode & 0o777, File.read(File.join(profile, ".gitignore"))])
+        .to match([0o700, include("config/configuration.schema.json")])
+    end
+
+    it "edits the configuration through the editor, then validates it", :aggregate_failures do
+      expect(arguments_of("code")).to eq(["--wait", File.join(profile, "config", "configuration.yml")])
+      expect(File.read(File.join(profile, "config", "configuration.yml"))).to end_with("# reviewed on this machine\n")
+      expect(outcomes[:configure].stderr).to include("#{profile}/config/configuration.yml is valid")
+    end
+
+    it "says what a dry run would do, and writes nothing", :aggregate_failures do
+      expect(outcomes[:dry_run].stderr + outcomes[:dry_run].stdout).to include("dry run")
+      expect(snapshots[:before_dry_run]).not_to include(".agents/AGENTS.md")
+      expect(snapshots[:after_install]).to include(".agents/AGENTS.md")
+    end
+
+    it "puts the gem's generic text, then the profile's, in ~/.agents/AGENTS.md" do
+      generic = File.read(File.expand_path("../../../resources/config/AGENTS.md", __dir__)).chomp
+      mine = File.read(File.join(profile, "config", "AGENTS.md")).chomp
+      expect(File.read(File.join(agents, "AGENTS.md"))).to match(/#{Regexp.escape(generic)}.*#{Regexp.escape(mine)}/m)
+    end
+
+    it "installs the chosen skills, the profile's context and the helper scripts, and no more", :aggregate_failures do
+      expect(Dir.children(File.join(agents, "skills")).sort).to eq(%w[markdown-conventions my-skill])
+      expect(Dir.children(File.join(agents, "context")).sort).to eq(Dir.children(File.join(profile, "context")).sort)
+      expect(Dir.children(File.join(agents, "bin")).sort).to eq(%w[create-branch-name create-worktree pr-review-labels setup-worktree])
+    end
+
+    it "links every agent's instructions file, as the README's Instructions table says" do
+      facts = ReadmeGuide.instruction_links.to_h { [it, link_facts(link_path(it))] }
+      expect(facts.values.uniq).to eq([[true, true, File.realpath(File.join(agents, "AGENTS.md"))]])
+    end
+
+    it { expect(ReadmeGuide.instruction_links.size).to be >= 6 }
+
+    it "links each folder of ~/.agents into ~/.claude" do
+      expect(%w[bin context plugins skills].map { File.realpath(File.join(claude, it)) })
+        .to eq(%w[bin context plugins skills].map { File.realpath(File.join(agents, it)) })
+    end
+  end
+
+  describe "setting up the first machine, without publishing" do
+    before do
+      dota(:generate, "generate --flow minimal -y")
+      dota(:configure, "configure --with vscode")
+      dota(:install, "install")
+    end
+
+    it { expect(outcomes.values.map(&:exit_status)).to all(eq(0)) }
+    it { expect(File.read(File.join(profile, "config", "AGENTS.md"))).to start_with("# Personal instructions") }
+    it { expect(File.directory?(File.join(profile, ".git"))).to be(true) }
+    it { expect(File.read(File.join(agents, "AGENTS.md"))).to include("Personal instructions") }
+    it { expect(File.realpath(File.join(home, "AGENTS.md"))).to eq(File.realpath(File.join(agents, "AGENTS.md"))) }
+    it { expect(real_home_places).to eq(real_home_before) }
+  end
+end

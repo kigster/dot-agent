@@ -55,7 +55,7 @@ module Dot
             raise ConfigError, "#{labels.tilde(item)} is a symbolic link; a profile holds real files" if File.symlink?(item)
           end
           unmarked! unless File.file?(paths.marker) && YAML.safe_load_file(paths.marker) == MARKER
-          raise ConfigError, "no configuration at #{label}; the profile needs config/configuration.yml" unless File.file?(path)
+          lost! unless File.file?(path)
         rescue Psych::Exception => e
           raise ConfigError, "#{labels.tilde(paths.marker)} is not YAML: #{e.message}"
         end
@@ -111,9 +111,17 @@ module Dot
         end
 
         # @return [void]
-        # @raise [ConfigError] saying how to create the profile
+        # @raise [ConfigError] saying how to create or fetch the profile
         def missing!
-          raise ConfigError, "no profile at #{labels.tilde(paths.profile)}; run `dota generate` to create one"
+          raise ConfigError, "no profile at #{labels.tilde(paths.profile)}; " \
+                             "run `dota generate` to create one, or `dota checkout REPO` to fetch yours"
+        end
+
+        # @return [void]
+        # @raise [ConfigError] saying where the file is expected and how to get one
+        def lost!
+          raise ConfigError, "no configuration at #{label}; the profile needs config/configuration.yml: " \
+                             "restore it from git, or write one starting from `dota examples`"
         end
 
         # @return [void]

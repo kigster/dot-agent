@@ -235,7 +235,7 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     before do
       sources.install
       FileUtils.touch(File.join(paths.staging, "up", "stale"))
-      sources.install(force: true)
+      sources.install(refetch: true)
     end
 
     it("re-clones from scratch") { expect(File.exist?(File.join(paths.staging, "up", "stale"))).to be(false) }
@@ -252,7 +252,7 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     it { expect(File.symlink?(File.join(paths.skills, "alpha"))).to be(false) }
 
     describe "when --refetch runs over it" do
-      before { sources.install(force: true) }
+      before { sources.install(refetch: true) }
 
       it("still leaves it alone") { expect(File.symlink?(File.join(paths.skills, "alpha"))).to be(false) }
       it { expect(File.directory?(File.join(paths.skills, "alpha"))).to be(true) }

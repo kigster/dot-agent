@@ -125,11 +125,11 @@ RSpec.describe Dot::Agent::Sources::ConfigurationFile do
 
     before { File.delete(local_config) }
 
-    it { expect(refusal).to match(%r{no configuration at .*needs config/configuration\.yml}) }
+    it { expect(refusal).to match(%r{no configuration at .*needs config/configuration\.yml: restore it from git, or write one starting from `dota examples`}) }
   end
 
   describe "no profile" do
-    it { expect(refusal).to eq("no profile at ~/.config/dot-agent/profile; run `dota generate` to create one") }
+    it { expect(refusal).to eq("no profile at ~/.config/dot-agent/profile; run `dota generate` to create one, or `dota checkout REPO` to fetch yours") }
 
     it "writes nothing" do
       expect { refusal }.not_to(change { tree })
