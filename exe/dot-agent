@@ -3,4 +3,4 @@
 
 require "dot/agent"
 
-puts "dot-agent #{Dot::Agent::VERSION}: the successor of agent-sync, under construction."
+puts "dot-agent #{Dot::Agent::VERSION}: under construction."
