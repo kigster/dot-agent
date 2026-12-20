@@ -59,7 +59,7 @@ module Dot
         end
 
         # Clones beside the target, proves the clone is a profile, and renames
-        # it into place; the scratch directory is gone whichever way it ends.
+        # it into place, private to the user as `generate` makes a profile; the scratch directory is gone whichever way it ends.
         #
         # @return [void]
         # @raise [ConfigError]
@@ -68,6 +68,7 @@ module Dot
           scratch = SafePath.scratch_beside(target)
           git.clone(repository, into: scratch)
           ProfileCheck.new(paths: paths.with(profile: scratch)).verify!(repository)
+          File.chmod(0o700, scratch)
           File.rename(scratch, target)
           scratch = nil
         rescue SystemCallError => e

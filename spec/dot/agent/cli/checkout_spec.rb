@@ -39,6 +39,10 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
     it "leaves no scratch directory" do
       expect(Dir.children(File.dirname(default_profile))).to eq(["profile"])
     end
+
+    it "makes the directory private to the user" do
+      expect(File.stat(default_profile).mode & 0o777).to eq(0o700)
+    end
   end
 
   describe "with --profile" do
@@ -47,6 +51,10 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
 
     it { is_expected.to have_exit_status(0) }
     it { is_expected.to have_output_on_stderr(/dota install --dry-run --profile #{Regexp.escape(other)}/) }
+
+    it "makes the directory private to the user" do
+      expect(File.stat(other).mode & 0o777).to eq(0o700)
+    end
 
     it "clones there, and nowhere else" do
       expect([File.file?(File.join(other, ".dot-agent.yml")), File.exist?(default_profile)]).to eq([true, false])
@@ -83,9 +91,13 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
     let(:argv) { "dota checkout #{remote} --profile #{empty}" }
     let(:empty) { File.join(scratch, "empty") }
 
-    let(:given) { FileUtils.mkdir_p(empty) }
+    let(:given) { FileUtils.mkdir_p(empty, mode: 0o755) }
 
     it { is_expected.to have_exit_status(0) }
+
+    it "makes it private to the user" do
+      expect(File.stat(empty).mode & 0o777).to eq(0o700)
+    end
 
     it "fills it" do
       expect(File.file?(File.join(empty, "config", "configuration.yml"))).to be(true)

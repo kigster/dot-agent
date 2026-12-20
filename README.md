@@ -118,7 +118,7 @@ dota checkout ~/backups/my-agent-profile.git --profile ~/me   # any address git 
 dota checkout git@github.com:you/my-agent-profile -n          # say what it would do; no network, nothing written
 ```
 
-`checkout` clones with your own git credentials; `dota` never asks for, reads or stores one. It never writes over anything: it refuses a destination that holds files, and points at `git -C DIR pull` when that is already a checkout. It clones into a hidden scratch directory beside the destination and renames it into place only when the clone has a `.dot-agent.yml` and a `config/configuration.yml`; anything else exits with status 78, naming what is missing, and leaves nothing behind. It runs no installer and changes nothing in the repository.
+`checkout` clones with your own git credentials; `dota` never asks for, reads or stores one. It never writes over anything: it refuses a destination that holds files, and points at `git -C DIR pull` when that is already a checkout. It clones into a hidden scratch directory beside the destination and renames it into place, private to you (mode 0700), only when the clone has a `.dot-agent.yml` and a `config/configuration.yml`; anything else exits with status 78, naming what is missing, and leaves nothing behind. It runs no installer and changes nothing in the repository.
 
 A profile holds:
 
