@@ -51,11 +51,12 @@ It belongs to a set of three gems:
 ```bash
 gem install dot-agent      # Ruby 4.0 or newer
 
-dota generate my-dot-agent-config   # creates the profile repository in the profile folder, then pushes it to your GitHub account
-                                    # as a private repository; pass another argument to override the remote
+dota generate my-dot-agent-config   # creates the local repository in the profile folder and pushes it to your GitHub account
+                                    # as a private repository; another argument overrides the remote
 dota configure --with vscode        # opens the configuration file, then validates it; also cursor, vim, emacs, jetbrains
 dota install --dry-run              # see what it would do
 dota install                        # do it
+dota refresh                        # later: pull every source and update what is installed
 ```
 
 The executable is `dota`.
