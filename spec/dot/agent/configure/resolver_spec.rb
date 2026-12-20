@@ -1,37 +1,62 @@
 # frozen_string_literal: true
 
 RSpec.describe Dot::Agent::Configure::Resolver do
-  subject(:argv) { described_class.new(env).call("c.yml", with:) }
+  subject(:invocation) { described_class.new(env).call("c.yml", with:) }
 
+  let(:bin) { File.realpath(Dir.mktmpdir("resolver-")) }
   let(:env) { { "PATH" => bin } }
   let(:with) { nil }
-  let(:bin) { Dir.mktmpdir("resolver-") }
 
-  before { FileUtils.touch(File.join(bin, "code")).each { FileUtils.chmod(0o755, it) } }
+  before do
+    %w[code vim emacs].each do |name|
+      File.write(File.join(bin, name), "")
+      FileUtils.chmod(0o755, File.join(bin, name))
+    end
+  end
 
   after { FileUtils.remove_entry(bin) }
 
   describe "--with vscode" do
     let(:with) { "vscode" }
 
-    it { is_expected.to eq(%w[code --wait c.yml]) }
+    its(:argv) { is_expected.to eq([File.join(bin, "code"), "--wait", "c.yml"]) }
+    its(:typed) { is_expected.to eq(%w[code --wait c.yml]) }
   end
 
   describe "$VISUAL over $EDITOR" do
-    let(:env) { { "VISUAL" => "vim -u NONE", "EDITOR" => "emacs" } }
+    let(:env) { { "PATH" => bin, "VISUAL" => "vim -u NONE", "EDITOR" => "emacs" } }
 
-    it { is_expected.to eq(%w[vim -u NONE c.yml]) }
+    its(:argv) { is_expected.to eq([File.join(bin, "vim"), "-u", "NONE", "c.yml"]) }
+    its(:typed) { is_expected.to eq(%w[vim -u NONE c.yml]) }
   end
 
   describe "a quoted argument" do
-    let(:env) { { "EDITOR" => "'my editor' --flag" } }
+    let(:env) { { "PATH" => bin, "EDITOR" => "'vim' 'two words'" } }
 
-    it { is_expected.to eq(["my editor", "--flag", "c.yml"]) }
+    its(:argv) { is_expected.to eq([File.join(bin, "vim"), "two words", "c.yml"]) }
+  end
+
+  describe "an editor given as a path" do
+    let(:env) { { "PATH" => "", "EDITOR" => File.join(bin, "vim") } }
+
+    its(:argv) { is_expected.to eq([File.join(bin, "vim"), "c.yml"]) }
   end
 
   describe "nothing set" do
     let(:env) { {} }
 
-    it { expect { argv }.to raise_error(Dot::Agent::UsageError, /pass --with/) }
+    it { expect { invocation }.to raise_error(Dot::Agent::UsageError, /pass --with/) }
+  end
+
+  describe "an editor that is not installed" do
+    let(:env) { { "PATH" => bin, "EDITOR" => "no-such-editor --flag" } }
+
+    it { expect { invocation }.to raise_error(Dot::Agent::UsageError, /\$EDITOR names "no-such-editor", which is not an executable/) }
+  end
+
+  describe "a NUL byte in the editor" do
+    let(:env) { { "PATH" => bin, "VISUAL" => "vi\0m" } }
+
+    it { expect { invocation }.to raise_error(Dot::Agent::UsageError, /cannot read \$VISUAL/) }
   end
 end

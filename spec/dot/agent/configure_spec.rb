@@ -23,13 +23,34 @@ RSpec.describe Dot::Agent::Configure do
     FileUtils.mkdir_p(File.dirname(paths.config_file))
     File.write(paths.config_file, "sources: []\n")
     install_editor("vim", replacement:)
-    @original_path = ENV.fetch("PATH")
-    ENV["PATH"] = scripts_dir
   end
 
-  after do
-    ENV["PATH"] = @original_path # rubocop:disable RSpec/InstanceVariable
-    FileUtils.remove_entry(root)
+  after { FileUtils.remove_entry(root) }
+
+  describe "when there is no configuration" do
+    before { FileUtils.rm(paths.config_file) }
+
+    it { expect { edit }.to raise_error(Dot::Agent::ConfigError, /no configuration at.*dota checkout REPO.*dota generate NAME/) }
+    it { expect(arguments_of("vim")).to be_nil }
+  end
+
+  describe ".editor_names" do
+    it { expect(described_class.editor_names).to eq(%w[vscode cursor vim emacs jetbrains]) }
+  end
+
+  describe "the editor that runs" do
+    let(:other_dir) { File.join(root, "elsewhere") }
+    let(:env) { { "PATH" => ":#{scripts_dir}" } }
+
+    # An empty PATH entry means the current directory to the operating
+    # system. The program that was found, not a bare name, is what runs.
+    it "is the one found, never a program of the same name in the current directory" do
+      FileUtils.mkdir_p(other_dir)
+      File.write(File.join(other_dir, "vim"), "#!/bin/sh\nexit 9\n")
+      FileUtils.chmod(0o755, File.join(other_dir, "vim"))
+      Dir.chdir(other_dir) { edit }
+      expect(arguments_of("vim")).to eq([paths.config_file])
+    end
   end
 
   describe "the installer's check" do
@@ -54,6 +75,17 @@ RSpec.describe Dot::Agent::Configure do
       it "reports the verdict and keeps the file" do
         expect { edit }.to raise_error(Dot::Agent::ConfigError)
         expect(stderr.string).to include("stays as you edited it")
+      end
+    end
+
+    describe "when it fails in some other way" do
+      let(:installer_check) { ->(_file) { raise KeyError, "missing key" } }
+
+      it { expect { edit }.to raise_error(KeyError, "missing key") }
+
+      it "still reports a verdict" do
+        expect { edit }.to raise_error(KeyError)
+        expect(stderr.string).to include("could not be validated (KeyError)", "stays as you edited it")
       end
     end
 

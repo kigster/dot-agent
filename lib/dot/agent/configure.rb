@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "shellwords"
-
 module Dot
   module Agent
     # Opens the profile's configuration in an editor, then validates what was
@@ -28,15 +26,18 @@ module Dot
           file = paths.config_file
           raise ConfigError, missing_message(file) unless File.file?(file)
 
-          argv = Resolver.new(env).call(file, with:)
+          invocation = Resolver.new(env).call(file, with:)
           if dry_run
-            reporter.note("would run: #{Shellwords.join(argv)}")
+            reporter.note("would run: #{invocation.preview}")
             return
           end
 
-          Runner.new.call(argv)
+          Runner.new.call(invocation.argv)
           verdict(Validation.new(schema_path: paths.config_schema, installer_check:), file, reporter)
         end
+
+        # @return [Array<String>] the `--with` values, for help and messages
+        def editor_names = Editors.names
 
         private
 
@@ -45,11 +46,15 @@ module Dot
         # @param reporter [Reporter]
         # @return [void]
         # @raise [ConfigError] when the file is invalid; the file stays as edited
+        # @raise [StandardError] whatever a validator raised besides that, after the verdict line
         def verdict(validation, file, reporter)
           validation.call(file)
           reporter.ok("#{file} is valid")
         rescue ConfigError
           reporter.bad("#{file} is invalid; it stays as you edited it")
+          raise
+        rescue StandardError => e
+          reporter.bad("#{file} could not be validated (#{e.class}); it stays as you edited it")
           raise
         end
 
