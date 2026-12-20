@@ -27,8 +27,18 @@ module Dot
         end
       end
 
+      register "checkout", Checkout
       register "configure", Configure
+      register "list", List
+      register "agents", Agents
+      register "executables", Executables
+      register "generate", Generate
+      register "examples", Examples
+      register "config" do |config|
+        config.register "validate", Config::Validate
+      end
       register "version", Version, aliases: ["-V", "--version"]
+      register "completion", Dry::CLI::Autocomplete::Command[self, program_name: "dota"]
     end
   end
 end

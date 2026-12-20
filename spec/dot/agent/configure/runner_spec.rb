@@ -1,31 +1,97 @@
 # frozen_string_literal: true
 
 RSpec.describe Dot::Agent::Configure::Runner do
-  subject(:runner) { described_class.new(spawner:) }
-
-  let(:spawner) { Process.method(:spawn) }
+  subject(:run) { -> { described_class.new.call(argv) } }
 
   describe "a program that exits cleanly" do
-    it { expect { runner.call(%w[true file]) }.not_to raise_error }
+    let(:argv) { %w[true file] }
+
+    it { expect { run.call }.not_to raise_error }
   end
 
   describe "a program that exits with an error" do
-    it { expect { runner.call(["sh", "-c", "exit 4", "file"]) }.to raise_error(Dot::Agent::Error, /exited with status 4/) }
+    let(:argv) { ["sh", "-c", "exit 4", "file"] }
+
+    it { expect { run.call }.to raise_error(Dot::Agent::Error, "sh exited with status 4; the file was not validated") }
   end
 
   describe "a program killed by a signal" do
-    it { expect { runner.call(["sh", "-c", "kill -9 $$", "file"]) }.to raise_error(Dot::Agent::Error, /status 9/) }
+    let(:argv) { ["sh", "-c", "kill -KILL $$", "file"] }
+
+    it { expect { run.call }.to raise_error(Dot::Agent::Error, /was terminated by signal KILL/) }
+  end
+
+  describe "a program that interrupts itself" do
+    let(:argv) { ["sh", "-c", "kill -INT $$", "file"] }
+
+    it { expect { run.call }.to raise_error(Dot::Agent::Interrupted, /interrupted while sh was open/) }
+    it { expect { run.call }.to raise_error(have_attributes(exit_code: 130)) }
   end
 
   describe "a program that does not exist" do
-    it { expect { runner.call(%w[no-such-editor-here file]) }.to raise_error(Dot::Agent::UsageError, /cannot run no-such-editor-here/) }
+    let(:argv) { %w[/no/such/editor file] }
+
+    it { expect { run.call }.to raise_error(Dot::Agent::UsageError, %r{cannot run "/no/such/editor"}) }
+  end
+
+  describe "a program that is not executable" do
+    let(:argv) { [File.join(Dir.mktmpdir("runner-"), "plain"), "file"] }
+
+    before do
+      File.write(argv.first, "")
+      FileUtils.chmod(0o644, argv.first)
+    end
+
+    after { FileUtils.remove_entry(File.dirname(argv.first)) }
+
+    it { expect { run.call }.to raise_error(Dot::Agent::UsageError, /cannot run/) }
+  end
+
+  describe "a program below something that is not a directory" do
+    let(:argv) { ["/etc/hosts/editor", "file"] }
+
+    it { expect { run.call }.to raise_error(Dot::Agent::UsageError, /cannot run/) }
+  end
+
+  describe "a NUL byte in the program" do
+    let(:argv) { ["vi\0m", "file"] }
+
+    it { expect { run.call }.to raise_error(Dot::Agent::UsageError, /cannot run/) }
   end
 
   describe "Ctrl-C while the program runs" do
-    let(:spawner) { ->(*) { raise Interrupt } }
+    # The terminal sends SIGINT to the whole foreground group. The editor
+    # owns it, and dota waits: it is neither interrupted nor ahead of it.
+    let(:argv) { ["sh", "-c", "kill -INT $PPID; sleep 0.3; exit 0", "file"] }
 
-    it { expect { runner.call(%w[vim file]) }.to raise_error(Dot::Agent::Interrupted, /vim was open/) }
+    it { expect { run.call }.not_to raise_error }
 
-    it { expect { runner.call(%w[vim file]) }.to raise_error(have_attributes(exit_code: 130)) }
+    it "waits for the editor to finish" do
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      run.call
+      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be >= 0.3
+    end
+
+    it "puts the previous handler back" do
+      before_handler = Signal.trap("INT", "DEFAULT")
+      run.call
+      expect(Signal.trap("INT", before_handler)).to eq("DEFAULT")
+    end
+  end
+
+  describe "TERM sent to dota while the program runs" do
+    let(:argv) { ["sh", "-c", "kill -TERM $PPID; exec sleep 5", "file"] }
+
+    it "passes it on, waits, and reports an interruption" do
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      expect { run.call }.to raise_error(Dot::Agent::Interrupted)
+      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 4
+    end
+
+    it "puts the previous handler back" do
+      before_handler = Signal.trap("TERM", "DEFAULT")
+      expect { run.call }.to raise_error(Dot::Agent::Interrupted)
+      expect(Signal.trap("TERM", before_handler)).to eq("DEFAULT")
+    end
   end
 end
