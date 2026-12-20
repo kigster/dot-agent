@@ -29,13 +29,15 @@ setup:
     uv sync
 
 # Lint and check formatting with ruff
+[positional-arguments]
 lint *args:
-    uv run ruff check . {{ args }}
+    uv run ruff check . "$@"
     uv run ruff format --check .
 
-# uv run pytest {{ args }}
+# uv run pytest "$@"
+[positional-arguments]
 test *args:
-    uv run pytest {{ args }}
+    uv run pytest "$@"
 
 # uv tool install --reinstall .
 install:
@@ -47,13 +49,13 @@ install:
 
 ## dev
 
-| Kind    | Recipe body                                 |
-| ------- | ------------------------------------------- |
-| Django  | `uv run python manage.py runserver`         |
-| FastAPI | `uv run fastapi dev <module path>`          |
-| Flask   | `uv run flask --app <module> run --debug`   |
-| CLI     | `dev *args:` then `uv run <cli> {{ args }}` |
-| Library | `uv run python`                             |
+| Kind    | Recipe body                                                         |
+| ------- | ------------------------------------------------------------------- |
+| Django  | `uv run python manage.py runserver`                                 |
+| FastAPI | `uv run fastapi dev <module path>`                                  |
+| Flask   | `uv run flask --app <module> run --debug`                           |
+| CLI     | `[positional-arguments]` and `dev *args:`, then `uv run <cli> "$@"` |
+| Library | `uv run python`                                                     |
 
 `uv run <cli>` runs the script from the project's environment, which `uv sync` built from this checkout.
 

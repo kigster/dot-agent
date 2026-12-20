@@ -25,6 +25,7 @@ RSpec/DescribeClass:
     - 'spec/dot/agent/package_spec.rb'
     - 'spec/create_worktree_spec.rb'
     - 'spec/pr_review_labels_spec.rb'
+    - 'spec/pr_reviews_spec.rb'
     - 'spec/setup_worktree_spec.rb'
 
 # Offense count: 4

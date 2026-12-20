@@ -1,6 +1,6 @@
 # The homebrew recipe
 
-`just homebrew` prints, on STDOUT, the part of a Homebrew formula that changes with each release: `url`, `sha256`, `version`, `license`, the dependencies and the install method. The user pastes it into a formula in their tap. Formulas only: casks are out of scope.
+`just homebrew` prints, on STDOUT, the part of a Homebrew formula that changes with each release: `url`, `version`, `sha256`, `license`, the dependencies and the install method. The user pastes it into a formula in their tap. Formulas only: casks are out of scope.
 
 It describes the GitHub tarball of tag `v<version>`, with the version read from the manifest and the repository from `git remote get-url origin`. When the repository has no `origin`, or the tag is not on it, the recipe prints why on STDERR and exits 1, because a checksum of a tarball GitHub cannot serve would be a lie.
 
@@ -20,12 +20,17 @@ homebrew:
       echo "homebrew: this repository has no origin remote" >&2
       exit 1
     fi
-    repo=$(sed -E 's#^(git@|ssh://git@|https://)github\.com[:/]##; s#\.git$##' <<<"$remote")
-    if [[ "$repo" == "$remote" ]]; then
+    if [[ "$remote" =~ ^(git@|ssh://git@|https://)github\.com[:/]([^/]+/[^/]+)$ ]]; then
+      repo=${BASH_REMATCH[2]%.git}
+    else
       echo "homebrew: origin is not a GitHub repository: ${remote}" >&2
       exit 1
     fi
-    if ! git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null; then
+    if ! refs=$(git ls-remote --tags origin "refs/tags/${tag}"); then
+      echo "homebrew: git ls-remote origin failed; git's error is above" >&2
+      exit 1
+    fi
+    if [[ -z "$refs" ]]; then
       echo "homebrew: tag ${tag} is not on origin. Push it first: git tag ${tag} && git push origin ${tag}" >&2
       exit 1
     fi
@@ -33,13 +38,15 @@ homebrew:
     sha256=$(curl -fsSL "$url" | shasum -a 256 | cut -d' ' -f1)
     cat <<EOF
       url "${url}"
-      sha256 "${sha256}"
       version "${version}"
+      sha256 "${sha256}"
       license "${license}"
 
     <install stanza>
     EOF
 ```
+
+The four lines follow the order of Homebrew's `FORMULA_COMPONENT_PRECEDENCE_LIST`: `url`, `version`, `sha256`, `license`. The origin must match the GitHub pattern exactly: a `sed` that strips a prefix cannot tell a GitHub remote from `git@gitlab.com:o/r.git`, since stripping `.git` alone already changes the string. `git ls-remote` without `--exit-code` exits 0 with no output for an absent tag and non-zero only when it cannot reach the remote, so the two failures get different messages, and git's own error (authentication, network) stays on STDERR.
 
 The heredoc is unquoted so `${url}` and friends expand: keep `$` and backticks out of the stanza. just strips the recipe's indentation, so `EOF` ends up in the first column. `brew audit --strict` calls `version` redundant when the URL already carries it; it is printed because the owner asked for it, and the user may drop it.
 

@@ -31,13 +31,15 @@ setup:
     cargo fetch
 
 # Check formatting, then run clippy with warnings as errors
+[positional-arguments]
 lint *args:
     cargo fmt --check
-    cargo clippy --all-targets {{ args }} -- -D warnings
+    cargo clippy --all-targets "$@" -- -D warnings
 
-# cargo test {{ args }}
+# cargo test "$@"
+[positional-arguments]
 test *args:
-    cargo test {{ args }}
+    cargo test "$@"
 
 # cargo install --path . --locked
 install:
@@ -48,13 +50,13 @@ install:
 
 ## dev
 
-| Kind    | Recipe body                                         |
-| ------- | --------------------------------------------------- |
-| Web app | `cargo run`                                         |
-| CLI     | `dev *args:` then `cargo run --quiet -- {{ args }}` |
-| Library | `bacon`                                             |
+| Kind    | Recipe body                                                                 |
+| ------- | --------------------------------------------------------------------------- |
+| Web app | `cargo run`                                                                 |
+| CLI     | `[positional-arguments]` and `dev *args:`, then `cargo run --quiet -- "$@"` |
+| Library | `bacon`                                                                     |
 
-With several binaries, name one: `cargo run --quiet --bin <cli> -- {{ args }}`. Rust has no console, so a library's `dev` is [bacon](https://dystroy.org/bacon/), which re-checks and re-tests on every save.
+With several binaries, name one: `cargo run --quiet --bin <cli> -- "$@"`. Rust has no console, so a library's `dev` is [bacon](https://dystroy.org/bacon/), which re-checks and re-tests on every save.
 
 ## Brewfile
 

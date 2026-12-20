@@ -25,30 +25,32 @@ setup:
     go mod download
 
 # Vet, then fail on any file gofmt would change
+[positional-arguments]
 lint *args:
-    go vet {{ args }} ./...
+    go vet "$@" ./...
     test -z "$(gofmt -l .)"
 
-# go test {{ args }} ./...
+# go test "$@" ./...
+[positional-arguments]
 test *args:
-    go test {{ args }} ./...
+    go test "$@" ./...
 
 # go install ./...
 install:
     go install ./...
 ```
 
-- `lint`: `golangci-lint run {{ args }}` instead when the repository has a `.golangci.yml`.
-- `test`: flags go before the package pattern, hence `{{ args }} ./...`.
+- `lint`: `golangci-lint run "$@"` instead when the repository has a `.golangci.yml`.
+- `test`: flags go before the package pattern, hence `"$@" ./...`.
 - `install`: puts the binaries in `$(go env GOBIN)`, or `$(go env GOPATH)/bin` when that is empty. A single CLI under `cmd/`: `go install ./cmd/<cli>`. A library has nothing to install: print that on STDERR and exit 1.
 
 ## dev
 
-| Kind    | Recipe body                                                                  |
-| ------- | ---------------------------------------------------------------------------- |
-| Web app | `go run .`, or `go run ./cmd/<server>`                                       |
-| CLI     | `dev *args:` then `go run ./cmd/<cli> {{ args }}` (or `go run . {{ args }}`) |
-| Library | `go doc -http`                                                               |
+| Kind    | Recipe body                                                                                    |
+| ------- | ---------------------------------------------------------------------------------------------- |
+| Web app | `go run .`, or `go run ./cmd/<server>`                                                         |
+| CLI     | `[positional-arguments]` and `dev *args:`, then `go run ./cmd/<cli> "$@"` (or `go run . "$@"`) |
+| Library | `go doc -http`                                                                                 |
 
 Go has no console, so a library's `dev` serves its documentation locally (`go doc -http`, Go 1.25 and newer).
 
