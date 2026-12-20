@@ -29,16 +29,48 @@ RSpec.describe Dot::Agent::Checkout::Repository do
     end
   end
 
+  describe ".parse with credentials in the URL" do
+    subject(:repository) { described_class.parse(value) }
+
+    [
+      "https://alan:s3cret@github.com/alan/profile.git",
+      "https://ghp_ABCDEF123456@github.com/alan/profile.git",
+      "https://:tok9999@github.com/alan/profile.git",
+      "https://alan:p@ss@github.com/alan/profile.git",
+      "git://alan@github.com/alan/profile.git",
+      "ssh://alan:s3cret@github.com/alan/profile.git",
+      "alan:s3cret@github.com:alan/profile.git"
+    ].each do |url|
+      describe url do
+        let(:value) { url }
+
+        it { expect { repository }.to raise_error(Dot::Agent::UsageError, "put no credentials in the URL; use an ssh key, `gh auth setup-git` or a git credential helper") }
+      end
+    end
+  end
+
+  describe ".parse with an SSH user name" do
+    subject { described_class.parse("ssh://git@github.com/alan/profile.git") }
+
+    its(:location) { is_expected.to eq("ssh://git@github.com/alan/profile.git") }
+  end
+
+  describe ".redact" do
+    subject { described_class.redact("https://alan:s3cret@github.com/x and https://ghp_TOKEN@github.com/y") }
+
+    it { is_expected.to eq("https://***@github.com/x and https://***@github.com/y") }
+  end
+
   describe "#display" do
     subject { described_class.new(location:).display }
 
-    describe "with a password in the URL" do
+    describe "with a password in the URL, which parse would refuse" do
       let(:location) { "https://alan:s3cret@github.com/alan/profile.git" }
 
-      it { is_expected.to eq("https://alan:***@github.com/alan/profile.git") }
+      it { is_expected.to eq("https://***@github.com/alan/profile.git") }
     end
 
-    describe "with a user and no password" do
+    describe "with a user name in an SSH URL" do
       let(:location) { "ssh://git@github.com/alan/profile.git" }
 
       it { is_expected.to eq(location) }
