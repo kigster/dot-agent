@@ -88,7 +88,7 @@ RSpec.describe Dot::Agent::Generator do
   end
 
   # @return [Boolean] whether the profile has a commit
-  def committed? = Open3.capture3("git", "-C", profile, "rev-parse", "--verify", "-q", "HEAD").last.success?
+  def committed? = HermeticGit.run(profile, "rev-parse", "--verify", "-q", "HEAD").last.success?
 
   before { FileUtils.mkdir_p(home) }
 

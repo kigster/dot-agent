@@ -36,4 +36,30 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
   it { expect(File.symlink?(agents_skill) || File.symlink?(File.dirname(agents_skill))).to be(false) }
   it { expect(File.realpath(File.join(home, ".claude", "skills", "notes", "SKILL.md"))).to eq(File.realpath(agents_skill)) }
   it("installs none of the gem's skills") { expect(Dir.children(File.join(agents, "skills"))).to eq(%w[notes]) }
+
+  # The warning keeps a configuration tried on one machine from being mistaken
+  # for the one every machine pulls, so it needs a profile with a history.
+  describe "when the profile is committed" do
+    # The warning is drawn in a box that wraps it, so only its first words are matched.
+    let(:warning) { /configuration\.yml has uncommitted/ }
+
+    before { HermeticGit.commit_all(profile, "Start the profile") }
+
+    describe "and its configuration is unchanged" do
+      before { run_command_and_stop("dota install --no-agents-md", fail_on_error: false) }
+
+      it { is_expected.to have_exit_status(0) }
+      it { is_expected.not_to have_output(warning) }
+    end
+
+    describe "and its configuration is edited" do
+      before do
+        File.write(File.join(profile, "config", "configuration.yml"), "# edited on this machine\n", mode: "a")
+        run_command_and_stop("dota install --no-agents-md", fail_on_error: false)
+      end
+
+      it { is_expected.to have_exit_status(0) }
+      it { is_expected.to have_output(warning) }
+    end
+  end
 end

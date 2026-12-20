@@ -59,7 +59,7 @@ dota install                        # do it
 dota refresh                        # later: pull every source and update what is installed
 ```
 
-The executable is `dota`.
+The command is `dota`. The gem also puts `pr-review-labels` on your `PATH`, a standalone helper that sets review-verdict labels on a pull request.
 
 On another machine, check out your profile instead of generating one:
 
@@ -76,17 +76,17 @@ dota install
 | Command                          | What it does                                                                                                  |
 | :------------------------------- | :------------------------------------------------------------------------------------------------------------ |
 | `dota generate [NAME [REMOTE]]`  | Create a personal profile; with NAME, publish it as a private repository                                      |
-| `dota checkout REPO`             | Clone your private profile repository into the profile directory                                              |
 | `dota install`                   | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
 | `dota refresh`                   | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                   |
 | `dota list`                      | Show every source, how it is narrowed, and what it installed                                                  |
 | `dota agents [VERB] [NAME…]`     | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line        |
 | `dota executables [VERB] […]`    | The same, for the `executables:` block                                                                        |
-| `dota configure [--with EDITOR]` | Open the profile's configuration in your editor, then validate it                                             |
 | `dota config validate [FILE]`    | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks            |
 | `dota examples`                  | Print the example configuration                                                                               |
 | `dota version`                   | Print the version                                                                                             |
 | `dota completion bash\|zsh`      | Print a shell completion script                                                                               |
+| `dota checkout REPO`             | Clone your private profile repository into the profile directory                                              |
+| `dota configure [--with EDITOR]` | Open the profile's configuration in your editor, then validate it                                             |
 
 Every command that writes takes `-n` / `--dry-run`. Every command takes `--help`, and every command but `completion` takes `--profile DIR` and `-v` (full backtrace on failure).
 
@@ -248,7 +248,7 @@ Missing parent directories are created. A real file where a link goes is moved a
 | `resources/profile/`                  | The template `generate` copies into a new profile                             |
 | `resources/skills/`                   | Skills written for this setup, installed by a `bundled: true` source          |
 | `resources/bin/`                      | The helper scripts copied into `~/.agents/bin`                                |
-| `exe/pr-review-labels`                | The review-label script, also copied into `~/.agents/bin`                     |
+| `exe/pr-review-labels`                | The review-label script, installed on `PATH` and copied into `~/.agents/bin`  |
 | `resources/configuration.example.yml` | The example configuration, with its schema beside it                          |
 
 The gem is public and ships nothing personal: no one's instructions, context, private paths or email addresses. Personal material lives in a profile.

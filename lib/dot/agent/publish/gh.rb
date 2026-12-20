@@ -73,7 +73,8 @@ module Dot
         # @return [Command]
         attr_reader :command
 
-        # @param arguments [Array<String>]
+        # @overload run(*arguments)
+        #   @param arguments [Array<String>] everything after `gh`
         # @return [Result]
         # @raise [UsageError] when `gh` is not installed
         def run(*)

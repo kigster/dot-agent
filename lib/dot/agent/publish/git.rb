@@ -10,7 +10,8 @@ module Dot
           @command = command
         end
 
-        # @param arguments [Array<String>] everything after `git`
+        # @overload call(*arguments)
+        #   @param arguments [Array<String>] everything after `git`
         # @return [Result]
         # @raise [ConfigError] when git is not installed
         def call(*)

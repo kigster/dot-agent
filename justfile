@@ -58,7 +58,7 @@ build: install
 lint:
     {{ bundle }} rubocop
 
-# Lint and reformat, then reformat markdown — pass --fix or paths as arguments
+# Lint and reformat, then reformat markdown; pass --fix or paths as arguments
 format *args:
     {{ bundle }} rubocop -a {{ args }}
     /usr/bin/find . -name '*.md' -not -path './coverage/*' -not -path './.git/*' \
@@ -88,7 +88,7 @@ clean:
 lefthook:
     {{ bundle }} lefthook run pre-commit --all-files
 
-# Tag v{{ version }}, publish the GH release, & refresh the Homebrew tap.
+# Tag v{{ version }} and publish the GH release.
 release:
     git fetch --tags
     git tag -f "v{{ version }}"

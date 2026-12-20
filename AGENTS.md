@@ -14,7 +14,7 @@ This file guides coding agents (Claude Code, Codex, Pi and others) working in th
 
 ## What this repository is
 
-The `dot-agent` gem. Its one executable, `dota`, builds a machine's agentic environment from a personal profile (a private git repository at `${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile`): it installs the coding agents and executables the file lists, assembles skills and plugins from the sources it names, copies them, the composed `AGENTS.md` and the profile's context into `~/.agents` as real files, then links `~/.agents` into `~/.claude`, and every agent's global instructions file (`~/AGENTS.md`, `~/.claude/CLAUDE.md`, Codex, Amp, opencode, `~/.config/agents`) to `~/.agents/AGENTS.md`.
+The `dot-agent` gem. Its one CLI, `dota`, builds a machine's agentic environment from a personal profile (a private git repository at `${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile`): it installs the coding agents and executables the file lists, assembles skills and plugins from the sources it names, copies them, the composed `AGENTS.md` and the profile's context into `~/.agents` as real files, then links `~/.agents` into `~/.claude`, and every agent's global instructions file (`~/AGENTS.md`, `~/.claude/CLAUDE.md`, Codex, Amp, opencode, `~/.config/agents`) to `~/.agents/AGENTS.md`.
 
 A human runs it; coding agents never do. It never replaces a file or directory it did not copy, or one edited since, unless `--overwrite` asks, and then it saves the old one under `~/.agents/.backups` first. Conflicts are reported and skipped. Links are relative, so the tree survives a different `$HOME`.
 
@@ -56,49 +56,55 @@ flowchart LR
   CLI --> K[Linker: link into ~/.claude]
   CLI --> CS[ConfigurationSchema]
   CLI --> G[Generator: create a profile]
+  CLI --> CO[Checkout: clone a profile]
+  CLI --> CF[Configure: edit and validate]
   CLI --> PU[Publish: generate NAME commits, asks, pushes]
   PU -. block .-> G
-  PU --> CK[Checkout facade: repository, redact, shield]
+  PU --> CO
   P[Paths] --> S & C & K
 ```
 
 - **`exe/dota`** puts `lib/` on the load path (no Bundler, so a Gemfile in the user's directory cannot change which gems load) and calls `Dot::Agent::Launcher.new(ARGV).execute!`.
 - **`Launcher`** runs the dry-cli registry with injected streams, points `$stdin` at its own input for the run, maps `Dot::Agent::Error` subclasses to exit codes, and exits only through `kernel.exit`.
-- **`CLI`** (`lib/dot/agent/cli.rb`, commands under `cli/`): `install`, `refresh`, `generate`, `list`, `agents`, `executables`, `examples`, `configure`, `config validate`, `version`, `completion`. `agents` and `executables` share `CLI::Tools`. A command parses flags and calls library objects; it holds no logic of its own. Every command inherits `CLI::Command`, which adds `--profile`, `-v` and the `paths` and `reporter` helpers.
+- **`CLI`** (`lib/dot/agent/cli.rb`, commands under `cli/`): `generate`, `install`, `refresh`, `list`, `agents`, `executables`, `config validate`, `examples`, `version`, `completion`, `checkout`, `configure` (the order `dota --help` lists them in). `agents` and `executables` share `CLI::Tools`. A command parses flags and calls library objects; it holds no logic of its own. Every command inherits `CLI::Command`, which adds `--profile`, `-v` and the `paths` and `reporter` helpers.
 - **`Generator`** (`generator.rb`, `generator/`): creates a profile from `resources/profile/`; `Questionnaire` derives its questions from `configuration.example.yml` and walks them with Inquirex.
+- **`Checkout`** (`checkout.rb`, `checkout/`): `dota checkout REPO` clones a private profile repository into the profile directory on a new machine. The clone lands in a hidden scratch directory beside the destination and is renamed into place only once `ProfileCheck` proves it is a profile; it never writes over an existing profile, never stores a credential (git uses the user's own), and `Shield` holds off signals while a failed clone is cleaned up.
+- **`Configure`** (`configure.rb`, `configure/`): `dota configure` opens the profile's configuration in an editor (`Editors`, `Resolver` and `Locator` choose and find one; `--with`, then `$VISUAL`, then `$EDITOR`), runs it through `Runner`, then `Validation` checks the saved file against the schema and with `Sources.validate_file`, the check `install` runs. An invalid file stays as the user left it.
 - **`Publish`** (`publish.rb`, `publish/`): `dota generate NAME [REMOTE]` publishes the profile it creates as a PRIVATE repository; without NAME `generate` is unchanged. One public method, `Publish.call(name:, remote:, paths:, reporter:, prompt:, yes:, dry_run:) { create the profile }`: it validates, runs the preconditions, yields to the block (the `Generator`, with `announce: false`), commits, asks YES/NO (the injected `prompt`, skipped by `-y`), then creates the repository through `gh repo create OWNER/NAME --private --source DIR --remote origin --push`, or, given REMOTE, runs `git remote add origin` and `git push -u origin HEAD`. Behind the facade: `Plan` (NAME and REMOTE, validated; a local-path REMOTE is made absolute), `Preconditions` (terminal or `-y`, git identity, `gh` signed in, repository absent), `Gh` (the `gh` CLI; dota never handles a token), `Committer`, `Pusher`, `Git` and `Command` (every program is an argument list, never a shell; a signal stops the child, TERM then KILL, and is waited for), `Result`, `Summary` (the question), `Run` (the order of operations), `Recovery` (the one command that finishes a publication), `Rollback` (removes a profile whose commit failed), and the errors `Declined` and `Missing`. Exit codes: 64 usage (bad NAME or REMOTE, no terminal and no `-y`, `gh` missing or signed out), 78 (repository exists, git has no identity, the commit, create or push failed; after a commit the profile stays and the retry command is printed), 130 (signal), 1 (the prompt was declined). It reaches `Checkout` only through three facade methods: `repository` (the address rules of `checkout REPO`), `redact` (mask credentials in what is printed) and `shield` (hold signals during cleanup).
 - **`Sources`** (`sources.rb`, `sources/`): finds the profile (`ConfigurationFile`, which refuses a missing profile before anything runs), reads and validates its configuration, installs agents and executables, clones or runs each source into `~/.local/share/dot-agent/.sources`, and builds `skills/` and `plugins/` there.
 - **`Selection`** (`selection.rb`): which parts a run covers, from `install --[no-]skills --[no-]plugins --[no-]agents-md`. Copier and Linker ask it `include?`; nothing else reads those flags.
 - **`Copier`** (`copier.rb`, `copier/`): copies `resources/config/AGENTS.md` merged with the profile's `config/AGENTS.md` (`Instructions`, `Sections`; to `~/.agents/AGENTS.md`), the profile's `context/`, the assembled `skills/` and `plugins/`, and `resources/bin/*` plus `exe/pr-review-labels` into `~/.agents`, resolving every symlink. `Provenance` records what it copied into `skills/` and `plugins/`, so a removed source leaves `~/.agents` too.
 - **`Linker`** (`linker.rb`, `linker/`): links every agent's instructions file to `~/.agents/AGENTS.md` (`Instructions`), links `~/.agents` into `~/.claude`, and prunes dangling links. It installs nothing; every executable comes from the profile's `executables:`.
+- **`BackupName`**: the dated name (`<file>.backup.on.<YYYY-MM-DD>`, then `-2`, `-3`) a file is saved under before the copy and link steps and `Sources::Fetcher` replace it.
 - **`SafePath`**: the containment checks every destructive step goes through: relative names only, no link at a root or on the way, no link out of a checkout.
-- **`Paths`**: every directory, resolved once from `ENV` and `Dir.home` (`CODEX_HOME` and `XDG_CONFIG_HOME` included). Nothing else in `lib/` reads `ENV` or `Dir.home`.
+- **`Paths`**: every directory, resolved once from `ENV` and `Dir.home` (`CODEX_HOME` and `XDG_CONFIG_HOME` included). Nothing else in `lib/` reads `Dir.home`, and code that reads the environment (`Reporter`, `Copier::PathHint`, `Configure`, `Configure::Resolver`, `Sources::Runner`, `CLI::Command#paths`) takes it as an injectable argument that defaults to `ENV`, so specs pass their own.
 - **`Reporter`**: progress lines on STDERR. STDOUT carries only deliverables (`list`, `examples`, `version`, `completion`).
-- **Errors**: nothing in `lib/` calls `exit`. Raise an `Dot::Agent::Error` subclass; its `exit_code` is the status (2 `--x` mixed with `--no-y`, 64 usage, 65 `~/.agents` is a symlink, 66 nothing to link, 70 skills not built, 78 configuration, 130 interrupted).
+- **Errors**: nothing in `lib/` calls `exit`. Raise an `Dot::Agent::Error` subclass; its `exit_code` is the status (1 any other failure, 2 `--x` mixed with `--no-y`, 64 usage, 65 `~/.agents` is a symlink, 66 nothing to link, 70 skills not built, 78 configuration, 130 interrupted).
 
 Zeitwerk loads `lib/dot/agent/**`, so a file's path must match its constant, and a file defines one constant. `lib/dot-agent.rb` exists only so `require "dot-agent"` works.
 
 ### Repo layout
 
-| Path                                  | What it is                                                                                      |
-| :------------------------------------ | :---------------------------------------------------------------------------------------------- |
-| `exe/dota`                            | The CLI                                                                                         |
-| `exe/pr-review-labels`                | Standalone label tool, standard library only, must run on Ruby 2.6; copied to `~/.agents/bin`   |
-| `lib/dot/agent/`                      | The library, behind the `Dot::Agent` module in `lib/dot/agent.rb`                               |
-| `resources/`                          | Everything that gets installed, shipped inside the gem                                          |
-| `resources/config/AGENTS.md`          | Generic instructions; the profile's are appended, installed at `~/.agents/AGENTS.md`            |
-| `resources/profile/`                  | The template `generate` copies into a new profile                                               |
-| `resources/skills/`                   | Skills authored in this repo, folded into the assembled `skills/` by `Sources`                  |
-| `resources/bin/`                      | `setup-worktree`, `create-branch-name` and `create-worktree`, copied to `~/.agents/bin`         |
-| `resources/configuration.example.yml` | The template every configuration starts from; [CONFIGURATION.md](CONFIGURATION.md) documents it |
-| `resources/configuration.schema.json` | Its JSON schema                                                                                 |
-| `spec/`                               | RSpec; `spec/support/aruba.rb` runs the CLI in-process                                          |
-| `docs/`                               | Decisions, plans and notes for people                                                           |
+| Path                                  | What it is                                                                                                         |
+| :------------------------------------ | :----------------------------------------------------------------------------------------------------------------- |
+| `exe/dota`                            | The CLI                                                                                                            |
+| `exe/pr-review-labels`                | Standalone label tool, standard library only, must run on Ruby 2.6; a gem executable and copied to `~/.agents/bin` |
+| `lib/dot/agent/`                      | The library, behind the `Dot::Agent` module in `lib/dot/agent.rb`                                                  |
+| `resources/`                          | Everything that gets installed, shipped inside the gem                                                             |
+| `resources/config/AGENTS.md`          | Generic instructions; the profile's are appended, installed at `~/.agents/AGENTS.md`                               |
+| `resources/profile/`                  | The template `generate` copies into a new profile                                                                  |
+| `resources/skills/`                   | Skills authored in this repo, folded into the assembled `skills/` by `Sources`                                     |
+| `resources/bin/`                      | `setup-worktree`, `create-branch-name` and `create-worktree`, copied to `~/.agents/bin`                            |
+| `resources/configuration.example.yml` | The template every configuration starts from; [CONFIGURATION.md](CONFIGURATION.md) documents it                    |
+| `resources/configuration.schema.json` | Its JSON schema                                                                                                    |
+| `spec/`                               | RSpec; `spec/support/aruba.rb` runs the CLI in-process                                                             |
+| `docs/`                               | Decisions, plans and notes for people                                                                              |
 
 ## Conventions
 
 - **Every change ends green, and ends in a pull request.** Run `just lint` and `just test` before calling a change done, and fix what they report. Then open a pull request and verify it exists: `gh pr list` printing nothing means the work is not submitted, whatever `git push` said.
 - **Specs run the CLI in-process.** Use Aruba with `run_command_and_stop(..., fail_on_error: false)` and `have_exit_status`. Never spawn `exe/dota` from a spec. Build real directories in temp dirs; never mock the filesystem. `spec_helper` loads `rspec-its`; follow `/ruby-rspec-conventions` (`subject` first, `let`, no local or instance variables, one-line `it { is_expected... }`).
+- **Specs run git only through `HermeticGit`** (`spec/support/hermetic_git.rb`): it ignores the developer's global configuration, signs nothing, runs no hooks and raises on failure. `spec/hermetic_git_spec.rb` fails when a spec calls git any other way.
 - **Coverage floor is 95%**, and `bundle exec yard stats --list-undoc` must stay at 100%: YARD on every class, method and attribute.
 - **`Data.define` for value objects**; private `attr_reader`s rather than `@ivar` outside `initialize`. `exe/pr-review-labels` is the exception: Struct, Ruby 2.6.
 - **The configuration has two validators that must agree.** `resources/configuration.schema.json` (JSON Schema 2020-12, read by editors and `config validate`) and `Sources` in Ruby (the messages a person reads). `spec/dot/agent/sources/check_spec.rb` feeds the same bad configurations to both. Add a key to one and the spec tells you about the other. The schema uses 2020-12 for `unevaluatedProperties`, the only way to reject a misspelled key while admitting the keys a `oneOf` branch validated.
