@@ -267,6 +267,15 @@ RSpec.describe Dot::Agent::Linker do
     it { expect(output).to include("plugins is a real directory, linking its children") }
   end
 
+  # Nothing is special about a folder called config: it is linked like any other.
+  describe "when ~/.agents holds a folder named config" do
+    let(:files) { super().merge(".agents/config/notes.md" => "# notes\n") }
+
+    it { is_expected.to have_attributes(linked: 12, skipped: 0, conflicts: 0) }
+    it { expect { linker.call }.to change { File.symlink?(at(".claude/config")) }.from(false).to(true) }
+    it { expect { linker.call }.to change { File.exist?(at(".claude/config/notes.md")) }.from(false).to(true) }
+  end
+
   describe "when ~/.claude/skills is a real directory holding stale links" do
     let(:files) { super().merge(".claude/skills/mine/SKILL.md" => "# a real skill\n") }
     let(:links) do
@@ -341,6 +350,7 @@ RSpec.describe Dot::Agent::Linker do
     let(:files) { super().except(".agents/AGENTS.md") }
 
     it { expect { linker.call }.to raise_error(described_class::MissingSourceError, /no AGENTS.md/) }
+    it { expect { linker.call }.to raise_error(an_object_having_attributes(exit_code: 66)) }
 
     describe "when the run leaves AGENTS.md out" do
       let(:selection) { Dot::Agent::Selection.except(:agents_md) }

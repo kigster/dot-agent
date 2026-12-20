@@ -20,11 +20,10 @@ module Dot
       #   @return [Selection] which parts the run links: :agents_md is the
       #     instruction links, anything else the shared folders
       Context = Data.define(:paths, :reporter, :tally, :dry_run, :force, :selection) do
-        # @return [String] ~/.agents with every symlink on the way resolved. On
-        #   a machine set up the old way ~/.agents is itself a link to a
-        #   checkout, so ../../.agents/skills/foo and
-        #   ../../github/you/repo/skills/foo name the same directory, and only
-        #   the physical path says so.
+        # @return [String] ~/.agents with every symlink on the way resolved.
+        #   ~/.agents may itself be a link to a checkout, in which case
+        #   ../../.agents/skills/foo and ../../github/you/repo/skills/foo name
+        #   the same directory, and only the physical path says so.
         def agents_real = File.realpath(paths.agents)
       end
     end
