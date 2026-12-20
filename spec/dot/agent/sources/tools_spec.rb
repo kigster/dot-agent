@@ -259,7 +259,7 @@ RSpec.describe Dot::Agent::Sources, "#tools" do
       before { sources.install(executables: false) }
 
       it("runs no installer") { expect(output).not_to match(/AGENT-RAN|EXE-RAN/) }
-      it { expect(output).to include("--no-executables: agents: and executables: left alone") }
+      it { expect(output).to include("no installer runs (--no-executables, or refresh): agents: and executables: left alone") }
     end
 
     describe "on a verb" do

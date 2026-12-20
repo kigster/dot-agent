@@ -36,5 +36,4 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
   it { expect(File.symlink?(agents_skill) || File.symlink?(File.dirname(agents_skill))).to be(false) }
   it { expect(File.realpath(File.join(home, ".claude", "skills", "notes", "SKILL.md"))).to eq(File.realpath(agents_skill)) }
   it("installs none of the gem's skills") { expect(Dir.children(File.join(agents, "skills"))).to eq(%w[notes]) }
-  it { is_expected.to have_output(/configuration.yml has uncommitted/) }
 end

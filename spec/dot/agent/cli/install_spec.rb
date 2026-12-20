@@ -118,6 +118,52 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     end
   end
 
+  describe "with --overwrite over an AGENTS.md somebody edited" do
+    let(:flags) { "--no-sources --agents-md --overwrite" }
+    let(:existing) { { ".agents/AGENTS.md" => "edited by hand\n" } }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(File.read(File.join(agents, "AGENTS.md"))).to start_with("#") }
+    it { expect(Dir.children(agents).grep(/\AAGENTS\.md\.backup\.on\./).map { File.read(File.join(agents, it)) }).to eq(["edited by hand\n"]) }
+  end
+
+  describe "without --overwrite, over an AGENTS.md somebody edited" do
+    let(:flags) { "--no-sources --agents-md" }
+    let(:existing) { { ".agents/AGENTS.md" => "edited by hand\n" } }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(File.read(File.join(agents, "AGENTS.md"))).to eq("edited by hand\n") }
+    it { is_expected.to have_output(/--overwrite/) }
+  end
+
+  describe "with --refetch and no sources" do
+    let(:flags) { "--refetch" }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(File).to exist(File.join(agents, "skills", "tidy", "SKILL.md")) }
+  end
+
+  # install runs the profile's executable installers unless --no-executables.
+  describe "with --no-executables and an executable in the profile" do
+    let(:flags) { "--no-executables" }
+    let(:marker) { File.join(home, "installed") }
+    let(:profile_config) { "executables:\n  - name: sample-tool\n    exists: \"false\"\n    installer: touch #{marker}\nsources: []\n" }
+
+    it { is_expected.to have_exit_status(0) }
+    it("runs no installer") { expect(File).not_to exist(marker) }
+  end
+
+  # ~/.agents as a link is somebody's arrangement: refused, and nothing is written.
+  describe "when ~/.agents is a symlink" do
+    let(:flags) { "--no-sources" }
+    let(:existing) { { "elsewhere/keep" => "mine\n" } }
+    let(:existing_links) { { ".agents" => "elsewhere" } }
+
+    it { is_expected.to have_exit_status(65) }
+    it { expect(File.readlink(agents)).to eq("elsewhere") }
+    it { expect(Dir.children(File.join(home, "elsewhere"))).to eq(%w[keep]) }
+  end
+
   describe "with --profile somewhere else" do
     let(:profile_config) { nil }
     let(:elsewhere) { expand_path("elsewhere") }

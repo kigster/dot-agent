@@ -30,6 +30,7 @@ module Dot
         # plugins it just copied, and says which command makes the instruction
         # links.
         #
+        # @param paths [Paths]
         # @return [Selection]
         def link_selection(paths)
           return Selection.everything if File.file?(paths.agents_md)

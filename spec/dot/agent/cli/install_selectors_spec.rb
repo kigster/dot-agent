@@ -99,6 +99,35 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     end
   end
 
+  # Links a person made, which still lead to a file, are somebody's decision:
+  # a conflict in a real run and in a dry run alike, never repointed.
+  ["--agents-md", "--agents-md --dry-run"].each do |selectors|
+    describe "when ~/AGENTS.md reaches a file of its own through a dotfiles link and runs #{selectors}" do
+      let(:flags) { selectors }
+      let(:existing) { { "dotfiles/AGENTS.md" => "my own\n" } }
+      let(:existing_links) { { "AGENTS.md" => "dotfiles/AGENTS.md" } }
+
+      it { is_expected.to have_exit_status(0) }
+      it { is_expected.to have_output(/conflicts 1/) }
+      it { is_expected.to have_output(%r{~/AGENTS.md points at dotfiles/AGENTS.md, pass --overwrite to repoint it}) }
+      it { expect(File.readlink(at("AGENTS.md"))).to eq("dotfiles/AGENTS.md") }
+      it { expect(File.read(at("dotfiles/AGENTS.md"))).to eq("my own\n") }
+    end
+
+    # ~/.claude is a linked dotfiles directory, and CLAUDE.md in it links to
+    # a file one level up from where it really sits, not from ~/.claude.
+    describe "when ~/.claude is a linked directory whose CLAUDE.md links to a file beside it and runs #{selectors}" do
+      let(:flags) { selectors }
+      let(:existing) { { "dotfiles/mine.md" => "my own\n" } }
+      let(:existing_links) { { ".claude" => "dotfiles/claude", "dotfiles/claude/CLAUDE.md" => "../mine.md" } }
+
+      it { is_expected.to have_exit_status(0) }
+      it { is_expected.to have_output(/conflicts 1/) }
+      it { is_expected.to have_output(%r{~/.claude/CLAUDE.md points at ../mine.md, pass --overwrite to repoint it}) }
+      it { expect(File.readlink(at("dotfiles/claude/CLAUDE.md"))).to eq("../mine.md") }
+    end
+  end
+
   describe "--help" do
     let(:flags) { "--help" }
 

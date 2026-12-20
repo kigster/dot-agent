@@ -18,7 +18,8 @@ module Dot
     # yet is copied in, one dot-agent copied and nobody edited follows its
     # source, and anything else is left alone and reported. So a new or
     # updated skill arrives without --overwrite, and an edited one still needs
-    # it, which saves the edit under ~/.agents/.backups first.
+    # it, which saves the edit under ~/.agents/.backups first (AGENTS.md is
+    # saved beside itself, as AGENTS.md.backup.on.<date>).
     #
     # @example
     #   Dot::Agent::Copier.new(paths: Dot::Agent::Paths.default, reporter: Dot::Agent::Reporter.new).call
@@ -95,7 +96,7 @@ module Dot
 
         reporter.say
         reporter.say("  #{reporter.paint("Edited or hand-made items were left alone. Re-run with --overwrite to replace them; " \
-                                         "the old ones go to ~/.agents/.backups.", 33)}")
+                                         "the old ones go to ~/.agents/.backups, AGENTS.md beside itself as AGENTS.md.backup.on.<date>.", 33)}")
       end
     end
   end

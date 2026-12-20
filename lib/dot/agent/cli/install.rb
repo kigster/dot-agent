@@ -19,9 +19,11 @@ module Dot
 
         option :dry_run, type: :boolean, default: false, aliases: ["-n"], desc: "Say what would happen, change nothing"
         option :overwrite, type: :boolean, default: false,
-                           desc: "Replace what differs in ~/.agents, saving edits under ~/.agents/.backups first; repoint links that aim elsewhere"
+                           desc: "Replace what differs in ~/.agents, saving edits under ~/.agents/.backups first (AGENTS.md beside itself, as " \
+                                 "AGENTS.md.backup.on.<date>); repoint links that aim elsewhere"
         option :refetch, type: :boolean, default: false,
-                         desc: "Fetch every source again; each checkout is replaced only once its new one is complete"
+                         desc: "Fetch every source again, each checkout replaced only once its new one is complete, and run the " \
+                               "installers of agents and executables already present"
         option :sources, type: :boolean, default: true, desc: "Assemble skills and plugins first (--no-sources copies what is there)"
         option :setup, type: :boolean, default: true, desc: "Link ~/.agents into ~/.claude afterwards"
         option :executables, type: :boolean, default: true,
