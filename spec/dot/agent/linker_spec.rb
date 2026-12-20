@@ -10,7 +10,7 @@ require "tmpdir"
 RSpec.describe Dot::Agent::Linker do
   subject(:summary) { linker.call }
 
-  let(:linker) { described_class.new(paths:, reporter:, dry_run:, force:, selection:) }
+  let(:linker) { described_class.new(paths:, reporter:, dry_run:, overwrite:, selection:) }
   let(:home) { Dir.mktmpdir("linker-home") }
   let(:paths) do
     Dot::Agent::Paths.new(resources: home, work: home, agents: at(".agents"), claude: at(".claude"), home:)
@@ -18,7 +18,7 @@ RSpec.describe Dot::Agent::Linker do
   let(:err) { StringIO.new }
   let(:reporter) { Dot::Agent::Reporter.new(err:, color: false) }
   let(:dry_run) { false }
-  let(:force) { false }
+  let(:overwrite) { false }
   let(:selection) { Dot::Agent::Selection.everything }
   let(:today) { Date.today.iso8601 }
   let(:output) { err.string }
@@ -241,10 +241,10 @@ RSpec.describe Dot::Agent::Linker do
       it { expect(output).to include("~/.claude/context points at ../elsewhere, pass --overwrite to repoint it") }
     end
 
-    describe "when forced" do
+    describe "when overwriting" do
       subject { File.readlink(at(".claude/context")) }
 
-      let(:force) { true }
+      let(:overwrite) { true }
 
       before { linker.call }
 

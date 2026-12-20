@@ -31,15 +31,15 @@ module Dot
       # @param paths [Paths] reads agents, claude and home
       # @param reporter [Reporter] where every line goes
       # @param dry_run [Boolean] report what would happen, write nothing
-      # @param force [Boolean] also repoint symlinks aimed somewhere else; never
+      # @param overwrite [Boolean] also repoint symlinks aimed somewhere else; never
       #   touches a real file or directory
       # @param selection [Selection] :agents_md makes the instruction links;
       #   any other part makes the shared folder links
-      def initialize(paths:, reporter:, dry_run: false, force: false, selection: Selection.everything)
+      def initialize(paths:, reporter:, dry_run: false, overwrite: false, selection: Selection.everything)
         @paths = paths
         @reporter = reporter
         @dry_run = dry_run
-        @force = force
+        @overwrite = overwrite
         @selection = selection
       end
 
@@ -50,7 +50,7 @@ module Dot
       # @raise [MissingSourceError] when ~/.agents is missing on a real run, or
       #   has no AGENTS.md while the run links it
       def call
-        context = Context.new(paths:, reporter:, tally: Tally.new, dry_run:, force:, selection:)
+        context = Context.new(paths:, reporter:, tally: Tally.new, dry_run:, overwrite:, selection:)
         Run.new(context).call
       end
 
@@ -63,7 +63,7 @@ module Dot
       # @return [Boolean]
       attr_reader :dry_run
       # @return [Boolean]
-      attr_reader :force
+      attr_reader :overwrite
       # @return [Selection]
       attr_reader :selection
     end

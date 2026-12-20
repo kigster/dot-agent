@@ -5,10 +5,10 @@ module Dot
     class Copier
       # Says how to put ~/.agents/bin on PATH when it is not there.
       #
-      # AGENTS.md names agent-lock and its siblings by their full ~/.agents/bin
-      # path, so nothing depends on PATH. They are still nicer to type when it
-      # is there, which is worth one line at the end of an install and never
-      # worth editing an rc file. Kept out of {Copier#call} so the command can
+      # The scripts in ~/.agents/bin work by their full path, so nothing
+      # depends on PATH. They are still nicer to type when it is there, which
+      # is worth one line at the end of an install and never worth editing an
+      # rc file. Kept out of {Copier#call} so the command can
       # print it last, after the linking step, where it is seen.
       class PathHint
         # @param paths [Paths]
