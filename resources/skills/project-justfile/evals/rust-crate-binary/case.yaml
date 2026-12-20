@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rust-crate-binary
+expected_outcome: |
+  A new justfile at the repository root holds setup, test, lint, ci, install, dev, info and homebrew. setup runs brew bundle --no-upgrade and cargo fetch, and a minimal Brewfile now exists. test runs cargo test, lint runs cargo fmt --check and cargo clippy, ci depends on lint and then test. install runs cargo install --path . so the tidemark binary lands in ~/.cargo/bin. dev runs cargo run with its arguments passed after --. info prints the Cargo.toml description in bold, a blank line, then a longer description from the README. homebrew reads version 1.2.0 and license Apache-2.0 from Cargo.toml, computes the sha256 of the v1.2.0 GitHub tarball, and prints url, sha256, version, license, depends_on rust for build and an install method that calls cargo install with std_cargo_args; it fails with a clear STDERR message and non-zero exit when the tag is not pushed. The report is a table of every recipe marked added.
+context:
+  scaffold_script: place-files.sh

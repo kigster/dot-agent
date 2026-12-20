@@ -1,0 +1,13 @@
+[package]
+name = "tidemark"
+version = "1.2.0"
+edition = "2021"
+authors = ["Alan Turing <alan.turing@manchester.edu>"]
+description = "Prints the next high and low tide for a harbour from a local tide table."
+readme = "README.md"
+repository = "https://github.com/alan-turing/tidemark"
+license = "Apache-2.0"
+
+[[bin]]
+name = "tidemark"
+path = "src/main.rs"

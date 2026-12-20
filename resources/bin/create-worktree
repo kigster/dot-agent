@@ -1,0 +1,411 @@
+#!/usr/bin/env bash
+#
+# © 2026 Konstantin Gredeskoul
+#
+# create-worktree: cut a new git worktree for a piece of work, ready to use.
+#
+#   create-worktree fix login bug            # branch <user>/fix-login-bug
+#   create-worktree --branch alan/login-fix  # name the branch yourself
+#   create-worktree --base origin/release x  # cut from another ref
+#   create-worktree --no-setup fix login     # skip seeding .env and keys
+#   create-worktree -n fix login bug         # say what it would do, change nothing
+#   cd "$(create-worktree fix login bug)"    # STDOUT is the path and nothing else
+#
+# Run it from anywhere inside the repository, including from inside another
+# worktree: it finds the primary checkout (the first entry of `git worktree
+# list`) and puts the new worktree under its .worktrees/ directory, named after
+# the branch without its "<user>/" prefix.
+#
+# What it does, in order:
+#
+#   1. Fetches origin in full. When the primary checkout is clean (apart from
+#      this script's own .gitignore line) and on origin's default branch, it
+#      also fast-forwards that branch with `git merge --ff-only`; otherwise it
+#      says why it did not. It never switches the primary's
+#      branch. Skipped with a note when there is no origin remote. Under
+#      --dry-run it does neither, uses the refs already here, and reports
+#      "would fetch and fast-forward" or "would fetch".
+#   2. Picks the base: --base, else origin/HEAD, origin/main or origin/master.
+#      With an origin and none of those, it stops and asks for --base. Local
+#      branches are considered only when there is no origin at all.
+#   3. Names the branch: --branch, else `create-branch-name <words>` from the
+#      directory this script lives in.
+#   4. Refuses, changing nothing, if the branch or the path already exists.
+#   5. Runs `git worktree add --no-track -b <branch> <path> <base>`. A failing
+#      post-checkout hook is a warning, not a failure: the worktree exists.
+#   6. Adds `.worktrees/` to the primary checkout's own .gitignore unless a
+#      .gitignore there already ignores it. An ignore from .git/info/exclude or
+#      a global excludes file does not count, because teammates and CI do not
+#      share it. It never commits that change; commit it yourself.
+#   7. Seeds the worktree with setup-worktree (copies ignored .env files and
+#      credential keys), then runs `direnv allow` when the worktree has an
+#      .envrc and direnv is installed, and warns when it is not.
+#
+# A bare primary repository is refused: there is no working tree to put
+# .worktrees/ in. Run it from a clone instead.
+#
+# Options:
+#
+#   -n, --dry-run    print branch, path, base and the .gitignore change; write
+#                    nothing, and neither fetch nor pull
+#       --base REF   cut the branch from REF
+#       --branch NAME  use NAME instead of deriving one from the words
+#       --no-setup   do not run setup-worktree or direnv allow
+#   -q, --quiet      no progress lines; warnings and errors still print, and the
+#                    path still goes to STDOUT. --dry-run still prints its report.
+#   -h, --help       this text
+#
+# Exit codes: 0 done, 64 usage, 1 refused or failed.
+#
+# Progress goes to STDERR so the path on STDOUT stays pipeable. NO_COLOR is
+# honored. There is no --force: a branch or path that exists is a refusal, and
+# the fix is a different name or removing the old worktree yourself.
+#
+# © 2026 Konstantin Gredeskoul
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+
+DRY_RUN=0
+QUIET=0
+SETUP=1
+BASE=""
+BRANCH=""
+WORDS=()
+
+# ------------------------------------------------------------------ output --
+
+if [[ -t 2 && -z "${NO_COLOR:-}" ]]; then
+  c_reset=$'\033[0m'; c_dim=$'\033[2m'; c_green=$'\033[32m'
+  c_yellow=$'\033[33m'; c_red=$'\033[31m'; c_bold=$'\033[1m'
+else
+  c_reset=""; c_dim=""; c_green=""; c_yellow=""; c_red=""; c_bold=""
+fi
+
+report() { printf '%s\n' "$*" >&2; }
+say()  { [[ $QUIET -eq 1 ]] || printf '%s\n' "$*" >&2; }
+ok()   { [[ $QUIET -eq 1 ]] || printf '  %s✓%s %s\n' "$c_green" "$c_reset" "$*" >&2; }
+note() { [[ $QUIET -eq 1 ]] || printf '  %s·%s %s\n' "$c_dim" "$c_reset" "$*" >&2; }
+warn() { printf '  %s!%s %s\n' "$c_yellow" "$c_reset" "$*" >&2; }
+die()  { printf '  %s✗%s %s\n' "$c_red" "$c_reset" "$*" >&2; exit 1; }
+
+# The header comment, between the first copyright line and the second.
+help_text() {
+  awk 'NR > 3 && /^# © 2026/ { exit } NR > 3 { print }' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+# Help goes to STDOUT only when asked for. On a usage error STDOUT stays empty,
+# so `cd "$(create-worktree --typo)"` cannot turn the help into a path.
+usage() {
+  local code="${1:-64}"
+  if [[ $code -eq 0 ]]; then help_text; else help_text >&2; fi
+  exit "$code"
+}
+
+# ---------------------------------------------------------------- arguments --
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -n|--dry-run) DRY_RUN=1; shift ;;
+    -q|--quiet)   QUIET=1;   shift ;;
+    --no-setup)   SETUP=0;   shift ;;
+    --base)       [[ $# -ge 2 && -n "$2" ]] || { printf 'create-worktree: --base needs a ref\n' >&2; exit 64; }
+                  BASE="$2"; shift 2 ;;
+    --branch)     [[ $# -ge 2 && -n "$2" ]] || { printf 'create-worktree: --branch needs a name\n' >&2; exit 64; }
+                  BRANCH="$2"; shift 2 ;;
+    -h|--help)    usage 0 ;;
+    --)           shift; WORDS+=("$@"); break ;;
+    -*) printf 'create-worktree: unknown argument: %s\n\n' "$1" >&2; usage ;;
+    *)  WORDS+=("$1"); shift ;;
+  esac
+done
+
+if [[ -z "$BRANCH" && ${#WORDS[@]} -eq 0 ]]; then
+  printf 'create-worktree: say what the work is, or pass --branch NAME\n\n' >&2
+  usage
+fi
+
+# ------------------------------------------------------------------ primary --
+
+git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
+
+# The first entry of `git worktree list` is the primary checkout, whichever
+# worktree this runs from. Deriving it from --git-common-dir would need a
+# parent-of guess that is wrong for a relocated repository.
+PRIMARY_RECORD="$(git worktree list --porcelain | awk 'BEGIN { RS = "" } { print; exit }')"
+PRIMARY="$(printf '%s\n' "$PRIMARY_RECORD" | awk '/^worktree /{print substr($0, 10); exit}')"
+[[ -n "$PRIMARY" && -d "$PRIMARY" ]] || die "could not find the primary checkout"
+# A bare repository has no working tree, so .worktrees/ and .gitignore would
+# land inside the git directory. Refuse instead of guessing another checkout.
+if printf '%s\n' "$PRIMARY_RECORD" | grep -qx 'bare'; then
+  die "the primary checkout is a bare repository ($PRIMARY) with no working tree; run create-worktree from a normal clone"
+fi
+PRIMARY="$(cd "$PRIMARY" && pwd -P)"
+
+# ------------------------------------------------------------------- fetch --
+
+ref_exists() { git -C "$PRIMARY" rev-parse --verify --quiet "$1^{commit}" >/dev/null; }
+
+# Origin's default branch name, from the refs already here: origin/HEAD, then
+# origin/main, then origin/master. Empty when none resolves.
+origin_default_ref() {
+  local candidate
+  for candidate in "$(git -C "$PRIMARY" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || true)" origin/main origin/master; do
+    if [[ -n "$candidate" ]] && ref_exists "$candidate"; then printf '%s\n' "$candidate"; return 0; fi
+  done
+  return 0
+}
+
+# The two lines this script appends to .gitignore, byte for byte.
+WORKTREES_BLOCK=$'# Git worktrees made by create-worktree\n.worktrees/'
+
+# True when the primary has no changes except the block this script itself
+# appended to .gitignore: that file is the only change, and it equals HEAD's
+# version plus exactly the block. Trailing newlines are ignored on both sides,
+# so a HEAD file without a final newline, with blank lines at the end, or
+# missing altogether all work. Without this, the script's own first run would
+# make the primary look dirty and block every later fast-forward.
+primary_is_clean() {
+  local changes work head_version
+  changes="$(git -C "$PRIMARY" status --porcelain)"
+  [[ -n "$changes" ]] || return 0
+  [[ "$changes" != *$'\n'* && "${changes:3}" == ".gitignore" ]] || return 1
+  work="$(<"$PRIMARY/.gitignore")"
+  [[ "$work" == *"$WORKTREES_BLOCK" ]] || return 1
+  head_version="$(git -C "$PRIMARY" show HEAD:.gitignore 2>/dev/null || true)"
+  [[ "$(printf '%s' "${work%"$WORKTREES_BLOCK"}")" == "$head_version" ]]
+}
+
+# Sets DEFAULT_BRANCH, CURRENT_BRANCH, SYNC_PLAN and SYNC_WHY from the refs as
+# they are now. It runs once for the report and again after the fetch, because
+# a fetch can change which branch is the default.
+plan_sync() {
+  DEFAULT_BRANCH="$(origin_default_ref)"
+  DEFAULT_BRANCH="${DEFAULT_BRANCH#origin/}"
+  CURRENT_BRANCH="$(git -C "$PRIMARY" symbolic-ref --short -q HEAD || true)"
+  SYNC_PLAN="fetch"
+  if [[ -z "$DEFAULT_BRANCH" ]]; then
+    SYNC_WHY="origin's default branch is not known yet"
+  elif [[ "$CURRENT_BRANCH" != "$DEFAULT_BRANCH" ]]; then
+    SYNC_WHY="the primary checkout is on ${CURRENT_BRANCH:-a detached HEAD}, not $DEFAULT_BRANCH"
+  elif ! primary_is_clean; then
+    SYNC_WHY="the primary checkout has uncommitted changes"
+  else
+    SYNC_PLAN="fast-forward"
+  fi
+}
+
+HAS_ORIGIN=0
+SYNC_PLAN="none"
+SYNC_WHY=""
+DEFAULT_BRANCH=""
+if git -C "$PRIMARY" remote get-url origin >/dev/null 2>&1; then
+  HAS_ORIGIN=1
+  plan_sync
+else
+  note "no origin remote, skipping fetch"
+fi
+
+# The most useful line of a failed git command: its fatal: or error: line,
+# not the hint: lines that come first.
+git_reason() {
+  local reason
+  reason="$(printf '%s\n' "$1" | grep -E '^(fatal|error):' | head -1 || true)"
+  [[ -n "$reason" ]] || reason="$(printf '%s\n' "$1" | grep -v '^hint:' | head -1 || true)"
+  printf '%s' "${reason:-no reason given}"
+}
+
+# --dry-run changes nothing: a fetch moves refs/remotes and writes FETCH_HEAD.
+# It reports the plan instead and uses the refs already here.
+if [[ $DRY_RUN -eq 0 && $SYNC_PLAN != "none" ]]; then
+  # No terminal prompt: a credential question would stall the whole script.
+  export GIT_TERMINAL_PROMPT=0
+  if fetch_error="$(git -C "$PRIMARY" fetch -q origin 2>&1 </dev/null)"; then
+    # A remote that renamed its default branch leaves origin/HEAD pointing at
+    # the old one. Ask the remote again, then plan from the corrected refs.
+    git -C "$PRIMARY" remote set-head origin --auto >/dev/null 2>&1 || true
+    plan_sync
+    if [[ $SYNC_PLAN == "fast-forward" ]]; then
+      if merge_error="$(git -C "$PRIMARY" merge -q --ff-only "origin/$DEFAULT_BRANCH" 2>&1 </dev/null)"; then
+        note "fetched origin and fast-forwarded $DEFAULT_BRANCH"
+      else
+        warn "could not fast-forward $DEFAULT_BRANCH: $(git_reason "$merge_error")"
+      fi
+    else
+      note "fetched origin (not pulling: $SYNC_WHY)"
+    fi
+  else
+    warn "could not fetch origin ($(git_reason "$fetch_error")); the base may be stale"
+  fi
+fi
+
+# -------------------------------------------------------------------- base --
+
+if [[ -z "$BASE" ]]; then
+  if [[ $HAS_ORIGIN -eq 1 ]]; then
+    # Never fall back to a local branch here: it can carry unpushed commits, or
+    # be another agent's feature branch, and the promise is a fresh origin base.
+    BASE="$(origin_default_ref)"
+    [[ -n "$BASE" ]] || die "could not find origin's default branch (origin/HEAD, origin/main, origin/master); pass --base REF"
+  else
+    for candidate in main master; do
+      if ref_exists "refs/heads/$candidate"; then BASE="$candidate"; break; fi
+    done
+    # Never the current branch: it is whatever the human is working on.
+    [[ -n "$BASE" ]] || die "no origin remote and no local main or master; pass --base REF"
+  fi
+fi
+ref_exists "$BASE" || die "base ref does not exist: $BASE"
+
+# ------------------------------------------------------------------ branch --
+
+if [[ -z "$BRANCH" ]]; then
+  [[ -x "$SCRIPT_DIR/create-branch-name" ]] || die "create-branch-name not found next to this script: $SCRIPT_DIR"
+  # create-branch-name loops forever when handed words that make a name over
+  # 50 characters, so it runs in the background and gets a few seconds.
+  name_file="$(mktemp "${TMPDIR:-/tmp}/create-worktree.XXXXXX")"
+  trap 'rm -f "$name_file"' EXIT
+  "$SCRIPT_DIR/create-branch-name" "${WORDS[@]}" >"$name_file" 2>/dev/null </dev/null &
+  name_pid=$!
+  waited=0
+  while kill -0 "$name_pid" 2>/dev/null && [[ $waited -lt 50 ]]; do
+    sleep 0.1; waited=$((waited + 1))
+  done
+  if kill -0 "$name_pid" 2>/dev/null; then
+    kill "$name_pid" 2>/dev/null || true
+    wait "$name_pid" 2>/dev/null || true
+    die "could not derive a branch name from: ${WORDS[*]} (too long? the limit is 50 characters). Use fewer words or --branch NAME"
+  fi
+  wait "$name_pid" || die "create-branch-name failed"
+  # It may print color; strip ANSI escapes and whitespace.
+  BRANCH="$(sed $'s/\033\\[[0-9;]*[A-Za-z]//g' "$name_file" | tr -d '[:space:]')"
+fi
+
+[[ -n "$BRANCH" ]] || die "empty branch name"
+git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 || die "not a valid branch name: $BRANCH"
+
+# The directory name drops the "<user>/" prefix; any further slash becomes a
+# dash so one branch is always one directory directly under .worktrees/.
+DIR_NAME="${BRANCH#*/}"
+DIR_NAME="${DIR_NAME//\//-}"
+WORKTREE_PATH="$PRIMARY/.worktrees/$DIR_NAME"
+
+# ----------------------------------------------------------------- refusals --
+
+if git -C "$PRIMARY" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+  die "branch already exists: $BRANCH"
+fi
+[[ ! -e "$WORKTREE_PATH" ]] || die "path already exists: $WORKTREE_PATH"
+
+# --------------------------------------------------------------- .gitignore --
+
+# True when a .gitignore inside the primary checkout ignores .worktrees/. Other
+# sources (.git/info/exclude, a global excludes file) only cover this machine,
+# and the point is for every clone and CI run to ignore it.
+gitignore_covers_worktrees() {
+  local output status source pattern
+  output="$(git -C "$PRIMARY" check-ignore -v --no-index .worktrees/ 2>&1)" && status=0 || status=$?
+  case $status in
+    0) ;;
+    1) return 1 ;;
+    *) die "git check-ignore failed: $output" ;;
+  esac
+  # "<source>:<line>:<pattern><TAB><path>". Paths are relative to the primary,
+  # so the primary's own file is exactly ".gitignore".
+  source="${output%%:*}"
+  pattern="${output#*:*:}"
+  pattern="${pattern%%$'\t'*}"
+  [[ "$source" == ".gitignore" && "$pattern" != '!'* ]]
+}
+
+GITIGNORE_CHANGE=0
+gitignore_covers_worktrees || GITIGNORE_CHANGE=1
+
+# ------------------------------------------------------------------ dry run --
+
+if [[ $DRY_RUN -eq 1 ]]; then
+  # The report is what -n is for, so --quiet does not silence it.
+  report ""
+  report "${c_bold}create-worktree${c_reset} ${c_yellow}dry run: nothing will be written${c_reset}"
+  report "  branch  $BRANCH"
+  report "  path    $WORKTREE_PATH"
+  report "  base    $BASE (from the refs already here)"
+  case $SYNC_PLAN in
+    fast-forward) report "  sync    would fetch origin and fast-forward $DEFAULT_BRANCH" ;;
+    fetch)        report "  sync    would fetch origin (not fast-forwarding: $SYNC_WHY)" ;;
+  esac
+  if [[ $GITIGNORE_CHANGE -eq 1 ]]; then
+    report "  .gitignore  would add .worktrees/ to $PRIMARY/.gitignore"
+  else
+    report "  .gitignore  already ignores .worktrees/"
+  fi
+  if [[ $SETUP -eq 1 ]]; then report "  setup   would run setup-worktree"; else report "  setup   skipped (--no-setup)"; fi
+  report ""
+  exit 0
+fi
+
+# ------------------------------------------------------------------- create --
+
+# True when git lists WORKTREE_PATH with BRANCH checked out. `git worktree add`
+# exits non-zero when a post-checkout hook fails even though both exist.
+worktree_registered() {
+  git -C "$PRIMARY" worktree list --porcelain | awk -v path="$WORKTREE_PATH" -v branch="refs/heads/$BRANCH" '
+    BEGIN { RS = "" }
+    { found_path = 0; found_branch = 0
+      n = split($0, lines, "\n")
+      for (i = 1; i <= n; i++) {
+        if (lines[i] == "worktree " path) found_path = 1
+        if (lines[i] == "branch " branch) found_branch = 1
+      }
+      if (found_path && found_branch) ok = 1 }
+    END { exit ok ? 0 : 1 }'
+}
+
+if add_output="$(git -C "$PRIMARY" worktree add -q --no-track -b "$BRANCH" "$WORKTREE_PATH" "$BASE" 2>&1)"; then
+  ok "worktree $WORKTREE_PATH ${c_dim}($BRANCH from $BASE)${c_reset}"
+elif worktree_registered; then
+  warn "post-checkout hook failed: $(printf '%s' "$add_output" | tr '\n' ' ')"
+  ok "worktree $WORKTREE_PATH ${c_dim}($BRANCH from $BASE)${c_reset}"
+else
+  # This run made the branch (the refusal above guarantees it did not exist),
+  # so removing it leaves the next attempt a clean slate.
+  git -C "$PRIMARY" branch -D "$BRANCH" >/dev/null 2>&1 || true
+  git -C "$PRIMARY" worktree prune >/dev/null 2>&1 || true
+  die "git worktree add failed: $add_output"
+fi
+
+if [[ $GITIGNORE_CHANGE -eq 1 ]]; then
+  gitignore="$PRIMARY/.gitignore"
+  # An existing file without a final newline would glue the comment to its
+  # last line.
+  if [[ -s "$gitignore" && -n "$(tail -c 1 "$gitignore")" ]]; then
+    printf '\n' >>"$gitignore"
+  fi
+  printf '%s\n' "$WORKTREES_BLOCK" >>"$gitignore"
+  ok "added .worktrees/ to $gitignore"
+  warn "commit that .gitignore change; create-worktree never commits"
+fi
+
+if [[ $SETUP -eq 1 ]]; then
+  if [[ ! -x "$SCRIPT_DIR/setup-worktree" ]]; then
+    warn "setup-worktree not found next to this script: the worktree has no .env or keys"
+  elif setup_output="$("$SCRIPT_DIR/setup-worktree" -q "$WORKTREE_PATH" 2>&1)"; then
+    [[ -z "$setup_output" ]] || printf '%s\n' "$setup_output" >&2
+  else
+    warn "setup-worktree FAILED, so the worktree may lack .env files and keys; run it by hand: ${setup_output}"
+  fi
+  if [[ -f "$WORKTREE_PATH/.envrc" ]]; then
+    if command -v direnv >/dev/null 2>&1; then
+      if direnv allow "$WORKTREE_PATH" >/dev/null 2>&1; then
+        note "direnv allowed the .envrc taken from $BASE"
+      else
+        warn "direnv allow failed"
+      fi
+    else
+      warn "direnv is not installed, so the worktree's .envrc is not loaded"
+    fi
+  fi
+fi
+
+printf '%s\n' "$WORKTREE_PATH"
