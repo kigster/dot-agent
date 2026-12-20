@@ -105,6 +105,14 @@ module FakeGit
     Integer(File.read(file))
   end
 
+  # @param root [String] a spec's scratch directory
+  # @return [Array<String>] the processes still running out of it: a fake git
+  #   that outlives its spec is a leak, and one left behind by a signal spec
+  #   would run for as long as the machine does
+  def survivors(root)
+    `ps -axo pid,command`.lines.grep(/#{Regexp.escape(root)}/).reject { it.include?("ps -axo") }
+  end
+
   # @param pid [Integer]
   # @return [Boolean] whether a process with that pid exists
   def alive?(pid)
