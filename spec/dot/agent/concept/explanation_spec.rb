@@ -41,6 +41,16 @@ RSpec.describe Dot::Agent::Concept::Explanation do
     it("has no front matter") { is_expected.not_to include("---") }
   end
 
+  # CommonMark reads a list as nested only when it starts below the text of the
+  # item above it: two columns in for a bullet, three for `1.`.
+  describe "#markdown of lists below numbered items" do
+    subject { explanation.markdown }
+
+    let(:source) { ". one\n** below\n*** deeper\n. two\n\n----\n  * code\n----\n" }
+
+    it { is_expected.to eq("1. one\n   * below\n     * deeper\n2. two\n\n```\n  * code\n```\n") }
+  end
+
   describe "#text without colour" do
     subject(:text) { explanation.text(width: 60, color: false) }
 
@@ -78,6 +88,83 @@ RSpec.describe Dot::Agent::Concept::Explanation do
         it { expect(lines).to include(match(/│ dota install\s+│ Installs everything/)) }
       end
     end
+  end
+
+  describe "lists" do
+    subject(:text) { explanation.text(width: 24, color: false) }
+
+    describe "nested bullets" do
+      let(:source) { "* one bullet that wraps over\n** nested two that wraps too\n*** nested three\n* back\n" }
+
+      it { is_expected.to eq(<<~TEXT) }
+        ● one bullet that wraps
+          over
+          ● nested two that
+            wraps too
+            ● nested three
+        ● back
+      TEXT
+    end
+
+    describe "a numbered list with nested lists" do
+      let(:source) { "#{". item\n" * 9}. tenth, which wraps over\n.. numbered below\n** bullet below that\n. last\n" }
+
+      it { is_expected.to start_with("1. item\n2. item\n") }
+      it { is_expected.to end_with(<<~TEXT) }
+        10. tenth, which wraps
+            over
+            1. numbered below
+               ● bullet below
+                 that
+        11. last
+      TEXT
+    end
+
+    describe "a coloured one" do
+      subject { explanation.text(width: 24, color: true) }
+
+      let(:source) { ". first\n** second\n" }
+
+      it { is_expected.to eq("\e[33m1.\e[0m first\n   \e[33m●\e[0m second\n") }
+    end
+  end
+
+  describe "blocks inside a quote" do
+    subject { explanation.text(width: 24, color: false) }
+
+    describe "a list" do
+      let(:source) { "____\nBefore.\n\n. a numbered item that wraps\n** below it\n____\n" }
+
+      it { is_expected.to eq(<<~TEXT) }
+        ┃  Before.
+        ┃
+        ┃  1. a numbered item
+        ┃     that wraps
+        ┃     ● below it
+      TEXT
+    end
+
+    describe "a table" do
+      let(:source) { "____\n|===\n| A | B\n\n| a | words that have to wrap\n|===\n____\n" }
+
+      it { is_expected.to eq(<<~TEXT) }
+        ┃  ┌───┬───────────────┐
+        ┃  │ A │ B             │
+        ┃  ├───┼───────────────┤
+        ┃  │ a │ words that    │
+        ┃  │   │ have to wrap  │
+        ┃  └───┴───────────────┘
+      TEXT
+    end
+  end
+
+  # Neither can be broken without changing what it says or how it is copied.
+  describe "a heading and a code block wider than the terminal" do
+    subject { explanation.text(width: 24, color: false) }
+
+    let(:source) { "== A heading that is wider than that\n\n----\na command --that is wider than that\n----\n" }
+
+    it { is_expected.to include("A heading that is wider than that\n", "a command --that is wider than that\n") }
   end
 
   describe "#text with colour" do

@@ -13,11 +13,13 @@ module Dot
 
         # @return [String] GitHub Flavored Markdown
         def markdown
-          require "asciidown"
-          ::Asciidown.call(File.read(source, encoding: Encoding::UTF_8), front_matter: false)
+          Library.load("asciidown")
+          converted = ::Asciidown.call(File.read(source, encoding: Encoding::UTF_8), front_matter: false)
+          # A blank line of a quote that follows a paragraph comes out as a quote within the quote.
+          ListIndentation.fix(converted.gsub(/^> >$/, ">"))
         end
 
-        # @param width [Integer] the longest a line may be
+        # @param width [Integer] the longest a line may be; headings, code blocks and single words are not broken
         # @param color [Boolean]
         # @return [String] the document laid out for a terminal
         def text(width:, color:) = TerminalConverter.render(markdown, width:, color:)
@@ -28,7 +30,7 @@ module Dot
         # @param file [String] where the PDF goes
         # @return [void]
         def write_pdf(file)
-          require "asciidoctor-pdf"
+          Library.load("asciidoctor-pdf")
           ::Asciidoctor.convert_file(source, backend: "pdf", safe: :unsafe, to_file: file)
         end
 
