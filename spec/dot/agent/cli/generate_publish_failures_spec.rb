@@ -12,7 +12,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
   include_context "with a fake gh"
 
   let(:name) { "my-dot-agent-config" }
-  let(:arguments) { "#{name} -y" }
+  let(:arguments) { name }
   let(:switches) { [] }
   let(:stderr) { command.stderr }
   let(:gh_calls) { FakeGh.calls(state) }
@@ -21,7 +21,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
   before do
     world_environment.each { |key, value| set_environment_variable(key, value) }
     switches.each { |marker| FileUtils.touch(File.join(state, marker)) }
-    run_command_and_stop("dota generate --flow minimal #{arguments}", fail_on_error: false)
+    run_command_and_stop("dota generate #{arguments}", fail_on_error: false)
   end
 
   describe "when gh cannot create the repository" do
@@ -36,7 +36,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
   end
 
   describe "when the push to a remote fails" do
-    let(:arguments) { "#{name} #{File.join(root, "nowhere.git")} -y" }
+    let(:arguments) { File.join(root, "nowhere.git") }
 
     it { is_expected.to have_exit_status(78) }
     it { expect(stderr).to match(/publishing failed: .*nowhere\.git/) }
@@ -90,7 +90,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
       describe "and then the same command, with git fixed" do
         before do
           File.write(git_config, "[init]\n\tdefaultBranch = main\n[user]\n\tname = Alan Turing\n\temail = alan.turing@manchester.edu\n")
-          run_command_and_stop("dota generate --flow minimal #{arguments}", fail_on_error: false)
+          run_command_and_stop("dota generate #{arguments}", fail_on_error: false)
         end
 
         it { is_expected.to have_exit_status(0) }
@@ -101,11 +101,11 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
 
   describe "into an empty directory that exists, when the commit is refused" do
     let(:git_extra_config) { "[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /usr/bin/false\n" }
-    let(:arguments) { "#{name} --directory #{expand_path("mine")} -y" }
+    let(:arguments) { "#{name} #{expand_path("mine")}" }
 
     before do
       FileUtils.mkdir_p(expand_path("mine"))
-      run_command_and_stop("dota generate --flow minimal #{arguments}", fail_on_error: false)
+      run_command_and_stop("dota generate #{arguments}", fail_on_error: false)
     end
 
     it { is_expected.to have_exit_status(78) }
@@ -113,7 +113,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
   end
 
   describe "when the remote carries credentials" do
-    let(:arguments) { "#{name} https://alan:s3cret@git.example.com/config.git -y" }
+    let(:arguments) { "https://alan:s3cret@git.example.com/config.git" }
 
     it { is_expected.to have_exit_status(64) }
     it { expect(stderr).to include("put no credentials in the URL") }
@@ -121,20 +121,11 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
     it { expect(File).not_to exist(File.join(home, ".config")) }
   end
 
-  describe "without a name" do
+  describe "without a REPO" do
     let(:arguments) { "" }
 
-    it { is_expected.to have_exit_status(0) }
+    it { is_expected.not_to have_exit_status(0) }
     it { expect(gh_calls).to be_empty }
-    it { expect(stderr).to include("next: commit it, then edit and install from it") }
-    it { expect(Open3.capture2e(ProfileRepository::GIT, "-C", profile, "rev-parse", "--verify", "HEAD").last).not_to be_success }
-  end
-
-  describe "when a remote reaches the command without a name" do
-    let(:bare_command) { described_class.new }
-
-    before { allow(bare_command).to receive(:err).and_return(StringIO.new) }
-
-    it { expect { bare_command.call(remote: "git@git.example.com:alan/config.git") }.to raise_error(Dot::Agent::UsageError, /a remote needs a NAME/) }
+    it { expect(File).not_to exist(File.join(home, ".config")) }
   end
 end

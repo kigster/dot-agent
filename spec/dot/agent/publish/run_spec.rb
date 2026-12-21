@@ -6,7 +6,7 @@ require "tmpdir"
 # The messages and the choices of one publication, with git and gh replaced:
 # the real ones are exercised through the CLI.
 RSpec.describe Dot::Agent::Publish::Run do
-  subject(:run) { described_class.new(plan:, paths:, reporter:, prompt:, yes: true, github_cli:, committer:, pusher:).call { create_profile } }
+  subject(:run) { described_class.new(plan:, paths:, reporter:, github_cli:, committer:, pusher:).call { create_profile } }
 
   let(:err) { StringIO.new }
   let(:reporter) { Dot::Agent::Reporter.new(err:, color: false) }
@@ -14,8 +14,7 @@ RSpec.describe Dot::Agent::Publish::Run do
   let(:profile) { File.join(scratch, "my profile") }
   let(:paths) { Dot::Agent::Paths.default(env: {}, home: "/work").with(profile:) }
   let(:remote) { "git@git.example.com:alan/config.git" }
-  let(:plan) { Dot::Agent::Publish::Plan.parse(name: "config", remote:) }
-  let(:prompt) { nil }
+  let(:plan) { Dot::Agent::Publish::Plan.parse(repo: remote || "config") }
   let(:created) { [] }
   let(:succeeded) { instance_double(Process::Status, success?: true) }
   let(:failed) { instance_double(Process::Status, success?: false) }
@@ -54,7 +53,7 @@ RSpec.describe Dot::Agent::Publish::Run do
 
     it { expect(created).to eq([true]) }
     it { expect(err.string).to include("published the profile to git@git.example.com:alan/config.git\n") }
-    it { expect(err.string).to include("`dota install --profile #{profile.shellescape}`") }
+    it { expect(err.string).to include("next: `dota configure --profile #{profile.shellescape}`") }
     it { expect(err.string).to include("on another machine: `dota checkout git@git.example.com:alan/config.git`") }
     it { expect(err.string).not_to include("(private)") }
   end
@@ -95,6 +94,29 @@ RSpec.describe Dot::Agent::Publish::Run do
       expect { run }.to raise_error(Dot::Agent::Interrupted)
       expect(File).not_to exist(profile)
     end
+  end
+
+  describe "when a signal arrives after the commit" do
+    let(:pusher) { instance_double(Dot::Agent::Publish::Pusher).tap { allow(it).to receive(:push).and_raise(SignalException, "TERM") } }
+
+    it { expect { run }.to raise_error(Dot::Agent::Interrupted, /the profile is committed in .* and may not be published\. To publish it, run `git -C /) }
+
+    it("keeps the profile") do
+      expect { run }.to raise_error(Dot::Agent::Interrupted)
+      expect(File).to exist(profile)
+    end
+  end
+
+  describe "when a signal arrives while gh creates the repository" do
+    let(:remote) { nil }
+    let(:github_cli) do
+      instance_double(Dot::Agent::Publish::Gh, signed_in!: nil, login: "alan-turing", exists?: false,
+                                               create_arguments: %w[repo create alan-turing/config --private]).tap do |cli|
+        allow(cli).to receive(:create).and_raise(Interrupt)
+      end
+    end
+
+    it { expect { run }.to raise_error(Dot::Agent::Interrupted, %r{run `gh repo create alan-turing/config --private`.*If gh had already created}) }
   end
 
   describe "when the commit fails" do

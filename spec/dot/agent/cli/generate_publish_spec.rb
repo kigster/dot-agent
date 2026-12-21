@@ -11,7 +11,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
   include_context "with a fake gh"
 
   let(:name) { "my-dot-agent-config" }
-  let(:arguments) { "#{name} -y" }
+  let(:arguments) { name }
   let(:switches) { [] }
   let(:stderr) { command.stderr }
   let(:gh_calls) { FakeGh.calls(state) }
@@ -28,15 +28,15 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
   before do
     world_environment.each { |key, value| set_environment_variable(key, value) }
     switches.each { |marker| FileUtils.touch(File.join(state, marker)) }
-    run_command_and_stop("dota generate --flow minimal #{arguments}", fail_on_error: false)
+    run_command_and_stop("dota generate #{arguments}", fail_on_error: false)
   end
 
-  describe "with a name and -y" do
+  describe "with a name" do
     it { is_expected.to have_exit_status(0) }
     its(:stdout) { is_expected.to eq("") }
     it { expect(stderr).to include("published the profile to alan-turing/my-dot-agent-config (private)") }
     it { expect(stderr).to match(/\d+ files on branch main, from /) }
-    it { expect(stderr).to include("next: `dota configure`, then `dota install --dry-run`, then `dota install`") }
+    it { expect(stderr).to include("next: `dota configure`, to choose what the profile installs") }
     it { expect(stderr).to include("on another machine: `dota checkout https://github.com/alan-turing/my-dot-agent-config`") }
     it { expect(stderr).not_to include("commit it, then") }
     it { expect(gh_calls).to include("repo create alan-turing/my-dot-agent-config --private --source #{profile} --remote origin --push") }
@@ -46,7 +46,8 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
     it { expect(git_output(remote_repository, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n") }
     it { expect(git_output(profile, "log", "--format=%B")).not_to match(/Co-Authored-By|Claude|Generated with/i) }
     it { expect(git_output(profile, "log", "--format=%an <%ae>")).to eq("Alan Turing <alan.turing@manchester.edu>\n") }
-    it { expect(git_output(profile, "ls-files")).to include(".dot-agent.yml", "config/configuration.yml") }
+    it { expect(git_output(profile, "ls-files")).to include(".dot-agent.yml", "config/AGENTS.md") }
+    it { expect(git_output(profile, "ls-files")).not_to include("config/configuration.yml") }
     it { expect(git_output(profile, "ls-files")).not_to include("configuration.schema.json") }
     it { expect(git_output(profile, "status", "--porcelain")).to eq("") }
     it { expect(git_output(profile, "remote", "get-url", "origin").strip).to eq(remote_repository) }
@@ -83,19 +84,10 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
   end
 
   describe "with --dry-run and a remote" do
-    let(:arguments) { "#{name} git@git.example.com:alan/config.git -n" }
+    let(:arguments) { "git@git.example.com:alan/config.git -n" }
 
     it { expect(stderr).to include("push it to git@git.example.com:alan/config.git") }
     it { expect(File).not_to exist(File.join(home, ".config")) }
-  end
-
-  describe "without -y and with nobody at a terminal" do
-    let(:arguments) { name }
-
-    it { is_expected.to have_exit_status(64) }
-    it { expect(stderr).to include("pass -y") }
-    it { expect(gh_calls).to be_empty }
-    it { expect(File).not_to exist(profile) }
   end
 
   describe "when gh is not installed" do
@@ -140,7 +132,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
 
   ["a..b", "a/b/c", "a/-b", "name;touch x"].each do |bad|
     describe "with the name #{bad.inspect}" do
-      let(:arguments) { "'#{bad}' -y" }
+      let(:arguments) { "'#{bad}'" }
 
       it { is_expected.to have_exit_status(64) }
       it { expect(stderr).to include("is not a repository name") }
@@ -151,7 +143,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
 
   describe "with a remote" do
     let(:remote) { File.join(root, "elsewhere.git") }
-    let(:arguments) { "#{name} #{remote} -y" }
+    let(:arguments) { remote }
 
     around do |example|
       FileUtils.mkdir_p(root)
@@ -170,7 +162,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
   # git runs in the profile directory: a path typed relative to where the
   # user is must be made absolute first, or it points somewhere else there.
   describe "with a remote given as a relative path" do
-    let(:arguments) { "#{name} ./elsewhere/backup.git -y" }
+    let(:arguments) { "./elsewhere/backup.git" }
     let(:backup) { expand_path("elsewhere/backup.git") }
 
     around do |example|

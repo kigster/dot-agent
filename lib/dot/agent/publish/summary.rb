@@ -3,8 +3,7 @@
 module Dot
   module Agent
     module Publish
-      # What is about to be published, in the words the owner is asked to
-      # confirm.
+      # What is about to be published, in the words printed before the push.
       #
       # @!attribute [r] destination
       #   @return [String] `owner/name` on GitHub, or the remote's address with credentials masked
@@ -21,11 +20,6 @@ module Dot
         def lines
           [github ? "private GitHub repository #{destination}, created by dota" : "push to #{destination}; dota creates nothing there",
            "#{files} #{files == 1 ? "file" : "files"} on branch #{branch}, from #{directory}"]
-        end
-
-        # @return [String] the question for the YES/NO prompt
-        def question
-          github ? "Create the private repository #{destination} and push?" : "Push the profile to #{destination}?"
         end
       end
     end
