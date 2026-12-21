@@ -65,3 +65,10 @@ jobs:
       - name: Run the specs
         if: matrix.ruby != '4.0'
         run: bundle exec rspec
+      # The gem as installed: builds it, installs it into a scratch GEM_HOME and runs
+      # dota from a clean environment, so a file dropped from the gemspec or a
+      # missing resource fails the pull request that caused it, not release day.
+      # It needs no secret and writes only to a temporary directory.
+      - name: Smoke-test the built gem
+        if: matrix.ruby == '4.0'
+        run: bundle exec bin/smoke-gem

@@ -1,0 +1,34 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Builds the gem into a directory and describes it, so that whoever publishes it
+# sees what is about to go out. Builds only; it never installs or pushes.
+#
+#   bin/build-gem [DIR]    DIR defaults to pkg/
+#
+# Prints the path of the .gem on STDOUT, then its size, its sha256 and a summary of
+# its files on STDERR. Standard library only.
+
+require "digest"
+require "fileutils"
+require "open3"
+require "rubygems/package"
+
+root = File.expand_path("..", __dir__)
+directory = File.expand_path(ARGV.fetch(0, "pkg"), Dir.pwd)
+FileUtils.mkdir_p(directory)
+
+gemspec = Gem::Specification.load(File.join(root, "dot-agent.gemspec"))
+artifact = File.join(directory, "#{gemspec.full_name}.gem")
+_out, err, status = Open3.capture3(RbConfig.ruby, File.join(RbConfig::CONFIG["bindir"], "gem"), "build", "--quiet", "dot-agent.gemspec", "--output", artifact, chdir: root)
+abort("build-gem: gem build failed: #{err}") unless status.success?
+
+files = Gem::Package.new(artifact).spec.files
+by_directory = files.group_by { it.include?("/") ? it.split("/").first : "(root)" }
+
+warn "built    #{artifact}"
+warn "size     #{File.size(artifact)} bytes"
+warn "sha256   #{Digest::SHA256.file(artifact).hexdigest}"
+warn "files    #{files.size}: #{by_directory.sort.map { |name, list| "#{name} #{list.size}" }.join(", ")}"
+warn "executables  #{gemspec.executables.join(", ")}"
+puts artifact

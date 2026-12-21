@@ -9,6 +9,7 @@
 - The working tree (`.sources/`, `skills/`, `plugins/`) is built under `~/.local/share/dot-agent`, then copied into `~/.agents`.
 - `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` move each directory, for development and for specs; `CODEX_HOME` and `XDG_CONFIG_HOME` move the agents' own directories.
 - The version is a literal in `lib/dot/agent/version.rb`.
+- `dot-agent` replaces `agent-sync` and keeps no backwards compatibility with it: the owner is the only user moving over. No code detects an `agent-sync` installation. Moving over is `gem uninstall agent-sync --all --executables`, then `dota install --overwrite`, which saves each replaced item under `~/.agents/.backups`.
 
 ## Command line
 
@@ -115,3 +116,12 @@
 
 - `bundle exec rspec` and `bundle exec rubocop` both run from the root.
 - RuboCop uses the skill template (relaxed.ruby.style, `rubocop-rake`, `rubocop-rspec`, new cops on) and a generated `.rubocop_todo.yml` for what autocorrect cannot fix.
+
+## Releasing
+
+- A published version is immutable. Nothing in the repository moves, replaces or deletes a tag on a remote, a GitHub release or a pushed gem. The only tag it deletes is the local one `bin/release-guard tag` has just made, when origin rejected it and, read again, does not hold it.
+- `just release-check` is the first command. It tags, pushes and publishes nothing; it fetches `origin` and writes `pkg/`, `coverage/` and `docs/badges/coverage_badge.svg`. It runs `bin/release-guard check` (clean working tree, branch `main`, HEAD equal to `origin/main` after a fetch, `origin` pushing to the address it is read from, tag `v<version>` absent locally and on `origin`), `just ci`, the gem build into `pkg/` with its sha256 and file summary, `bin/smoke-gem` on that very file, and the guard again.
+- `just release` runs the same checks, then `bin/release-guard tag`, which checks once more, creates the annotated tag and pushes that one tag to the checked address: one explicit refspec, `--no-follow-tags`, never a branch, never `--tags`, never with force, whatever the global git configuration says. It reads origin's branches and tags before and after, and stops loudly when anything else changed. Then `bin/github-release` creates the GitHub release with generated notes only when `gh` reports none, and stops when `gh` cannot tell.
+- The recipe never runs `gem push`. It prints `gem push pkg/dot-agent-<version>.gem`; the owner runs it, because RubyGems requires an MFA code (`rubygems_mfa_required`).
+- `bin/smoke-gem` installs the built gem into a scratch `GEM_HOME` and runs `dota` and `pr-review-labels` from a clean environment with a scratch home, then removes everything it created. It fails, naming the version, when a higher dot-agent in the real gem directories would load instead. CI runs it on Ruby 4.0.
+- Breaking changes go in the README under `## Latest Release: Backwards Compatibility`, once a release has any.

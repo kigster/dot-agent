@@ -7,7 +7,7 @@ module Dot
     #
     # @example
     #   paths = Dot::Agent::Paths.default
-    #   paths.skills_source #=> ".../gems/dot-agent-0.0.1/resources/skills"
+    #   paths.skills_source #=> ".../gems/dot-agent-1.0.0/resources/skills"
     #   paths.work          #=> "/home/alan/.local/share/dot-agent"
     #
     # @!attribute [r] codex
