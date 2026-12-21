@@ -9,6 +9,7 @@
 - The working tree (`.sources/`, `skills/`, `plugins/`) is built under `~/.local/share/dot-agent`, then copied into `~/.agents`.
 - `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` move each directory, for development and for specs; `CODEX_HOME` and `XDG_CONFIG_HOME` move the agents' own directories.
 - The version is a literal in `lib/dot/agent/version.rb`.
+- `dot-agent` replaces `agent-sync` and keeps no backwards compatibility with it: the owner is the only user moving over. No code detects an `agent-sync` installation. Moving over is `gem uninstall agent-sync --all --executables`, then `dota install --overwrite`, which saves each replaced item under `~/.agents/.backups`.
 
 ## Command line
 
