@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require "tmpdir"
 
 module Dot
@@ -90,7 +91,8 @@ module Dot
         def text_width(columns) = (columns - MARGIN).clamp(MINIMUM_WIDTH, MAXIMUM_WIDTH)
 
         # Writes a file and opens it. The file stays: the viewer may read it
-        # after dota has exited, so removing it is left to the system.
+        # after dota has exited, so removing it is left to the system. When it
+        # cannot be written, nothing stays.
         #
         # @param extension [String]
         # @param scratch [String]
@@ -99,10 +101,14 @@ module Dot
         # @yieldparam file [String] the path to write
         # @return [void]
         def hand_over(extension, scratch:, programs:, reporter:)
-          file = File.join(Dir.mktmpdir("dota-concept-", scratch), "dota-explanation.#{extension}")
+          directory = Dir.mktmpdir("dota-concept-", scratch)
+          file = File.join(directory, "dota-explanation.#{extension}")
           yield file
+          written = true
           programs.open(file)
           reporter.ok("opened #{file}")
+        ensure
+          FileUtils.remove_entry(directory) if directory && !written
         end
       end
     end

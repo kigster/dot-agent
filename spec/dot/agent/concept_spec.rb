@@ -48,7 +48,9 @@ RSpec.describe Dot::Agent::Concept do
     describe "on a terminal too narrow for any text" do
       let(:columns) { 4 }
 
-      it { expect { explain }.not_to raise_error }
+      before { explain }
+
+      it("still puts several words on a line") { expect(plain_lines).to include(match(/\A\w+ \w+ \w+/)) }
     end
 
     describe "with NO_COLOR" do
@@ -90,6 +92,26 @@ RSpec.describe Dot::Agent::Concept do
         it("keeps the file for the viewer") { expect(File.binread(opened)).to start_with(start) }
         it("says where the file is") { expect(err.string).to include(opened) }
         it { expect(out.string).to be_empty }
+      end
+    end
+
+    describe "when the conversion fails" do
+      let(:formats) { [:pdf] }
+      let(:paths) { instance_double(Dot::Agent::Paths, explanation: File.join(scratch, "missing.adoc")) }
+
+      it "leaves nothing behind" do
+        expect { explain }.to raise_error(StandardError)
+        expect(Dir.children(scratch)).to be_empty
+      end
+    end
+
+    describe "when the viewer fails" do
+      let(:formats) { [:markdown] }
+      let(:runner) { RecordingRunner.new(error: Dot::Agent::Error.new("open exited with status 1")) }
+
+      it "keeps the file, which the error names" do
+        expect { explain }.to raise_error(Dot::Agent::Error, /status 1/)
+        expect(File).to exist(runner.commands.first.last)
       end
     end
 
