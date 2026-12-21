@@ -35,6 +35,15 @@ RSpec.describe Dot::Agent::Publish::Plan do
     end
   end
 
+  # A name ending in .git is a relative path typed without ./, not a GitHub repository.
+  %w[backup.git profiles/foo.git].each do |path|
+    describe "with #{path.inspect}" do
+      let(:repo) { path }
+
+      it { expect { plan }.to raise_error(Dot::Agent::UsageError, %r{reads as a path.*\(\./#{Regexp.escape(path)}\)}) }
+    end
+  end
+
   # git runs in the profile directory, so a path it was given relative to the
   # directory the user typed it in would point somewhere else.
   describe "with an address that is a path" do

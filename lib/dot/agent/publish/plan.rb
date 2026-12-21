@@ -63,8 +63,14 @@ module Dot
 
         # @param text [String]
         # @return [String] text, when it is a repository name
-        # @raise [UsageError] with whitespace, `..`, a leading `-`, an empty part or more than one `/`
+        # @raise [UsageError] with whitespace, `..`, a leading `-`, an empty part, more than one `/`,
+        #   or a `.git` ending, which a path typed without `./` has
         def self.valid_name!(text)
+          if text.end_with?(".git")
+            raise UsageError, "#{text.inspect} reads as a path, not a GitHub repository name: " \
+                              "a path starts with /, ./, ../ or ~ (./#{text}); a name has no .git"
+          end
+
           parts = text.split("/", -1)
           return text if parts.length.between?(1, 2) && parts.all? { valid_segment?(it) } && !text.include?("..") && short_enough?(parts)
 
