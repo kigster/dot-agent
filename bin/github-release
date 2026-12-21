@@ -1,0 +1,132 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Creates the GitHub release for a tag that is already pushed, and never touches
+# one that exists.
+#
+#   bin/github-release VERSION --repo URL
+#
+# `gh release view` decides: a release that is there is left as it is, one that
+# `gh` reports as not found is created from the tag with generated notes
+# (`--verify-tag` refuses to invent a tag), and any other answer (no login, no
+# network, a rate limit) stops, because then nobody knows whether it exists.
+#
+# Exit status: 0 created or already there, 1 stopped, 64 usage. Standard library only.
+
+require "open3"
+require "optparse"
+
+module GithubRelease
+  # Decides, creates or leaves alone.
+  class Release
+    # @param version [String] without the leading `v`
+    # @param repo [String] what `gh --repo` takes
+    # @param stderr [IO]
+    # @param environment [Hash{String => String}] added to the environment of every gh call
+    def initialize(version:, repo:, stderr: $stderr, environment: {})
+      @version = version
+      @repo = repo
+      @stderr = stderr
+      @environment = environment
+    end
+
+    # @return [Integer] the exit status
+    def call
+      output, status = Open3.capture2e(environment, "gh", "release", "view", tag, "--repo", repo)
+      return left_alone if status.success?
+      return create if output.match?(/release not found/i)
+
+      stderr.puts("github-release: cannot tell whether the release #{tag} exists, so none was created: #{output.strip}")
+      1
+    end
+
+    private
+
+    # @return [String]
+    attr_reader :version
+
+    # @return [String]
+    attr_reader :repo
+
+    # @return [IO]
+    attr_reader :stderr
+
+    # @return [Hash{String => String}]
+    attr_reader :environment
+
+    # @return [String]
+    def tag = "v#{version}"
+
+    # @return [Integer]
+    def left_alone
+      stderr.puts("github-release: the GitHub release #{tag} exists; left as it is")
+      0
+    end
+
+    # @return [Integer]
+    def create
+      _out, err, status = Open3.capture3(environment, "gh", "release", "create", tag, "--verify-tag", "--generate-notes", "--repo", repo)
+      return 0 if status.success?
+
+      stderr.puts("github-release: the tag is pushed but the release was not created: #{err.strip}")
+      stderr.puts("github-release: check with `gh release view #{tag} --repo #{repo}`, then create it by hand: " \
+                  "gh release create #{tag} --verify-tag --generate-notes --repo #{repo}")
+      1
+    end
+  end
+
+  # The command line.
+  class CLI
+    # @param argv [Array<String>]
+    # @param stderr [IO]
+    # @param environment [Hash{String => String}]
+    def initialize(argv, stderr: $stderr, environment: {})
+      @argv = argv.dup
+      @stderr = stderr
+      @environment = environment
+      @repo = nil
+    end
+
+    # @return [Integer] the exit status
+    def call
+      parser.parse!(argv)
+      version = argv.first
+      return usage unless version && argv.size == 1 && repo
+
+      Release.new(version:, repo:, stderr:, environment:).call
+    rescue OptionParser::ParseError => e
+      stderr.puts("github-release: #{e.message}")
+      64
+    end
+
+    private
+
+    # @return [Array<String>]
+    attr_reader :argv
+
+    # @return [IO]
+    attr_reader :stderr
+
+    # @return [Hash{String => String}]
+    attr_reader :environment
+
+    # @return [String, nil]
+    attr_accessor :repo
+
+    # @return [Integer]
+    def usage
+      stderr.puts(parser.help)
+      64
+    end
+
+    # @return [OptionParser]
+    def parser
+      OptionParser.new do |opts|
+        opts.banner = "Usage: github-release VERSION --repo URL"
+        opts.on("--repo URL", "the repository, as gh --repo takes it") { self.repo = it }
+      end
+    end
+  end
+end
+
+exit GithubRelease::CLI.new(ARGV).call if $PROGRAM_NAME == __FILE__
