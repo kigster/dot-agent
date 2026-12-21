@@ -16,6 +16,13 @@ RSpec.describe "the release recipes" do
   let(:shared_checks) { recipe("_release-checks") }
   # The three recipes without their comments, which may mention what they avoid.
   let(:release_recipes) { [release, release_check, shared_checks].join }
+  # What no recipe may run: a force push in any spelling, a pushed set of tags, an
+  # overwritten or deleted tag, and a deleted or overwritten GitHub release. A push
+  # of any kind goes through bin/release-guard, so `git ... push` is out too.
+  let(:forbidden) { /--force|\bgit\b.*\bpush\b|\bpush\b.*\s(-f|\+\S)|--tags|\btag\b.*\s-\w*[fd]\b|--delete|--mirror|--clobber|release (delete|upload)/ }
+  # The only way a recipe may mention `gem push`: one quoted @echo, with no command
+  # substitution and nothing after it.
+  let(:printed_only) { /\A\s*@echo "[^"`$]*"\s*\z/ }
 
   # @param name [String] a recipe
   # @return [String, nil] its header and its body
@@ -23,8 +30,42 @@ RSpec.describe "the release recipes" do
     justfile[/^#{Regexp.escape(name)}:[^\n]*\n(?:(?:[ \t][^\n]*)?\n)*/]
   end
 
+  describe "the forbidden pattern" do
+    ["git push -f origin main", "git -C . push -f origin main", "git push --force-with-lease", "git push origin +main",
+     "git push --tags", "git tag -f v1.0.0", "git tag -a -f v1.0.0 -m x", "git tag -d v1.0.0", "git push origin --delete v1.0.0",
+     "gh release delete v1.0.0 -y", "gh release upload v1.0.0 x.gem --clobber"].each do |line|
+      context "with #{line}" do
+        subject { line }
+
+        it { is_expected.to match(forbidden) }
+      end
+    end
+
+    context "with the guard's own tag command" do
+      subject { "bin/release-guard tag {{ version }}" }
+
+      it { is_expected.not_to match(forbidden) }
+    end
+  end
+
+  describe "the printed-only pattern" do
+    context "with the line the release recipe prints" do
+      subject { %(    @echo "  gem push pkg/dot-agent-{{ version }}.gem") }
+
+      it { is_expected.to match(printed_only) }
+    end
+
+    ['@echo "x"; gem push pkg/x.gem', '@echo "$(gem push pkg/x.gem)"', '@echo "`gem push pkg/x.gem`"', "gem push pkg/x.gem"].each do |line|
+      context "with #{line}" do
+        subject { line }
+
+        it { is_expected.not_to match(printed_only) }
+      end
+    end
+  end
+
   describe "the justfile" do
-    # Every recipe line that runs something: no comments, no blank lines.
+    # Every line of every recipe that runs something: no comments, no blank lines.
     let(:commands) { justfile.lines.grep_v(/^\s*(#|$)/) }
 
     it { expect(release).not_to be_nil }
@@ -32,7 +73,7 @@ RSpec.describe "the release recipes" do
     it { expect(shared_checks).not_to be_nil }
 
     it "has no recipe that forces, overwrites or deletes anything published" do
-      expect(commands.grep(/--force|\bgit push\b|--tags|\btag\s+-[fd]\b|--delete|--mirror|--clobber|release (delete|upload)/)).to be_empty
+      expect(commands.grep(forbidden)).to be_empty
     end
 
     it "never hides a failure in the release recipes" do
@@ -40,7 +81,7 @@ RSpec.describe "the release recipes" do
     end
 
     it "never runs gem push, only prints it" do
-      expect(commands.grep(/gem push/)).to all(match(/^\s*@echo /))
+      expect(commands.grep(/gem\s+push/)).to all(match(printed_only))
     end
 
     it "gives release and release-check exactly one dependency, the shared checks" do
