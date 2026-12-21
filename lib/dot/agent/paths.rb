@@ -82,6 +82,12 @@ module Dot
       # @return [String] the template every configuration starts from
       def example_config = File.join(resources, "configuration.example.yml")
 
+      # @return [String] what `configure` says about each block of the example, and each agent it knows
+      def topics = File.join(resources, "configuration.topics.yml")
+
+      # @return [String] the answers the last `configure` was given, the defaults of the next
+      def customizations = File.join(profile, ".dota.customizations.yml")
+
       # @return [String] the JSON schema `config validate` checks against
       def config_schema = File.join(resources, "configuration.schema.json")
 

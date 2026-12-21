@@ -1,31 +1,64 @@
 # frozen_string_literal: true
 
+require "tty-prompt"
+
 module Dot
   module Agent
     module CLI
-      # Opens the profile's configuration in an editor, then validates it.
+      # Writes the profile's configuration from the one the gem ships, asking
+      # about each block; or, with --edit, opens it in an editor and
+      # validates it. Never commits.
       class Configure < Command
-        desc "Open the profile's configuration in your editor, then validate it"
+        desc "Write the profile's configuration from the shipped one, block by block; --edit opens it in your editor instead"
 
+        option :flow, values: Dot::Agent::Configure.flows,
+                      desc: "custom: ask about each block (the default at a terminal); curated: keep every block as shipped; " \
+                            "minimal: drop every block"
+        option :answers, desc: "A YAML file of answers (flow, sources, skills, executables, agents), " \
+                               "or a whole configuration to use as it is"
+        option :yes, type: :boolean, default: false, aliases: ["-y"],
+                     desc: "Take the shipped configuration (with --flow custom, each saved answer) and open it in the editor"
+        option :edit, type: :boolean, default: false, desc: "Ask nothing: open the configuration in the editor, then validate it"
         option :with, type: :string, desc: "Editor to use: #{Dot::Agent::Configure.editor_names.join(", ")}; " \
                                            "default $VISUAL, then $EDITOR"
         option :dry_run, type: :boolean, default: false, aliases: ["-n"],
-                         desc: "Print the command that would run; run and validate nothing"
+                         desc: "Ask and check, then print the configuration; write nothing. With --edit, print the editor command"
 
-        example ["--with vscode", "--with vim", "-n"]
+        example ["", "-y", "--flow curated", "--flow minimal", "--answers answers.yml --dry-run", "--edit --with vscode", "--edit -n"]
 
-        # @param with [String, nil] an editor name
-        # @param dry_run [Boolean]
-        # @param profile [String, nil] a profile other than the default
+        # @param options [Hash] the flags above, and --profile
         # @return [void]
-        # @raise [ConfigError] when there is no valid profile, or the edit leaves the configuration invalid
-        # @raise [UsageError] when no editor can be chosen or found
-        def call(with: nil, dry_run: false, profile: nil, **)
-          paths = paths(profile:)
-          Dot::Agent::Sources.new(paths:, reporter:).ready!
-          Dot::Agent::Configure.edit(paths:, reporter:, with:, dry_run:,
-                                     installer_check: Dot::Agent::Sources.method(:validate_file))
+        # @raise [ConfigError] when there is no profile, an answer is wrong, or the configuration is invalid
+        # @raise [UsageError] when no editor can be found, or nobody can answer
+        def call(**options)
+          paths = paths(profile: options[:profile])
+          sources = Dot::Agent::Sources.new(paths:, reporter:)
+          check = Dot::Agent::Sources.method(:validate_file)
+          return edit(paths:, sources:, check:, **options) if options[:edit]
+
+          sources.profile!
+          Dot::Agent::Configure.write(paths:, reporter:, prompt:, installer_check: check,
+                                      **options.slice(:flow, :answers, :yes, :with, :dry_run))
         end
+
+        private
+
+        # @param paths [Paths]
+        # @param sources [Sources]
+        # @param check [#call]
+        # @param options [Hash]
+        # @return [void]
+        # @raise [UsageError] when --edit is combined with a flag of the walk
+        def edit(paths:, sources:, check:, **options)
+          walk = options.values_at(:flow, :answers).any? || options[:yes]
+          raise UsageError, "--edit asks nothing; drop --flow, --answers and -y, or drop --edit" if walk
+
+          sources.ready!
+          Dot::Agent::Configure.edit(paths:, reporter:, with: options[:with], dry_run: options[:dry_run], installer_check: check)
+        end
+
+        # @return [TTY::Prompt, nil] a prompt when a person is at the terminal
+        def prompt = ($stdin.tty? ? ::TTY::Prompt.new(input: $stdin, output: err, interrupt: :signal) : nil)
       end
     end
   end

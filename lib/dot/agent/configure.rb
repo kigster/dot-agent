@@ -2,11 +2,35 @@
 
 module Dot
   module Agent
-    # Opens the profile's configuration in an editor, then validates what was
-    # saved. The facade of the `configure` command: everything behind it is
-    # reached through `edit`.
+    # Writes the profile's configuration from the one the gem ships, shaped
+    # by the person's answers (`write`), or opens it in an editor and
+    # validates what was saved (`edit`). The facade of the `configure`
+    # command: everything behind it is reached through these two.
     module Configure
       class << self
+        # @param paths [Paths] where the profile lives
+        # @param reporter [Reporter]
+        # @param prompt [#select, #multi_select, #yes?, nil] asks at a terminal; nil when there is none
+        # @param flow [String, nil] custom, curated or minimal
+        # @param answers [String, nil] a YAML file of answers, or a whole configuration to use as it is
+        # @param yes [Boolean] take the shipped configuration (or each saved answer), then open the editor
+        # @param with [String, nil] the editor to open afterwards
+        # @param dry_run [Boolean] ask and check, then print what would be written
+        # @param env [Hash{String => String}] usually ENV
+        # @param installer_check [#call, nil] the installer's validator, for the edit afterwards
+        # @return [void]
+        # @raise [UsageError] when nobody can answer and neither -y, --flow nor --answers says how to proceed
+        # @raise [ConfigError] when an answer is wrong, or the configuration would not validate
+        # @raise [Interrupted] on Ctrl-C in the editor
+        #
+        # @example
+        #   Dot::Agent::Configure.write(paths:, reporter:, prompt: nil, flow: "curated")
+        def write(paths:, reporter:, prompt:, flow: nil, answers: nil, yes: false, with: nil, dry_run: false, env: ENV,
+                  installer_check: nil)
+          editor = ->(with:) { edit(paths:, reporter:, with:, env:, installer_check:) }
+          Walk.new(paths:, reporter:, prompt:, editor:).call(flow:, answers:, yes:, with:, dry_run:)
+        end
+
         # @param paths [Paths] where the profile lives
         # @param reporter [Reporter] progress and the verdict, on STDERR
         # @param with [String, nil] an editor name, see {Editors}; nil reads $VISUAL, then $EDITOR
@@ -39,6 +63,9 @@ module Dot
         # @return [Array<String>] the `--with` values, for help and messages
         def editor_names = Editors.names
 
+        # @return [Array<String>] the `--flow` values, the default at a terminal first
+        def flows = Questionnaire::FLOWS
+
         private
 
         # @param validation [Validation]
@@ -61,8 +88,8 @@ module Dot
         # @param file [String]
         # @return [String]
         def missing_message(file)
-          "no configuration at #{file}; run `dota checkout REPO` to fetch your profile " \
-            "or `dota generate NAME` to create one and publish it as a private repository"
+          "no configuration at #{file}; run `dota configure` without --edit to write one, " \
+            "or `dota checkout REPO` to fetch the profile you already have"
         end
       end
     end

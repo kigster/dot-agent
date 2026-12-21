@@ -2,6 +2,8 @@
 
 require_relative "../../../support/editor_scripts"
 
+# `configure --edit`: the editor, then the validation. The walk is in
+# configure_walk_spec.rb.
 RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
   include EditorScripts
 
@@ -30,7 +32,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     { "HOME" => home, "XDG_CONFIG_HOME" => File.join(home, ".config"), "PATH" => scripts_dir,
       "VISUAL" => visual, "EDITOR" => editor }.each { |name, value| set_environment_variable(name, value) }
     prepare
-    run_command_and_stop("dota configure #{flags}", fail_on_error: false)
+    run_command_and_stop("dota configure --edit #{flags}", fail_on_error: false)
   end
 
   {
@@ -165,7 +167,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:prepare) { FileUtils.rm(config_file) }
 
     it { is_expected.to have_exit_status(78) }
-    it { expect(command.stderr).to include("no configuration at ~/.config/dot-agent/profile/config/configuration.yml") }
+    it { expect(command.stderr).to include("no configuration at ~/.config/dot-agent/profile/config/configuration.yml", "run `dota configure`") }
     it { expect(command.stdout).to eq("") }
     it { expect(arguments_of("vim")).to be_nil }
   end
@@ -275,5 +277,12 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
 
     it { is_expected.to have_exit_status(64) }
     it { expect(command.stdout).to eq("") }
+  end
+
+  describe "--edit with a flag of the walk" do
+    let(:flags) { "--flow curated" }
+
+    it { is_expected.to have_exit_status(64) }
+    it { expect(command.stderr).to include("--edit asks nothing") }
   end
 end

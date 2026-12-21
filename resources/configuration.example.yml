@@ -1,8 +1,9 @@
 # yaml-language-server: $schema=./configuration.schema.json
 #
-# The configuration a curated profile starts with. `dota generate`
-# offers each source below by name, and the executables as one question.
-# CONFIGURATION.md documents every key.
+# The configuration every profile starts from. `dota configure` asks about
+# each source, each skill of the bundled source, and each executable, using
+# what configuration.topics.yml says about them, and about the agents you
+# use. CONFIGURATION.md documents every key.
 
 # The coding agents themselves, e.g.:
 #   - name: claude
