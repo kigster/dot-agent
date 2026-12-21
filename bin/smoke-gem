@@ -38,13 +38,19 @@ class SmokeGem
   # @return [Array<String>] what the installed gem must hold under resources/
   RESOURCES = %w[bin config profile skills configuration.example.yml configuration.schema.json].freeze
 
+  # @return [String] Ruby that prints the version and the directory of the dot-agent RubyGems
+  #   activates, the one the `dota` binstub would load
+  ACTIVATED = 'spec = Gem::Specification.find_by_name("dot-agent"); print spec.version, "\t", spec.gem_dir'
+
   # @param scratch [String] a directory this run may fill and remove
   # @param gem_file [String, nil] a built gem to test; nil builds one
   # @param out [IO] where the transcript goes
-  def initialize(scratch:, gem_file: nil, out: $stdout)
+  # @param gem_path [Array<String>] the real gem directories, read for the dependencies
+  def initialize(scratch:, gem_file: nil, out: $stdout, gem_path: Gem.path)
     @scratch = scratch
     @artifact = gem_file && File.expand_path(gem_file)
     @out = out
+    @gem_path = gem_path
   end
 
   # @return [void]
@@ -52,8 +58,8 @@ class SmokeGem
   def call
     obtain
     fingerprint("tested")
-    check_shadowing
     install
+    check_activation
     check_contents
     check_commands
     check_profile
@@ -70,6 +76,9 @@ class SmokeGem
 
   # @return [IO]
   attr_reader :out
+
+  # @return [Array<String>]
+  attr_reader :gem_path
 
   # @return [String] the gem under test
   attr_reader :artifact
@@ -91,7 +100,7 @@ class SmokeGem
   #
   # @return [Hash{String => String}]
   def environment
-    real_gems = Gem.path.reject { it.start_with?(scratch) }
+    real_gems = gem_path.reject { it.start_with?(scratch) }
     {
       "PATH" => [path("gems/bin"), ruby_bindir, File.dirname(which("git")), "/usr/bin", "/bin"].uniq.join(File::PATH_SEPARATOR),
       "HOME" => path("home"), "XDG_CONFIG_HOME" => path("xdg"), "CODEX_HOME" => path("codex"),
@@ -168,18 +177,25 @@ class SmokeGem
     raise Failure, "the gem changed while it was tested" unless digest == @digest
   end
 
-  # An installed dot-agent of a higher version in the real gem directories, which
-  # are on GEM_PATH for the dependencies, would win over the scratch install and
-  # make every check below test something else.
+  # The real gem directories stay on GEM_PATH for the dependencies, so a higher
+  # dot-agent installed there would be the one `dota` loads, and every check
+  # below would test it instead. Asked in the clean environment the commands run
+  # in: under `bundle exec` this process sees only the bundle.
   #
   # @return [void]
-  # @raise [Failure] naming the shadowing version
-  def check_shadowing
-    shadows = Gem::Specification.stubs_for("dot-agent").select { it.version > Gem::Version.new(version) && !it.full_gem_path.start_with?(scratch) }
-    return if shadows.empty?
+  # @raise [Failure] naming the version that shadows the scratch install, and where it is
+  def check_activation
+    found, status = Open3.capture2e(environment, RbConfig.ruby, "-e", ACTIVATED, unsetenv_others: true, chdir: scratch)
+    raise Failure, "cannot tell which dot-agent dota loads: #{found.strip}" unless status.success?
 
-    found = shadows.map { "dot-agent #{it.version} in #{File.dirname(it.full_gem_path, 2)}" }.join(", ")
-    raise Failure, "#{found} would shadow the scratch install of #{version}; uninstall it (gem uninstall dot-agent -v VERSION) and run again"
+    loaded, directory = found.split("\t", 2)
+    # Compared as real paths: a temporary directory may sit behind a link (/var is /private/var on macOS).
+    if File.realpath(directory) == File.realpath(installed)
+      return out.puts("  ok  dota loads dot-agent #{version} from the scratch install")
+    end
+
+    raise Failure, "dot-agent #{loaded} in #{File.dirname(directory, 2)} shadows the scratch install of #{version}: dota would load it instead. " \
+                   "Uninstall it (gem uninstall dot-agent -v #{loaded}) and run again"
   end
 
   # @return [void]
@@ -188,18 +204,31 @@ class SmokeGem
     run(*ruby_program("gem"), "install", "--local", "--no-document", artifact)
   end
 
+  # The skills the gemspec packages: the directories under resources/skills that git tracks.
+  # Reading the directory would count a stray `.DS_Store` or an untracked skill.
+  #
+  # @return [Array<String>]
+  # @raise [Failure] when git cannot list them
+  def tracked_skills
+    @tracked_skills ||= begin
+      listed, err, status = Open3.capture3("git", "-C", ROOT, "ls-files", "-z", "resources/skills")
+      raise Failure, "git ls-files failed: #{err}" unless status.success?
+
+      listed.split("\0").map { it.split("/")[2] }.uniq
+    end
+  end
+
   # What the installed gem holds, and what it must not.
   #
   # @return [void]
   def check_contents
     out.puts("\n# the installed gem")
     top = Dir.children(installed).sort
-    skills = Dir.children(File.join(installed, "resources", "skills"))
-    source_skills = Dir.children(File.join(ROOT, "resources", "skills"))
     expect("only #{TOP_LEVEL.join(", ")} at the top (found #{top.join(", ")})", (top - TOP_LEVEL).empty?)
     expect("resources/ holds #{RESOURCES.join(", ")}", RESOURCES.all? { File.exist?(File.join(installed, "resources", it)) })
     expect("resources/config/AGENTS.md", File.file?(File.join(installed, "resources", "config", "AGENTS.md")))
-    expect("#{skills.size} skills, as many as the checkout, pr-review-cycle among them", skills.sort == source_skills.sort && skills.include?("pr-review-cycle"))
+    skills = Dir.children(File.join(installed, "resources", "skills")).sort
+    expect("the #{skills.size} skills git tracks in the checkout, pr-review-cycle among them", skills == tracked_skills.sort && skills.include?("pr-review-cycle"))
     expect("no evals/ directory anywhere", Dir.glob("**/evals", base: installed).empty?)
     expect("no spec, docs or .github", Dir.glob(%w[spec docs .github **/*_spec.rb], base: installed).empty?)
   end
@@ -239,12 +268,15 @@ class SmokeGem
     agents_dir = path("home/.agents")
     expect("~/.agents/AGENTS.md exists", File.file?(File.join(agents_dir, "AGENTS.md")))
     expect("~/.agents/skills/pr-review-cycle/SKILL.md exists", File.file?(File.join(agents_dir, "skills", "pr-review-cycle", "SKILL.md")))
-    expect("~/.agents/skills holds #{Dir.children(File.join(agents_dir, "skills")).size} skills", !Dir.empty?(File.join(agents_dir, "skills")))
+    copied = Dir.children(File.join(agents_dir, "skills")).sort
+    expect("~/.agents/skills holds the #{copied.size} skills the gem ships", copied == tracked_skills.sort)
     expect("~/.claude/CLAUDE.md links to it", File.symlink?(path("home/.claude/CLAUDE.md")))
   end
 end
 
 if $PROGRAM_NAME == __FILE__
+  # One stream for the transcript and the closing line, in the order they happen.
+  $stdout.sync = true
   Dir.mktmpdir("dot-agent-smoke") do |scratch|
     FileUtils.mkdir_p(%w[home xdg codex gems].map { File.join(scratch, it) })
     SmokeGem.new(scratch:, gem_file: ARGV.first).call
