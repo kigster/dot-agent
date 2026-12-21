@@ -16,14 +16,14 @@
 - Built per the `ruby-cli-tools` skill: dry-cli, dry-cli-help, dry-cli-autocomplete, dry-cli-ui, Zeitwerk, a `Launcher`, and an in-process Aruba suite. Specs run commands through the Launcher rather than spawning processes, so the suite stays fast.
 - A human runs these commands to create and manage the local agentic environment. Coding agents never run the gem afterwards.
 - Every command that sets up the agentic environment is a subcommand of `dota`:
-  - `generate [NAME [REMOTE]]`: create a personal profile, the private git repository whose `config/configuration.yml` every other command reads; with NAME, also publish it.
+  - `generate REPO [DIRECTORY]`: create the personal profile, the private git repository every other command reads, and publish it to REPO. [decisions-on-profile-setup.md](decisions-on-profile-setup.md) holds the order of the four setup commands.
   - `install`: assemble skills and plugins from the profile's configuration (`Sources`), copy them into `~/.agents` with every link resolved (`Copier`), then link `~/.agents` into `~/.claude` and every agent's instructions file to `~/.agents/AGENTS.md` (`Linker`).
   - `refresh`: `git pull` every source, copy the changed skills and plugins over the ones in `~/.agents`, and relink. Runs no agent, executable or command installers.
   - `list`: every configured source, how it is narrowed, and what it installed. Reads only.
   - `agents [list|install|update] [NAME...]` and `executables ...`: report the entries of that block (the default), install what is missing (`--reinstall` reruns an installer for one already here), or run each `update:` line.
   - `examples`: print `configuration.example.yml`.
   - `checkout REPO`: clone the private profile repository into the profile directory.
-  - `configure [--with EDITOR]`: edit the profile's configuration, then validate it.
+  - `configure`: write the profile's `config/configuration.yml` from the shipped one, block by block; `--edit` opens it in an editor and validates it.
   - `config validate [FILE]`: check that file (default: the profile's) against `configuration.schema.json` and the installer's own checks.
 - Flags name their action: `--overwrite` replaces what is in `~/.agents` and repoints links aimed elsewhere; `--refetch` fetches every source again, atomically. There is no `--force`. `-n` / `--dry-run` works everywhere that writes.
 - `install` installs no executable on its own: `openlanes` and `agent-lock` are ordinary `executables:` entries in the profile.
@@ -37,30 +37,30 @@
 
 ## Profile
 
-- A personal profile is a private git repository. `generate` creates it at `${XDG_CONFIG_HOME:-$HOME/.config}/dot-agent/profile/` by default, or in a directory the user names.
-- Layout: `README.md`, `.gitignore`, the marker `.dot-agent.yml`, `config/configuration.yml`, `config/AGENTS.md` (personal additions to the global instructions), `context/`, `src/skills/`, `src/plugins/`, and an optional `justfile`.
+- A personal profile is a private git repository. `generate` creates it at `${XDG_CONFIG_HOME:-$HOME/.config}/dot-agent/profile/` by default, or in the DIRECTORY the user names.
+- Layout: `README.md`, `.gitignore`, the marker `.dot-agent.yml`, `config/configuration.yml` (written by `configure`), `config/AGENTS.md` (personal additions to the global instructions), `.dota.customizations.yml` (the answers `configure` saved), `context/`, `src/skills/`, `src/plugins/`, and an optional `justfile`.
 - `src/skills/` and `src/plugins/` hold only what the owner adds. A profile never holds copies of the gem's bundled skills; those reach a machine through a `bundled: true` source, which the configuration includes, narrows or leaves out.
-- `generate` offers three Inquirex flows: curated defaults, custom choices, and minimal. Its questions come from the sources in `configuration.example.yml`. A file of answers, or a whole configuration, drives it without a TTY. It needs no LLM.
+- `configure` offers three Inquirex flows: custom (a question per block, the default at a terminal), curated (every block as shipped) and minimal (every block dropped). Its questions come from `configuration.example.yml`, the gem's skills and `configuration.topics.yml`. A file of answers, or a whole configuration, drives it without a TTY. It needs no LLM.
 - `generate` never writes over an existing profile: it refuses anything but an empty directory. `-n` writes nothing.
 - The profile's git remote is the only shared state. A machine syncs by pulling the private profile repository and running `install`. There is no Redis, database or service behind it.
 - The gem keeps the provisioning engine, the generic global instructions, reusable skills, and neutral examples and templates. Context, preferences, the customized configuration, and private skills and plugins live in the profile.
 - `install` resolves the profile from any working directory and installs from its working tree, with no confirmation. It warns in yellow when the configuration has uncommitted changes.
-- Without a valid profile, `install` refuses and points at `generate`, before any side effect.
+- Without a valid profile, `install` refuses and points at `generate`; without a configuration, at `configure`; both before any side effect.
+- After a successful run that left the profile with changes or unpushed commits, `install` offers to commit them (`Update my dot-agent profile`) and push to `origin`. `-y` accepts; `-n` and a run without a terminal print the two commands.
 - The profile's configuration decides everything installed: the gem's bundled skills, the profile's private ones, and every executable.
 - Sources are bundled (the gem's skills), remote (git or a command) or local (a path under the profile's `src/`). All of them install the same way: real files in `~/.agents`, then links into `~/.claude` and every agent's instructions file.
 
 ## Publishing a generated profile
 
-- `generate NAME` creates the local profile, commits it (`Start my dot-agent profile`) and publishes it as a private repository. Without NAME it behaves as before: no commit, no push.
-- The flow on a first machine is `gem install dot-agent`, `dota generate my-dot-agent-config`, `dota configure --with vscode`, `dota install --dry-run`, `dota install`.
-- A repository is created through the `gh` CLI: `gh repo create OWNER/NAME --private --source DIR --remote origin --push`. NAME is `name` or `owner/name`.
-- A second argument REMOTE, a git address, skips `gh`: `git remote add origin REMOTE`, `git push -u origin HEAD`. REMOTE follows the rules of `checkout REPO`: no credentials, no leading `-`. REMOTE without NAME is a usage error.
+- `generate REPO` creates the local profile, commits it (`Start my dot-agent profile`) and publishes it as a private repository. It writes no configuration.
+- The flow on a first machine is `gem install dot-agent`, `dota generate my-dot-agent-config`, `dota configure`, `dota install --dry-run`, `dota install`.
+- A REPO that is `name` or `owner/name` is created through the `gh` CLI: `gh repo create OWNER/NAME --private --source DIR --remote origin --push`.
+- A REPO that holds a colon or starts with `/`, `./`, `../` or `~` is the address of an existing empty repository, and skips `gh`: `git remote add origin REPO`, `git push -u origin HEAD`. An address follows the rules of `checkout REPO`: no credentials, no leading `-`.
 - The repository is always private. There is no `--public` flag.
 - dota never asks for, reads or stores a token. `gh` and git use the user's own credentials; `gh` must be installed and signed in, and a missing or signed-out `gh` is a usage error (64) that says to run `gh auth login`.
-- `generate NAME` confirms before it creates the repository and pushes. The question shows the repository, that it is private, the number of files and the branch. `-y` skips it; `-n` prints the plan and does nothing; no terminal and no `-y` is a usage error (64).
-- Answering NO exits 1 (`not published`), leaving the committed profile in place and printing the command that publishes it.
-- Before anything is written it checks NAME (at most 100 characters, 39 for the owner), the remote, the question, git's identity, `gh`, and that the repository does not exist. An existing repository is refused (exit 78) with a pointer to `dota checkout`. `-n` runs the pure checks (NAME, REMOTE) and nothing else: no commit, no `gh`, no network.
-- A REMOTE that is a local path is made absolute before it is shown or used.
+- `generate` asks nothing: running it is the consent, so it has no `-y`. It prints the repository, that it is private, the number of files and the branch before it pushes. `-n` prints the plan and does nothing.
+- Before anything is written it checks REPO (a name of at most 100 characters, 39 for the owner, or an address), git's identity, `gh`, and that the repository does not exist. An existing repository is refused (exit 78) with a pointer to `dota checkout`. `-n` runs the pure checks on REPO and nothing else: no commit, no `gh`, no network.
+- An address that is a local path is made absolute before it is shown or used.
 - dota sets no git identity and accepts none that git would guess: it asks git with `user.useConfigOnly`, before writing and again inside the new repository, and with none configured it stops and points at `git config --global`.
 - A commit that git refuses (a hook, signing) removes the generated profile, so the same command can be run again. Only what the run made is removed.
 - A failure after the commit keeps the profile and its commit, prints the one command to retry and exits 78. When `gh` already created the repository, that command adds `origin` and pushes instead of creating it again. A signal stops the child process, prints how to finish by hand and exits 130.
@@ -75,7 +75,7 @@
 - A clone that is not a profile (no `.dot-agent.yml`, or no `config/configuration.yml`) leaves nothing behind and exits 78.
 - It never touches credentials, and it redacts passwords in URLs it prints.
 - STDOUT stays empty.
-- `configure` opens the profile's `config/configuration.yml`. It is the command that edits the configuration.
+- `configure --edit` opens the profile's `config/configuration.yml`; `configure` without it writes the file from the shipped configuration, and offers the editor at the end.
 - Without `--with` it uses `$VISUAL`, then `$EDITOR`.
 - `--with` takes `vscode` (`code --wait`), `cursor` (`cursor --wait`), `vim`, `emacs` or `jetbrains`. `jetbrains` is the first of `rubymine`, `idea`, `webstorm` and `pycharm` found on `PATH`, run with `--wait`.
 - After the editor exits it validates the file with both validators (the JSON schema and the Ruby parser). An invalid file stays as edited, and the command exits 78.

@@ -4,3 +4,5 @@
 .DS_Store
 # The gem's schema, which every install refreshes
 config/configuration.schema.json
+# Configurations dota configure moved aside before writing a new one
+config/*.backup.on.*

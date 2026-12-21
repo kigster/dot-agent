@@ -6,7 +6,7 @@ module Dot
       # Commits the generated profile. It sets no identity: the commit is made
       # as whoever git says the user is, or it is not made.
       class Committer
-        # @return [String] the commit message generate suggests and publish uses
+        # @return [String] the one commit of a new profile
         MESSAGE = "Start my dot-agent profile"
 
         # @return [String] the setting that makes git refuse an identity it would have to guess

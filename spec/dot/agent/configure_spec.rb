@@ -30,12 +30,16 @@ RSpec.describe Dot::Agent::Configure do
   describe "when there is no configuration" do
     before { FileUtils.rm(paths.config_file) }
 
-    it { expect { edit }.to raise_error(Dot::Agent::ConfigError, /no configuration at.*dota checkout REPO.*dota generate NAME/) }
+    it { expect { edit }.to raise_error(Dot::Agent::ConfigError, /no configuration at.*`dota configure` without --edit.*dota checkout REPO/) }
     it { expect(arguments_of("vim")).to be_nil }
   end
 
   describe ".editor_names" do
     it { expect(described_class.editor_names).to eq(%w[vscode cursor vim emacs jetbrains]) }
+  end
+
+  describe ".flows" do
+    it { expect(described_class.flows).to eq(%w[custom curated minimal]) }
   end
 
   describe "the editor that runs" do

@@ -42,12 +42,24 @@ module Dot
           read
         end
 
-        # Refuses anything that is not a valid profile, saying what to do.
+        # Refuses anything that is not a valid profile with a configuration,
+        # saying what to do.
+        #
+        # @return [void]
+        # @raise [ConfigError] for a missing profile, a missing or wrong
+        #   marker, a link where a profile file should be, or no configuration
+        def ready!
+          profile!
+          lost! unless File.file?(path)
+        end
+
+        # Refuses anything that is not a profile; a profile with no
+        # configuration yet passes, since writing one is what `configure` does.
         #
         # @return [void]
         # @raise [ConfigError] for a missing profile, a missing or
         #   wrong marker, or a link where a profile file should be
-        def ready!
+        def profile!
           missing! unless File.directory?(paths.profile)
           # The profile itself may be a link to wherever its repository is
           # checked out; what is inside it is read as it is, never followed.
@@ -55,7 +67,6 @@ module Dot
             raise ConfigError, "#{labels.tilde(item)} is a symbolic link; a profile holds real files" if File.symlink?(item)
           end
           unmarked! unless File.file?(paths.marker) && YAML.safe_load_file(paths.marker) == MARKER
-          lost! unless File.file?(path)
         rescue Psych::Exception => e
           raise ConfigError, "#{labels.tilde(paths.marker)} is not YAML: #{e.message}"
         end
@@ -114,8 +125,8 @@ module Dot
         # @raise [ConfigError] saying how to create or fetch the profile
         def missing!
           raise ConfigError, "no profile at #{labels.tilde(paths.profile)}; " \
-                             "run `dota generate NAME` to create it as your private GitHub repository NAME, " \
-                             "`dota configure` to write its configuration, commit that, then `dota install`; " \
+                             "run `dota generate REPO` to create it as your private repository REPO, " \
+                             "`dota configure` to write its configuration, then `dota install`; " \
                              "or `dota checkout REPO` to fetch the profile you already have"
         end
 
@@ -123,7 +134,7 @@ module Dot
         # @raise [ConfigError] saying where the file is expected and how to get one
         def lost!
           raise ConfigError, "no configuration at #{label}; the profile needs config/configuration.yml: " \
-                             "restore it from git, or write one starting from `dota examples`"
+                             "run `dota configure` to write one, or restore it from git"
         end
 
         # @return [void]

@@ -40,15 +40,14 @@ RSpec.describe Dot::Agent::Publish::Rollback do
 
   describe "a destination that already holds something" do
     subject(:publication) do
-      Dot::Agent::Publish::Run.new(plan:, paths:, reporter:, prompt: nil, yes: true, github_cli: nil, committer:, pusher: nil)
-                              .call { generator.call(flow: "minimal", yes: true) }
+      Dot::Agent::Publish::Run.new(plan:, paths:, reporter:, github_cli: nil, committer:, pusher: nil).call { generator.call }
     end
 
     let(:existed) { true }
     let(:paths) { Dot::Agent::Paths.default(env: {}, home: scratch).with(profile: directory) }
     let(:reporter) { Dot::Agent::Reporter.new(err: StringIO.new, color: false) }
-    let(:generator) { Dot::Agent::Generator.new(paths:, reporter:, prompt: nil) }
-    let(:plan) { Dot::Agent::Publish::Plan.parse(name: "config", remote: "git@git.example.com:alan/config.git") }
+    let(:generator) { Dot::Agent::Generator.new(paths:, reporter:) }
+    let(:plan) { Dot::Agent::Publish::Plan.parse(repo: "git@git.example.com:alan/config.git") }
     let(:committer) { instance_double(Dot::Agent::Publish::Committer, identity!: nil, commit: nil) }
     let(:mine) { File.join(directory, "mine.txt") }
 

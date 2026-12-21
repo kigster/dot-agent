@@ -6,24 +6,20 @@ module Dot
   module Agent
     module Publish
       # One publication: preconditions, the block that creates the profile,
-      # the commit, the question, the push, the way on. Whatever fails after
+      # the commit, the push, the way on. Whatever fails after
       # the commit leaves the profile and its commit where they are, and the
       # message names the one command that finishes the job.
       class Run
         # @param plan [Plan]
         # @param paths [Paths] `profile` is the repository to publish
         # @param reporter [Reporter]
-        # @param prompt [#yes?, nil]
-        # @param yes [Boolean]
         # @param github_cli [Gh]
         # @param committer [Committer]
         # @param pusher [Pusher]
-        def initialize(plan:, paths:, reporter:, prompt:, yes:, github_cli: Gh.new, committer: Committer.new, pusher: Pusher.new)
+        def initialize(plan:, paths:, reporter:, github_cli: Gh.new, committer: Committer.new, pusher: Pusher.new)
           @plan = plan
           @paths = paths
           @reporter = reporter
-          @prompt = prompt
-          @yes = yes
           @github_cli = github_cli
           @committer = committer
           @pusher = pusher
@@ -32,13 +28,13 @@ module Dot
         # @param dry_run [Boolean]
         # @yield creates the profile
         # @return [void]
-        # @raise [UsageError, ConfigError, Declined, Interrupted]
+        # @raise [UsageError, ConfigError, Interrupted]
         def call(dry_run: false, &)
           return preview(&) if dry_run
 
           slug = before_commit { prepare(&) }
           after_commit(slug) do
-            confirm(summarize(slug), slug)
+            describe(summarize(slug))
             publish(slug)
             announce(slug)
           end
@@ -49,7 +45,7 @@ module Dot
         # @yield creates the profile
         # @return [String, nil] the repository to create, nil when pushing to a remote
         def prepare
-          slug = Preconditions.new(plan:, github_cli:, committer:, askable: yes || !prompt.nil?).check!
+          slug = Preconditions.new(plan:, github_cli:, committer:).check!
           existed = File.exist?(directory)
           yield
           commit_or_undo(existed)
@@ -85,7 +81,7 @@ module Dot
         # profile is and how to go on. It spawns nothing: the message is text.
         #
         # @param slug [String, nil]
-        # @yield the steps from the question to the last line printed
+        # @yield the steps from the commit to the last line printed
         # @return [Object] what the block returns
         # @raise [Interrupted]
         def after_commit(slug)
@@ -102,12 +98,6 @@ module Dot
 
         # @return [Reporter]
         attr_reader :reporter
-
-        # @return [#yes?, nil]
-        attr_reader :prompt
-
-        # @return [Boolean]
-        attr_reader :yes
 
         # @return [Gh]
         attr_reader :github_cli
@@ -151,18 +141,14 @@ module Dot
                       branch: committer.branch(directory), directory: label)
         end
 
-        # Shows the plan, and asks unless -y.
+        # Says what was committed and where it goes. Running generate was the
+        # consent, so nothing is asked.
         #
         # @param summary [Summary]
-        # @param slug [String, nil]
         # @return [void]
-        # @raise [Declined]
-        def confirm(summary, slug)
+        def describe(summary)
           reporter.ok("committed the profile in #{label}")
           summary.lines.each { reporter.note(it) }
-          return if yes || prompt.yes?(summary.question, default: false)
-
-          raise Declined, "not published: the profile stays in #{label}, committed. To publish it later: #{recovery.command(slug)}"
         end
 
         # @param slug [String, nil]
@@ -192,15 +178,15 @@ module Dot
         def announce(slug)
           where = slug || plan.remote.display
           reporter.ok("published the profile to #{where}#{" (private)" if plan.github?}")
-          reporter.say
-          reporter.note("next: #{next_steps.join(", then ")}")
           reporter.note("on another machine: #{checkout_step(slug)}")
+          reporter.say
+          reporter.note("next: `#{next_step}`, to choose what the profile installs")
         end
 
-        # @return [Array<String>]
-        def next_steps
+        # @return [String] the command that writes the profile's configuration
+        def next_step
           flag = paths.default_profile? ? "" : " --profile #{directory.shellescape}"
-          ["dota configure#{flag}", "dota install#{flag} --dry-run", "dota install#{flag}"].map { "`#{it}`" }
+          "dota configure#{flag}"
         end
 
         # @param slug [String, nil]

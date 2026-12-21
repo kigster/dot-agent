@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "tty-prompt"
+
 module Dot
   module Agent
     module CLI
@@ -14,6 +16,9 @@ module Dot
       # `--[no-]skills`, `--[no-]plugins` and `--[no-]agents-md` narrow the run
       # through a {Selection}, and each step runs only when the selection needs
       # it: `--agents-md` alone fetches no source and runs no installer.
+      #
+      # Afterwards a {ProfileSync} offers to commit and push what the profile
+      # holds that its remote does not.
       class Install < Command
         desc "Install everything the profile lists into ~/.agents, then link it into ~/.claude"
 
@@ -37,6 +42,8 @@ module Dot
         option :agents_md, type: :boolean,
                            desc: "Install ~/.agents/AGENTS.md and link every agent to it; alone, nothing else. " \
                                  "--no-agents-md: all but that"
+        option :yes, type: :boolean, default: false, aliases: ["-y"],
+                     desc: "Afterwards, commit and push the profile's changes without asking"
 
         example ["", "--dry-run", "--agents-md", "--skills --plugins", "--no-skills", "--skills --no-executables",
                  "--overwrite"]
@@ -64,6 +71,7 @@ module Dot
           Copier.new(paths:, reporter:, dry_run:, overwrite: options[:overwrite], selection:).call
           link(paths:, dry_run:, overwrite: options[:overwrite], selection:) if options[:setup]
           Copier::PathHint.new(paths:, reporter:).call if selection.include?(Selection::CORE)
+          ProfileSync.new(paths:, reporter:, prompt:).call(yes: options[:yes], dry_run:)
         end
 
         private
@@ -82,6 +90,9 @@ module Dot
         # @return [Boolean] whether to fetch sources: only skills, plugins and
         #   the executables come from there, so AGENTS.md alone does not
         def assemble?(options, selection) = options[:sources] && selection.environment?
+
+        # @return [TTY::Prompt, nil] a prompt when a person is at the terminal
+        def prompt = ($stdin.tty? ? ::TTY::Prompt.new(input: $stdin, output: err, interrupt: :signal) : nil)
       end
     end
   end

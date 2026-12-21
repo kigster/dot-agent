@@ -1,54 +1,38 @@
 # frozen_string_literal: true
 
-require "tty-prompt"
-
 module Dot
   module Agent
     module CLI
-      # Creates a personal profile: the private git repository whose
-      # configuration `install` reads. Runs no installer. With a NAME it also
-      # commits the profile and publishes it as a private repository.
+      # Creates a personal profile, the private git repository whose
+      # configuration `install` reads, and publishes it to REPO. It writes no
+      # configuration and asks nothing: `dota configure` comes next.
       class Generate < Command
-        desc "Create a personal profile, a private git repository that decides what install puts on this machine; " \
-             "with NAME, also publish it as a private repository"
+        desc "Create your profile, a private git repository, and publish it to REPO; `dota configure` comes next"
 
-        argument :name, desc: "Publish as this private GitHub repository, NAME or OWNER/NAME, through the gh CLI"
-        argument :remote, desc: "Push to this git address instead of creating a GitHub repository (needs NAME)"
+        argument :repo, required: true,
+                        desc: "NAME or OWNER/NAME, created as a private GitHub repository through gh; " \
+                              "or the address of an existing empty repository to push to (a path starts with /, ./, ../ or ~)"
+        argument :directory, desc: "Create the profile here instead of ${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile"
 
-        option :directory, desc: "Create it here instead of ${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile"
-        option :flow, values: Generator::Questionnaire::FLOWS,
-                      desc: "curated: the example as shipped; custom: ask about each part; minimal: nothing selected"
-        option :answers, desc: "A YAML file of answers (flow, and each source or executables: true or false), " \
-                               "or a whole configuration to use as it is"
-        option :dry_run, type: :boolean, default: false, aliases: ["-n"], desc: "Ask and check the flow, NAME and REMOTE; write nothing, commit nothing, call neither gh nor the network"
-        option :yes, type: :boolean, default: false, aliases: ["-y"], desc: "Take each default instead of asking"
+        option :dry_run, type: :boolean, default: false, aliases: ["-n"],
+                         desc: "Say what would be created, committed and pushed; touch nothing, call neither gh nor the network"
 
-        example ["", "--flow minimal", "--flow custom", "--answers answers.yml --dry-run", "--directory ~/src/my-profile",
-                 "my-dot-agent-config", "my-dot-agent-config -y", "my-dot-agent-config --dry-run",
-                 "my-dot-agent-config git@git.example.com:alan/my-dot-agent-config.git"]
+        example ["my-dot-agent-config", "alan-turing/my-dot-agent-config", "my-dot-agent-config --dry-run",
+                 "git@git.example.com:alan/my-dot-agent-config.git", "my-dot-agent-config ~/src/my-profile"]
 
-        # @param name [String, nil] the repository to publish as; nil keeps the profile local
-        # @param remote [String, nil] an address to push to instead of GitHub
-        # @param directory [String, nil]
-        # @param profile [String, nil] the same as --directory, for symmetry with every other command
-        # @param options [Hash] flow, answers, dry_run, yes
+        # @param repo [String] where to publish
+        # @param directory [String, nil] where to create the profile
+        # @param profile [String, nil] the same as DIRECTORY, for symmetry with every other command
+        # @param dry_run [Boolean]
         # @return [void]
-        # @raise [UsageError] when both --directory and --profile are given, or a remote has no NAME
-        def call(name: nil, remote: nil, directory: nil, profile: nil, **options)
-          raise UsageError, "--directory and --profile name the same thing; pass one" if directory && profile
+        # @raise [UsageError] when both DIRECTORY and --profile are given, or REPO is wrong
+        def call(repo:, directory: nil, profile: nil, dry_run: false, **)
+          raise UsageError, "DIRECTORY and --profile name the same thing; pass one" if directory && profile
 
           paths = paths(profile: directory || profile)
-          generator = Generator.new(paths:, reporter:, prompt:)
-          generate = ->(**extra) { generator.call(**options.slice(:flow, :answers, :dry_run, :yes), **extra) }
-          return generate.call unless name || remote
-
-          Publish.call(name:, remote:, paths:, reporter:, prompt:, **options.slice(:dry_run, :yes)) { generate.call(announce: false) }
+          generator = Generator.new(paths:, reporter:)
+          Publish.call(repo:, paths:, reporter:, dry_run:) { generator.call(dry_run:) }
         end
-
-        private
-
-        # @return [TTY::Prompt, nil] a prompt when a person is at the terminal
-        def prompt = ($stdin.tty? ? ::TTY::Prompt.new(input: $stdin, output: err, interrupt: :signal) : nil)
       end
     end
   end

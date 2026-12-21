@@ -1,0 +1,57 @@
+# What `dota configure` says about each block of configuration.example.yml
+# before it asks about it: one entry per source, per skill of the bundled
+# source (one per directory of resources/skills), per executable and per
+# coding agent. A block of the shipped configuration with no entry here fails
+# the spec suite.
+#
+# Agents also carry the two lines `configure` writes into `agents:` when the
+# person says they use that agent. Each `installer` is the vendor's own
+# install line for macOS and Linux, copied from the page named beside it.
+
+sources:
+  bundled: The skills that ship with dot-agent; the next questions ask about each one
+  google-cloud-data: Google Cloud data skills (BigQuery, dbt, Data Lineage, database onboarding, CI/CD design) from github.com/google/skills
+  private-skills: Skills you write yourself and check into the profile's src/skills
+  private-plugins: Plugin bundles you check into the profile's src/plugins
+
+skills:
+  cleanup-worktrees: Inspects every git worktree, salvages useful work into pull requests, then removes the worktrees with nothing left to lose
+  markdown-conventions: Markdown conventions, and the one supported way to install and run mdformat
+  multi-agent-work: How the main agent designs and records decisions while builder and reviewer sub-agents write the code
+  postgres-analytics: PostgreSQL conventions for warehouses and reporting databases (partitioning, materialized views, batch ingestion)
+  postgres-lax: PostgreSQL conventions for non-critical OLTP, where development speed beats strictness
+  postgres-schema: PostgreSQL schema design, migration safety and index conventions; the router to the class-specific skills
+  postgres-strict: PostgreSQL conventions for OLTP holding money, personal or health data (logical deletes, audit trails, row-level security)
+  pr-review-cycle: How an implementer and a reviewer take one pull request from opened to merged, with the emoji review and its labels
+  project-justfile: Creates or extends a repository's justfile with eight standard recipes, for Ruby, Node, Rust, Python and Go
+  python-conventions: Python conventions (type hints, uv, Pydantic, PydanticAI, a justfile, tests in tests/)
+  rails-credentials-structure: Lists the keys in encrypted Rails credentials without printing a secret value
+  ruby-cli-tools: Ruby gem and command-line tool conventions (dry-cli, Aruba, Zeitwerk), with a generator for a new gem
+  ruby-conventions: Ruby conventions (SOLID layout, Zeitwerk, Data.define, YARD, RuboCop, 95% coverage, gem versioning)
+  ruby-rspec-conventions: RSpec conventions (subject first, lazy let, one-line examples, rspec-its)
+
+executables:
+  openlanes:
+    purpose: The openlanes software factory (`ol`), which drives a project's .plans/ folders through spec, plan, build and review
+    instructions: "A project with a `.plans/` directory is driven by `openlanes` (`ol`): read the plan folder before changing what it covers."
+  agent-lock:
+    purpose: Advisory file locks (`alock`), so several agents sharing one checkout do not overwrite each other's edits
+    instructions: "When several agents share one checkout, claim a file with `alock acquire <path> \"<why>\"` before editing it, and release it with `alock release <path>` when done."
+
+agents:
+  claude:
+    purpose: Claude Code, Anthropic's coding agent
+    exists: command -v claude
+    installer: curl -fsSL https://claude.ai/install.sh | bash # https://code.claude.com/docs/en/setup
+  codex:
+    purpose: Codex CLI, OpenAI's coding agent
+    exists: command -v codex
+    installer: curl -fsSL https://chatgpt.com/codex/install.sh | sh # https://learn.chatgpt.com/docs/codex/cli
+  amp:
+    purpose: Amp, Sourcegraph's coding agent
+    exists: command -v amp
+    installer: curl -fsSL https://ampcode.com/install.sh | bash # https://ampcode.com/docs/cli
+  opencode:
+    purpose: opencode, the open source coding agent
+    exists: command -v opencode
+    installer: curl -fsSL https://opencode.ai/v2/install | bash # https://opencode.ai/docs

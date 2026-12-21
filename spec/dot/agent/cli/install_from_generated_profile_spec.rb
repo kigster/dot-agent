@@ -5,8 +5,9 @@ require "yaml"
 
 # The profile's own skills reach the machine the way every other source's do:
 # copied as real files into ~/.agents/skills, then linked into ~/.claude.
-# The profile is made by the generator, the way `dota generate --answers`
-# makes it, and the installer reads it back through its marker.
+# The profile is made by the generator and configured the way
+# `dota configure --answers` configures it, and the installer reads it back
+# through its marker.
 RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
   subject(:command) { last_command_started }
 
@@ -18,13 +19,15 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     { "HOME" => home, "XDG_CONFIG_HOME" => File.join(home, ".config"), "DOT_AGENT_ROOT" => expand_path("work"),
       "AGENTS_DIR" => agents, "CLAUDE_DIR" => File.join(home, ".claude"), "CODEX_HOME" => File.join(home, ".codex") }
   end
-  let(:answers_file) { expand_path("answers.yml").tap { File.write(it, "flow: minimal\nprivate-skills: true\n") } }
+  let(:answers_file) { expand_path("answers.yml").tap { File.write(it, "flow: minimal\nsources:\n  private-skills: keep\n") } }
+  let(:paths) { Dot::Agent::Paths.default(env: environment, home:) }
+  let(:quiet) { Dot::Agent::Reporter.new(err: StringIO.new, color: false) }
 
   before do
     FileUtils.mkdir_p(home)
     environment.each { |name, value| set_environment_variable(name, value) }
-    Dot::Agent::Generator.new(paths: Dot::Agent::Paths.default(env: environment, home:), reporter: Dot::Agent::Reporter.new(err: StringIO.new, color: false),
-                              prompt: nil).call(flow: nil, answers: answers_file)
+    Dot::Agent::Generator.new(paths:, reporter: quiet).call
+    Dot::Agent::Configure.write(paths:, reporter: quiet, prompt: nil, answers: answers_file)
     FileUtils.mkdir_p(File.join(profile, "src", "skills", "notes"))
     File.write(File.join(profile, "src", "skills", "notes", "SKILL.md"), "---\nname: notes\n---\n")
     run_command_and_stop("dota install --no-agents-md", fail_on_error: false)

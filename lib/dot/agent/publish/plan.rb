@@ -3,12 +3,16 @@
 module Dot
   module Agent
     module Publish
-      # What the owner asked to publish, validated before anything is created:
-      # a repository name (`name` or `owner/name`) and, optionally, an address
-      # to push to instead of creating the repository on GitHub.
+      # Where the owner asked to publish, validated before anything is created:
+      # REPO is a repository name (`name` or `owner/name`) to create on GitHub,
+      # or the address of an existing empty repository to push to.
+      #
+      # REPO is an address when it holds a colon (a URL, `host:path`, a
+      # transport) or starts with `/`, `./`, `../` or `~` (a path on this
+      # machine); anything else is a repository name.
       #
       # @!attribute [r] name
-      #   @return [String] `name` or `owner/name`
+      #   @return [String, nil] `name` or `owner/name`; nil when pushing to an address
       # @!attribute [r] remote
       #   @return [Checkout::Repository, nil] the address to push to; nil for GitHub through `gh`
       class Plan < Data.define(:name, :remote)
@@ -24,15 +28,22 @@ module Dot
         # @return [Regexp] an scp-like address: a colon before any slash, as in `host:path`
         SCP_LIKE = %r{\A[^/]*:}
 
-        # @param name [String, nil] NAME as typed
-        # @param remote [String, nil] REMOTE as typed
-        # @return [Plan]
-        # @raise [UsageError] when REMOTE has no NAME, NAME is not a repository name, or REMOTE is refused
-        def self.parse(name:, remote:)
-          raise UsageError, "a remote needs a NAME: dota generate NAME REMOTE" if name.nil? && remote
+        # @return [Regexp] how a path on this machine starts
+        PATH_START = %r{\A(?:/|\./|\.\./|~)}
 
-          new(name: valid_name!(name), remote: (address(remote) if remote))
+        # @param repo [String] REPO as typed
+        # @return [Plan]
+        # @raise [UsageError] when REPO is neither a repository name nor an address `checkout` accepts
+        def self.parse(repo:)
+          text = repo.to_s
+          return new(name: nil, remote: address(text)) if address?(text)
+
+          new(name: valid_name!(text), remote: nil)
         end
+
+        # @param text [String]
+        # @return [Boolean] whether REPO names an address rather than a repository on GitHub
+        def self.address?(text) = text.include?(":") || PATH_START.match?(text)
 
         # A local path is made absolute here, once, so the plan shows what is
         # pushed to: git would otherwise read a relative path against the
@@ -52,14 +63,20 @@ module Dot
 
         # @param text [String]
         # @return [String] text, when it is a repository name
-        # @raise [UsageError] with whitespace, `..`, a leading `-`, an empty part or more than one `/`
+        # @raise [UsageError] with whitespace, `..`, a leading `-`, an empty part, more than one `/`,
+        #   or a `.git` ending, which a path typed without `./` has
         def self.valid_name!(text)
+          if text.end_with?(".git")
+            raise UsageError, "#{text.inspect} reads as a path, not a GitHub repository name: " \
+                              "a path starts with /, ./, ../ or ~ (./#{text}); a name has no .git"
+          end
+
           parts = text.split("/", -1)
           return text if parts.length.between?(1, 2) && parts.all? { valid_segment?(it) } && !text.include?("..") && short_enough?(parts)
 
           raise UsageError, "#{text.inspect} is not a repository name: use letters, digits, `.`, `_` and `-` " \
                             "(no leading `-`, no `..`; at most #{MAX_REPOSITORY} characters, #{MAX_OWNER} for the owner), " \
-                            "as NAME or OWNER/NAME"
+                            "as NAME or OWNER/NAME; a path starts with /, ./, ../ or ~"
         end
 
         # @param parts [Array<String>] the owner, if any, then the repository
@@ -76,10 +93,7 @@ module Dot
         def github? = remote.nil?
 
         # @return [String, nil] the owner NAME carried, if it did
-        def owner = (name.split("/").first if name.include?("/"))
-
-        # @return [String] the repository name without an owner
-        def short_name = name.split("/").last
+        def owner = (name.split("/").first if name&.include?("/"))
       end
     end
   end
