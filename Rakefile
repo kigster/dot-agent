@@ -14,10 +14,27 @@ end
 
 CLEAN.include("pkg", "tmp", "coverage", "doc")
 
+# agent-sync, which dot-agent replaces, ships pr-review-labels too, and RubyGems
+# refuses to replace another gem's executable without asking a terminal. --force
+# answers yes. It also skips the dependency and Ruby version checks, which the
+# bundle running this Rakefile has already passed.
+#
+# @param flags [Array<String>] extra `gem install` flags, such as --local
+# @return [void]
+def install_built_gem(*flags)
+  spec = Gem::Specification.load(Dir["*.gemspec"].first)
+  shell("gem", "install", "--force", *flags, "pkg/#{spec.full_name}.gem")
+end
+
 desc "Build the gem and install it locally"
 task gem: [:build] do
-  shell("gem install pkg/*")
+  install_built_gem
 end
+
+# Bundler's install tasks keep their descriptions and their build prerequisite;
+# only the command they run changes.
+Rake::Task[:install].clear_actions.enhance { install_built_gem }
+Rake::Task["install:local"].clear_actions.enhance { install_built_gem("--local") }
 
 desc "Make every file world-readable before packaging, except secrets"
 task permissions: [:clean] do
