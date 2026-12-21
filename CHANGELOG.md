@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+- Add `dota concept`, the first command in the help. `dota concept explain` prints what dota is for as coloured text, or opens it in `less` (`--less`), as Markdown (`--markdown`) or as a PDF (`--pdf`). `dota concept show` draws how the commands fit together as boxes and arrows.
+- New runtime dependencies: `asciidoctor-pdf`, `asciidown` and `tty-markdown`, loaded only by `dota concept explain`. The gem also carries a copy of [merbmaid](https://github.com/peterc/merbmaid), which draws the diagrams.
+
 ## [1.0.1] - 2026-12-20
 
 - Split the `ruby-cli-tools` skill: `SKILL.md` keeps the generator steps, rules R1 to R11 and the Launcher; command design rules move to `references/cli-design.md`, and project files and layout to `references/project-layout.md`, so an agent loads only the branch it is on.
