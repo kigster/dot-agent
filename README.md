@@ -119,7 +119,7 @@ dota generate my-dot-agent-config -n               # say what it would create, c
 - It never writes over anything: it refuses a destination that exists unless it is an empty directory. It creates the directory private to you (mode 0700). It copies none of the gem's skills; those install through the profile's `bundled: true` source.
 - The repository is always private. There is no `--public`.
 - A GitHub REPO needs the GitHub CLI, signed in (`gh auth login`). `dota` never asks for, reads or stores a token; `gh` and git use your own credentials. An address with a password or token in it is refused, as with `checkout`. A path on this machine is made absolute first (a relative one would be read from inside the profile directory), so what it prints is what is pushed to.
-- A REPO name is `name` or `owner/name`: letters, digits, `.`, `_` and `-`, at most 100 characters (39 for the owner). It is checked, together with `gh`, git's identity and the repository's absence, before anything is written: a repository that already exists is refused with a pointer to `dota checkout`.
+- A REPO name is `name` or `owner/name`: letters, digits, `.`, `_` and `-`, at most 100 characters (39 for the owner). A name ending in `.git` is refused: it is a path typed without `./`. It is checked, together with `gh`, git's identity and the repository's absence, before anything is written: a repository that already exists is refused with a pointer to `dota checkout`.
 - git must have a `user.name` and `user.email` configured; `generate` never sets one and never lets git guess `login@hostname`. Without them it stops before writing and says how to set them. If the commit itself is refused (a hook, signing), the generated profile is removed again, so the same command can be run once git is fixed.
 - If creating or pushing fails after the commit, the profile and its commit stay where they are, the one command to retry is printed (when `gh` already created the repository, it pushes to it instead of creating it again), and it exits 78. A signal (Ctrl-C, `kill`) stops `gh` or git, prints how to finish by hand and exits 130.
 - DIRECTORY and `--profile` name the same thing; passing both exits 64.
@@ -138,11 +138,11 @@ dota configure --edit --with vscode   # skip the questions: edit the configurati
 
 `configure` writes the profile's `config/configuration.yml` from the configuration the gem ships, shaped by your answers. It walks the shipped configuration block by block: each source, each skill of the gem's own `bundled` source, and each executable. For each it says what the block is for, then asks whether to keep it as it is, remove its filters and install everything it offers (only for a block with `include_*` or `exclude_*` filters), or drop it. Then it asks which coding agents you use (Claude Code, Codex, Amp, opencode) and fills `agents:` with each one's `exists` line and the vendor's own `installer` line. The last question offers your editor, to add more sections.
 
-- The configuration is validated against the schema and by the installer's own checks before it is written. A configuration already there is saved first as `configuration.yml.backup.on.<YYYY-MM-DD>`, which the profile's `.gitignore` keeps out of git.
-- Your answers are saved in the profile as `.dota.customizations.yml`, in the `--answers` format below. The next `dota configure` asks again, with them as the defaults; `--flow custom -y` takes them without asking.
+- The configuration is validated against the schema and by the installer's own checks before it is written. A different configuration already there is copied first to `configuration.yml.backup.on.<YYYY-MM-DD>`, which the profile's `.gitignore` keeps out of git; an identical one is left alone. If it holds sections the shipped configuration does not (ones you added by hand), `configure` names them before writing: they stay only in that backup, so copy them back with `dota configure --edit`.
+- Your answers are saved in the profile as `.dota.customizations.yml`, in the `--answers` format below. The next `dota configure` asks again, with them as the defaults; `--flow custom -y` takes them without asking. `-y` alone answers nothing, so it leaves them as they are.
 - It rewrites one section of the profile's `config/AGENTS.md`, "Tools this profile installs", to match the executables you kept. The rest of the file stays as you wrote it.
 - `--edit` opens the existing configuration in an editor (`--with vscode`, `cursor`, `vim`, `emacs` or `jetbrains`; otherwise `$VISUAL`, then `$EDITOR`) and validates it when the editor closes. An invalid file stays as you left it.
-- With nobody at a terminal and none of `-y`, `--flow` or `--answers`, it exits 64. It never commits; `install` offers that.
+- With nobody at a terminal and none of `-y`, `--flow curated` or `minimal`, or `--answers`, it exits 64. It never commits; `install` offers that.
 
 An answers file names a choice (`keep`, `unfilter` or `drop`; `true` and `false` mean keep and drop) for any block, and the agents. Whatever it leaves out is asked, or taken from the flow:
 
@@ -180,7 +180,7 @@ A profile holds:
 | `src/skills`, `src/plugins`        | Skills and plugin bundles you write yourself, installed with `local:` sources           |
 | `README.md`, `.gitignore`          | A short guide to the profile, and the ignore rules that keep keys and `.env*` out of it |
 
-Machines stay in step by pulling the profile and running `install`; `dota` keeps no other shared state. `install` warns when `config/configuration.yml` has uncommitted changes, and installs the working copy. After a successful run that left the profile with changes, or with commits `origin` does not have, it offers to commit them (`Update my dot-agent profile`) and push; `-y` accepts, and `-n` or a run with nobody at a terminal prints the two commands instead.
+Machines stay in step by pulling the profile and running `install`; `dota` keeps no other shared state. `install` warns when `config/configuration.yml` has uncommitted changes, and installs the working copy. After a successful run that left the profile with changes, or with commits `origin` does not have, it lists the changed files and offers to commit them (`Update my dot-agent profile`) and push; `-y` accepts, and `-n` or a run with nobody at a terminal prints the two commands instead.
 
 ### Agents and executables
 
