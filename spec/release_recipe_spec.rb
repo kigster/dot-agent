@@ -24,35 +24,38 @@ RSpec.describe "the release recipes" do
   end
 
   describe "the justfile" do
+    # Every recipe line that runs something: no comments, no blank lines.
+    let(:commands) { justfile.lines.grep_v(/^\s*(#|$)/) }
+
     it { expect(release).not_to be_nil }
     it { expect(release_check).not_to be_nil }
     it { expect(shared_checks).not_to be_nil }
 
-    it "never forces, overwrites or deletes" do
-      expect(release_recipes).not_to match(/--force|\bgit push\b|--tags|tag\s+-f|release delete|\|\| true/)
+    it "has no recipe that forces, overwrites or deletes anything published" do
+      expect(commands.grep(/--force|\bgit push\b|--tags|\btag\s+-[fd]\b|--delete|--mirror|--clobber|release (delete|upload)/)).to be_empty
+    end
+
+    it "never hides a failure in the release recipes" do
+      expect(release_recipes).not_to match(%r{\|\| true|2>\s*/dev/null|2>&1\s*\)?\s*$})
     end
 
     it "never runs gem push, only prints it" do
-      expect(release_recipes.lines.grep(/gem push/)).to all(match(/^\s*@echo /))
+      expect(commands.grep(/gem push/)).to all(match(/^\s*@echo /))
     end
 
-    it "checks before it tags, in release and in release-check" do
-      expect([release, release_check]).to all(match(/\A[^\n]*:\s*_release-checks/))
+    it "gives release and release-check exactly one dependency, the shared checks" do
+      expect([release, release_check].map { it[/\A[^:\n]+:([^\n#]*)/, 1].split }).to eq([["_release-checks"], ["_release-checks"]])
     end
 
-    it "runs the guard, CI, the gem build and its smoke test as its checks" do
-      expect(shared_checks).to match(/release-guard check.*\n.*ci\n.*build-gem.*\n.*smoke-gem\n.*release-guard check/)
+    it "runs the guard, CI, the gem build and the smoke test of that very file as its checks" do
+      expect(shared_checks).to match(%r{release-guard check.*\n.*ci\n.*build-gem pkg\n.*smoke-gem pkg/dot-agent-\{\{ version \}\}\.gem\n.*release-guard check})
     end
 
-    it "tags only through the guard" do
-      expect(release.lines.grep(/\btag\b/).grep_v(/@echo|release view|release create|Tagged|tag is pushed/)).to eq(["    bin/release-guard tag {{ version }}\n"])
+    it "tags only through the guard, then makes the GitHub release through its own script" do
+      expect(release.lines.drop(1).grep_v(/@echo/).map(&:strip)).to eq(["bin/release-guard tag {{ version }}", "bin/github-release {{ version }} --repo {{ repo }}"])
     end
 
-    it "creates a GitHub release only when none exists" do
-      expect(release).to match(/if gh release view .*then.*else.*gh release create .* --verify-tag/m)
-    end
-
-    it "leaves release-check with nothing that writes" do
+    it "leaves release-check with nothing that writes after its dependencies" do
       expect(release_check.lines.drop(1).reject { it.strip.empty? }).to all(match(/^\s*@echo /))
     end
   end

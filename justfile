@@ -88,37 +88,32 @@ clean:
 lefthook:
     {{ bundle }} lefthook run pre-commit --all-files
 
-# Build the gem, install it into a scratch GEM_HOME and run dota from a clean environment; removes what it made
-smoke-gem:
-    bin/smoke-gem
+# Install a built gem (default: build one) into a scratch GEM_HOME and run dota from a clean environment; removes what it made
+smoke-gem *gem:
+    bin/smoke-gem {{ gem }}
 
-# Every check a release needs, then the gem build and its smoke test; tags and pushes nothing. The second
-# check catches a tree that `just ci` left dirty (a refreshed coverage badge, say).
+# Every check a release needs, then the gem build and a smoke test of that very file. The second
+# guard run catches a tree that `just ci` left dirty (a refreshed coverage badge, say).
 _release-checks:
     bin/release-guard check {{ version }}
     {{ just_executable() }} ci
     bin/build-gem pkg
-    bin/smoke-gem
+    bin/smoke-gem pkg/dot-agent-{{ version }}.gem
     bin/release-guard check {{ version }}
 
-# Run this first: every release check, the gem build and its smoke test, then what `just release` would do; changes nothing
+# Run this first: all release checks, the specs, the gem build and its smoke test; never tags, pushes or creates a release
 release-check: _release-checks
     @echo ""
-    @echo "release-check passed for {{ version }}. Nothing was tagged, pushed or created."
+    @echo "release-check passed for {{ version }}. It wrote pkg/, coverage/ and scratch directories (removed), and tagged, pushed and created nothing."
     @echo "'just release' would:"
     @echo "  1. check again, create the annotated tag v{{ version }} and push only that tag to origin"
     @echo "  2. create the GitHub release v{{ version }} with generated notes, unless one exists"
     @echo "  3. print the command that publishes pkg/dot-agent-{{ version }}.gem (it never runs gem push)"
 
-# Tag the version, push that one tag, create its GitHub release, and print the gem push command. Never overwrites or deletes.
+# Tag the version, push that one tag, create its GitHub release, and print the gem push command. Never overwrites or deletes anything published.
 release: _release-checks
     bin/release-guard tag {{ version }}
-    if gh release view "v{{ version }}" --repo {{ repo }} >/dev/null 2>&1; then \
-        echo "The GitHub release v{{ version }} exists; left as it is."; \
-    else \
-        gh release create "v{{ version }}" --verify-tag --generate-notes --repo {{ repo }} \
-            || { echo "The tag is pushed but the release was not created. Create it by hand: gh release create v{{ version }} --verify-tag --generate-notes" >&2; exit 1; }; \
-    fi
+    bin/github-release {{ version }} --repo {{ repo }}
     @echo ""
     @echo "Tagged and released v{{ version }}. Publish the gem yourself; RubyGems asks for your MFA code:"
     @echo "  gem push pkg/dot-agent-{{ version }}.gem"

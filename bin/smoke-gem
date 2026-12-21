@@ -9,10 +9,15 @@
 # variables, a scratch HOME and XDG_CONFIG_HOME. It fails on the first non-zero
 # exit or the first wrong answer, and removes everything it created.
 #
-#   bin/smoke-gem
+#   bin/smoke-gem [GEM]
+#
+# With GEM it tests that very file, so that the gem a release publishes is the gem
+# that was tested; its sha256 is printed before and after. Without it, the gem is
+# built into the scratch directory.
 #
 # Standard library only.
 
+require "digest"
 require "fileutils"
 require "open3"
 require "rbconfig"
@@ -34,21 +39,27 @@ class SmokeGem
   RESOURCES = %w[bin config profile skills configuration.example.yml configuration.schema.json].freeze
 
   # @param scratch [String] a directory this run may fill and remove
+  # @param gem_file [String, nil] a built gem to test; nil builds one
   # @param out [IO] where the transcript goes
-  def initialize(scratch:, out: $stdout)
+  def initialize(scratch:, gem_file: nil, out: $stdout)
     @scratch = scratch
+    @artifact = gem_file && File.expand_path(gem_file)
     @out = out
   end
 
   # @return [void]
   # @raise [Failure] when any step fails
   def call
-    build
+    obtain
+    fingerprint("tested")
+    check_shadowing
     install
     check_contents
     check_commands
     check_profile
     check_install
+    out.puts("")
+    fingerprint("tested, unchanged")
     out.puts("\nsmoke-gem: every step passed for dot-agent #{version}")
   end
 
@@ -60,7 +71,7 @@ class SmokeGem
   # @return [IO]
   attr_reader :out
 
-  # @return [String] the gem that was built
+  # @return [String] the gem under test
   attr_reader :artifact
 
   # @return [String]
@@ -128,14 +139,47 @@ class SmokeGem
   # @return [Array<String>] how to run it with the Ruby this script runs on
   def ruby_program(name) = [RbConfig.ruby, File.join(ruby_bindir, name)]
 
+  # Takes the gem it was given, or builds one.
+  #
   # @return [void]
-  def build
+  # @raise [Failure] when there is no such file or the build fails
+  def obtain
+    if artifact
+      raise Failure, "#{artifact} does not exist; build it first with bin/build-gem" unless File.file?(artifact)
+
+      return out.puts("# the gem under test: #{artifact.sub(scratch, "$SCRATCH")}")
+    end
+
     out.puts("# build the gem")
     built, err, status = Open3.capture3(RbConfig.ruby, File.join(ROOT, "bin", "build-gem"), path("pkg"))
     out.puts(err.lines.map { "  #{it}" }.join)
     raise Failure, "bin/build-gem failed" unless status.success?
 
     @artifact = built.strip
+  end
+
+  # @param label [String]
+  # @return [void]
+  # @raise [Failure] when the file changed since it was first read
+  def fingerprint(label)
+    digest = Digest::SHA256.file(artifact).hexdigest
+    @digest ||= digest
+    out.puts("  sha256 #{digest}  (#{label})")
+    raise Failure, "the gem changed while it was tested" unless digest == @digest
+  end
+
+  # An installed dot-agent of a higher version in the real gem directories, which
+  # are on GEM_PATH for the dependencies, would win over the scratch install and
+  # make every check below test something else.
+  #
+  # @return [void]
+  # @raise [Failure] naming the shadowing version
+  def check_shadowing
+    shadows = Gem::Specification.stubs_for("dot-agent").select { it.version > Gem::Version.new(version) && !it.full_gem_path.start_with?(scratch) }
+    return if shadows.empty?
+
+    found = shadows.map { "dot-agent #{it.version} in #{File.dirname(it.full_gem_path, 2)}" }.join(", ")
+    raise Failure, "#{found} would shadow the scratch install of #{version}; uninstall it (gem uninstall dot-agent -v VERSION) and run again"
   end
 
   # @return [void]
@@ -203,7 +247,7 @@ end
 if $PROGRAM_NAME == __FILE__
   Dir.mktmpdir("dot-agent-smoke") do |scratch|
     FileUtils.mkdir_p(%w[home xdg codex gems].map { File.join(scratch, it) })
-    SmokeGem.new(scratch:).call
+    SmokeGem.new(scratch:, gem_file: ARGV.first).call
   rescue SmokeGem::Failure => e
     warn("\nsmoke-gem: FAILED: #{e.message}")
     exit 1
