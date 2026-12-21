@@ -129,7 +129,7 @@ RSpec.describe Dot::Agent::Sources::ConfigurationFile do
   end
 
   describe "no profile" do
-    it { expect(refusal).to eq("no profile at ~/.config/dot-agent/profile; run `dota generate` to create one, or `dota checkout REPO` to fetch yours") }
+    it { expect(refusal).to eq("no profile at ~/.config/dot-agent/profile; run `dota generate NAME` to create it as your private GitHub repository NAME, `dota configure` to write its configuration, commit that, then `dota install`; or `dota checkout REPO` to fetch the profile you already have") }
 
     it "writes nothing" do
       expect { refusal }.not_to(change { tree })

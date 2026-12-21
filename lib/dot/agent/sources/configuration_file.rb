@@ -114,7 +114,9 @@ module Dot
         # @raise [ConfigError] saying how to create or fetch the profile
         def missing!
           raise ConfigError, "no profile at #{labels.tilde(paths.profile)}; " \
-                             "run `dota generate` to create one, or `dota checkout REPO` to fetch yours"
+                             "run `dota generate NAME` to create it as your private GitHub repository NAME, " \
+                             "`dota configure` to write its configuration, commit that, then `dota install`; " \
+                             "or `dota checkout REPO` to fetch the profile you already have"
         end
 
         # @return [void]
