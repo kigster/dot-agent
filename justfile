@@ -26,9 +26,9 @@ recipes:
 version:
     @echo {{ version }}
 
-# Create a personal profile, then open its configuration in an editor
-init:
-    {{ rbenv }} exe/dota generate
+# Create and publish a personal profile as REPO, then write its configuration
+init repo:
+    {{ rbenv }} exe/dota generate {{ repo }}
     {{ rbenv }} exe/dota configure
 
 # Install what the configuration lists into ~/.agents, then link it into ~/.claude
