@@ -30,7 +30,7 @@ It then links every agent's instructions file to `~/.agents/AGENTS.md`.
 
 === Refresh
 
-`dota refresh` pulls every source and updates what is installed. It runs no installers.
+`dota refresh` pulls every source and updates the skills and plugins in `~/.agents`. It runs no installers.
 
 == A first machine
 
@@ -41,6 +41,6 @@ dota configure
 dota install
 ----
 
-NOTE: `dota` never replaces a file you edited unless you pass `--overwrite`, and then it saves the old one first.
+NOTE: `dota install` never replaces a file you edited unless you pass `--overwrite`, and then it saves the old one first.
 
 Read more at https://github.com/kigster/dot-agent[the project page].
