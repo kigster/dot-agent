@@ -115,3 +115,12 @@
 
 - `bundle exec rspec` and `bundle exec rubocop` both run from the root.
 - RuboCop uses the skill template (relaxed.ruby.style, `rubocop-rake`, `rubocop-rspec`, new cops on) and a generated `.rubocop_todo.yml` for what autocorrect cannot fix.
+
+## Releasing
+
+- A published version is immutable. Nothing in the repository moves, replaces or deletes a tag, a GitHub release or a pushed gem.
+- `just release-check` is the first command and changes nothing: `bin/release-guard check` (clean working tree, branch `main`, HEAD equal to `origin/main` after a fetch, tag `v<version>` absent locally and on `origin`), `just ci`, the gem build into `pkg/` with its sha256 and file summary, `bin/smoke-gem`, and the guard again.
+- `just release` runs the same checks, then `bin/release-guard tag`, which checks once more, creates the annotated tag and pushes that one tag, never a branch, never `--tags`, never with force. Then it creates the GitHub release with generated notes only when none exists.
+- The recipe never runs `gem push`. It prints `gem push pkg/dot-agent-<version>.gem`; the owner runs it, because RubyGems requires an MFA code (`rubygems_mfa_required`).
+- `bin/smoke-gem` installs the built gem into a scratch `GEM_HOME` and runs `dota` and `pr-review-labels` from a clean environment with a scratch home, then removes everything it created.
+- Breaking changes go in the README under `## Latest Release: Backwards Compatibility`, once a release has any.
