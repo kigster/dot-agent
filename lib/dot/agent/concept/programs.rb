@@ -8,9 +8,10 @@ module Dot
     module Concept
       # Hands a file to the desktop, or text to the pager.
       class Programs
-        # @param runner [#run] starts a program from an argument list, attached to the terminal
+        # @param runner [#call] runs an argument list attached to the terminal, waits, and raises
+        #   when it fails, adding the consequence it is given
         # @param host_os [String] the system's name, as Ruby reports it
-        def initialize(runner: Sources::Runner.new, host_os: RbConfig::CONFIG["host_os"])
+        def initialize(runner: Configure.method(:attend), host_os: RbConfig::CONFIG["host_os"])
           @runner = runner
           @host_os = host_os
         end
@@ -19,39 +20,29 @@ module Dot
         #
         # @param file [String]
         # @return [void]
-        # @raise [Error] when the system has no known opener, or it cannot be run
-        def open(file) = run(opener(file), file, otherwise: "open #{file} yourself")
+        # @raise [Error] when the system has no known opener, or it cannot be run, or fails
+        def open(file) = runner.call([opener(file), file], consequence: "open #{file} yourself")
 
         # Shows text in `less`, which keeps its colours, and waits for it.
         #
         # @param text [String]
         # @return [void]
-        # @raise [Error] when less cannot be run
+        # @raise [Error] when less cannot be run, or fails
         def page(text)
           Tempfile.create(%w[dota-concept- .txt]) do |file|
             file.write(text)
             file.close
-            leaving_interrupts { run("less", "-R", file.path, otherwise: "drop --less") }
+            runner.call(["less", "-R", file.path], consequence: "drop --less to print the text instead")
           end
         end
 
         private
 
-        # @return [#run]
+        # @return [#call]
         attr_reader :runner
 
         # @return [String]
         attr_reader :host_os
-
-        # @param argv [Array<String>]
-        # @param otherwise [String] what to do instead
-        # @return [void]
-        # @raise [Error] when the program is missing or fails
-        def run(*argv, otherwise:)
-          return if runner.run(*argv)
-
-          raise Error, "`#{argv.first}` is not installed, or it failed; #{otherwise}"
-        end
 
         # @param file [String] named in the error, so it can be opened by hand
         # @return [String] the program that opens files on this system
@@ -62,18 +53,6 @@ module Dot
           when /linux|bsd/ then "xdg-open"
           else raise Error, "do not know how to open a file on #{host_os}; open #{file} yourself"
           end
-        end
-
-        # The terminal sends Ctrl-C to dota as well as to less, where it stops a
-        # search. A no-op handler, not "IGNORE", which less would inherit.
-        #
-        # @yield the work done while dota does nothing about Ctrl-C
-        # @return [Object] the block's value
-        def leaving_interrupts
-          previous = Signal.trap("INT") { nil }
-          yield
-        ensure
-          Signal.trap("INT", previous || "DEFAULT")
         end
       end
     end

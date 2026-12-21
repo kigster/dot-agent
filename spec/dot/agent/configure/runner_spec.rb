@@ -15,6 +15,28 @@ RSpec.describe Dot::Agent::Configure::Runner do
     it { expect { run.call }.to raise_error(Dot::Agent::Error, "sh exited with status 4; the file was not validated") }
   end
 
+  describe "with a consequence of the caller's own" do
+    subject(:run) { -> { described_class.new(consequence: "drop --less").call(argv) } }
+
+    describe "after a failure" do
+      let(:argv) { ["sh", "-c", "exit 4", "file"] }
+
+      it { expect { run.call }.to raise_error(Dot::Agent::Error, "sh exited with status 4; drop --less") }
+    end
+
+    describe "after an interruption" do
+      let(:argv) { ["sh", "-c", "kill -INT $$", "file"] }
+
+      it { expect { run.call }.to raise_error(Dot::Agent::Interrupted, "interrupted while sh was open; drop --less") }
+    end
+
+    describe "when the program does not exist" do
+      let(:argv) { %w[/no/such/pager file] }
+
+      it { expect { run.call }.to raise_error(Dot::Agent::UsageError, /cannot run.*; drop --less\z/) }
+    end
+  end
+
   describe "a program killed by a signal" do
     let(:argv) { ["sh", "-c", "kill -KILL $$", "file"] }
 
@@ -72,10 +94,20 @@ RSpec.describe Dot::Agent::Configure::Runner do
       expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be >= 0.3
     end
 
-    it "puts the previous handler back" do
-      before_handler = Signal.trap("INT", "DEFAULT")
-      run.call
-      expect(Signal.trap("INT", before_handler)).to eq("DEFAULT")
+    describe "with a handler already in place" do
+      let(:handler) { proc {} }
+
+      around do |example|
+        original = Signal.trap("INT", handler)
+        example.run
+      ensure
+        Signal.trap("INT", original)
+      end
+
+      it "puts it back" do
+        run.call
+        expect(Signal.trap("INT", handler)).to be(handler)
+      end
     end
   end
 

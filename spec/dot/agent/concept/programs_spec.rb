@@ -31,14 +31,14 @@ RSpec.describe Dot::Agent::Concept::Programs do
     it { expect { programs.open(file) }.to raise_error(Dot::Agent::Error, /mswin.*#{Regexp.escape(file)}/) }
   end
 
-  describe "#open when the opener is missing or fails" do
-    let(:runner) { RecordingRunner.new(succeed: false) }
+  describe "#open when the opener fails" do
+    before { programs.open(file) }
 
-    it { expect { programs.open(file) }.to raise_error(Dot::Agent::Error, /`open`.*#{Regexp.escape(file)}/) }
+    it("can say which file to open by hand") { expect(runner.consequences).to eq(["open #{file} yourself"]) }
   end
 
   describe "#page" do
-    let(:page) { programs.page("\e[36mwords\e[0m\n") }
+    subject(:page) { programs.page("\e[36mwords\e[0m\n") }
 
     it "gives less a file holding the text, and asks it to keep colours" do
       page
@@ -51,23 +51,29 @@ RSpec.describe Dot::Agent::Concept::Programs do
       expect(File).not_to exist(runner.commands.first.last)
     end
 
-    describe "when less is missing or fails" do
-      let(:runner) { RecordingRunner.new(succeed: false) }
+    describe "when less fails" do
+      let(:runner) { RecordingRunner.new(error: Dot::Agent::Error.new("less exited with status 2")) }
 
-      it { expect { page }.to raise_error(Dot::Agent::Error, /`less`/) }
-    end
-
-    # In less, Ctrl-C belongs to less: the terminal sends it to dota as well.
-    describe "when Ctrl-C is pressed in less" do
-      let(:runner) { RecordingRunner.new(during: -> { Process.kill("INT", Process.pid) && sleep(0.05) }) }
-
-      it { expect { page }.not_to raise_error }
-
-      it "puts the previous handler back" do
-        before_handler = Signal.trap("INT", "DEFAULT")
-        page
-        expect(Signal.trap("INT", before_handler)).to eq("DEFAULT")
+      it "passes the error on, and removes the file" do
+        expect { page }.to raise_error(Dot::Agent::Error, /status 2/)
+        expect(File).not_to exist(runner.commands.first.last)
       end
     end
+  end
+
+  # The default runner, with a program that cannot exist.
+  describe "a program that is not installed" do
+    subject(:programs) { described_class.new(host_os:) }
+
+    around do |example|
+      saved = ENV.fetch("PATH")
+      ENV["PATH"] = directory
+      example.run
+    ensure
+      ENV["PATH"] = saved
+    end
+
+    it { expect { programs.open(file) }.to raise_error(Dot::Agent::Error, /cannot run "open": .*open #{Regexp.escape(file)} yourself/) }
+    it { expect { programs.page("text") }.to raise_error(Dot::Agent::Error, /cannot run "less": .*drop --less/) }
   end
 end
