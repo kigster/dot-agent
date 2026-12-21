@@ -101,16 +101,16 @@ _release-checks:
     bin/smoke-gem pkg/dot-agent-{{ version }}.gem
     bin/release-guard check {{ version }}
 
-# Run this first: all release checks, the specs, the gem build and its smoke test; never tags, pushes or creates a release
+# Run this first: all release checks, the specs, the gem build and its smoke test. It fetches and writes pkg/ and coverage/; it never tags, pushes or creates a release
 release-check: _release-checks
     @echo ""
-    @echo "release-check passed for {{ version }}. It wrote pkg/, coverage/ and scratch directories (removed), and tagged, pushed and created nothing."
+    @echo "release-check passed for {{ version }}. It fetched origin, wrote pkg/, coverage/ and docs/badges/coverage_badge.svg, and removed its scratch directories. It tagged, pushed and published nothing."
     @echo "'just release' would:"
     @echo "  1. check again, create the annotated tag v{{ version }} and push only that tag to origin"
     @echo "  2. create the GitHub release v{{ version }} with generated notes, unless one exists"
     @echo "  3. print the command that publishes pkg/dot-agent-{{ version }}.gem (it never runs gem push)"
 
-# Tag the version, push that one tag, create its GitHub release, and print the gem push command. Never overwrites or deletes anything published.
+# Tag the version, push that one tag, create its GitHub release, and print the gem push command. Never overwrites or deletes anything on a remote.
 release: _release-checks
     bin/release-guard tag {{ version }}
     bin/github-release {{ version }} --repo {{ repo }}
