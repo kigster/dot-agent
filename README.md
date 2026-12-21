@@ -2,9 +2,6 @@
 
 [![Ruby](https://github.com/kigster/dot-agent/actions/workflows/main.yml/badge.svg)](https://github.com/kigster/dot-agent/actions/workflows/main.yml) ![Coverage](docs/badges/coverage_badge.svg)
 
-> [!NOTE]
-> `dot-agent` is under construction. This README describes the gem it is being built into, and serves as the guide for that work. Version `0.0.1` only reserves the name.
-
 ## The problem
 
 Every coding agent keeps its own copy of the same things. Claude Code, Codex, Amp and opencode each look for global instructions, skills and plugins in a different directory, and the skills worth having are scattered across dozens of git repositories and marketplaces. Installing them by hand works on one machine for one agent. On the second laptop, or the third agent, the copies drift: a skill is updated in one place and stale in another, nobody remembers which repository a skill came from, dropping a source leaves its skills behind, a script that syncs the directories overwrites the skill you edited, and your personal instructions end up mixed into tools you meant to share.
