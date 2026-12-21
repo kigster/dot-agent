@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-20
+
+- Split the `ruby-cli-tools` skill: `SKILL.md` keeps the generator steps, rules R1 to R11 and the Launcher; command design rules move to `references/cli-design.md`, and project files and layout to `references/project-layout.md`, so an agent loads only the branch it is on.
+- `ruby-conventions` now names `ui.multi_spinner` (dry-cli-ui) for concurrent progress in a `ruby-cli-tools` CLI and `TTY::Spinner::Multi` elsewhere, matching `ruby-cli-tools` rule R8.
+
 ## [1.0.0] - 2026-12-20
 
 First functional release. `dot-agent` builds a machine's coding-agent environment (agents, executables, skills, plugins and instructions) from one personal profile, a private git repository holding a single YAML configuration. Requires Ruby 4.0 or newer.
