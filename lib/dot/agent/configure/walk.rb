@@ -44,7 +44,7 @@ module Dot
           validate!(configuration)
           return preview(configuration) if dry_run
 
-          write(configuration, chosen)
+          write(configuration, (chosen unless shipped?(flow:, given:, yes:)))
           more_sections(yes:, with:)
         end
 
@@ -75,11 +75,20 @@ module Dot
         # @raise [UsageError]
         def unattended!
           raise UsageError, "nobody at a terminal to answer the questions: pass -y to take the shipped configuration, " \
-                            "--flow curated, custom or minimal, or --answers FILE"
+                            "--flow curated or minimal, or --answers FILE"
         end
 
         # @return [Shaper]
         def shaper = Shaper.new(example:, blocks:, topics:)
+
+        # `-y` with no flow takes the shipped configuration rather than
+        # answering, so it leaves the answers a custom walk saved alone.
+        #
+        # @param flow [String, nil]
+        # @param given [Hash]
+        # @param yes [Boolean]
+        # @return [Boolean]
+        def shipped?(flow:, given:, yes:) = yes && flow.nil? && !given.key?("flow")
 
         # @param flow [String, nil]
         # @param given [Hash]
@@ -117,10 +126,11 @@ module Dot
         end
 
         # @param configuration [Hash]
-        # @param chosen [Answers, nil] nil when the configuration came whole from a file
+        # @param chosen [Answers, nil] the answers to save; nil when the configuration came whole
+        #   from a file, or -y took the shipped one
         # @return [void]
         def write(configuration, chosen)
-          Writer.new(paths:, reporter:).call(configuration)
+          Writer.new(paths:, reporter:, extras: Extras.new(example:, agents: topics.agent_names)).call(configuration)
           File.write(paths.customizations, "#{SAVED_HEADER}#{YAML.dump(chosen.to_document)}") if chosen
           notes = ToolNotes.new(topics:).call(File.exist?(paths.additions) ? File.read(paths.additions) : "", configuration)
           File.write(paths.additions, notes) unless File.exist?(paths.additions) && File.read(paths.additions) == notes

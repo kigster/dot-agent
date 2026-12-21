@@ -37,7 +37,8 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
 
   describe "with nobody at a terminal and nothing to go on" do
     it { is_expected.to have_exit_status(64) }
-    it { expect(command.stderr).to include("-y", "--flow", "--answers FILE") }
+    it { expect(command.stderr).to include("-y", "--flow curated or minimal", "--answers FILE") }
+    it("suggests no flow that would ask") { expect(command.stderr).not_to include("custom") }
     it { expect(File).not_to exist(config_file) }
   end
 
@@ -56,14 +57,23 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
     it("writes the shipped configuration as it is") { expect(configuration).to eq(example) }
     it { expect(File.read(config_file)).to start_with("# yaml-language-server: $schema=./configuration.schema.json") }
     it { expect(File).to exist(File.join(profile, "config", "configuration.schema.json")) }
-    it { expect(saved).to include("flow" => "curated", "agents" => []) }
-    it { expect(saved.fetch("skills")).to include("ruby-conventions" => "keep") }
+    it("saves no answers, since it answered nothing") { expect(File).not_to exist(File.join(profile, ".dota.customizations.yml")) }
     it { expect(File.read(instructions)).to start_with("# Personal instructions\n\nAlways write tests.\n\n## Tools this profile installs\n") }
     it { expect(File.read(instructions)).to include("alock acquire", "openlanes") }
     it("opens no editor without a terminal") { expect(command.stderr).not_to include("is valid") }
 
+    describe "and then -y again" do
+      before { run_command_and_stop("dota configure -y", fail_on_error: false) }
+
+      it { is_expected.to have_exit_status(0) }
+      it { expect(command.stderr).to include("already holds this configuration") }
+      it("backs nothing up") { expect(Dir.glob(File.join(profile, "config", "configuration.yml.backup.on.*"))).to be_empty }
+    end
+
     describe "and then --flow minimal" do
       before { run_command_and_stop("dota configure --flow minimal", fail_on_error: false) }
+
+      it { expect(saved).to include("flow" => "minimal", "agents" => []) }
 
       it { is_expected.to have_exit_status(0) }
       it { expect(configuration).to include("sources" => [], "executables" => [], "agents" => []) }
@@ -82,6 +92,25 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
       it { expect(source_names).to eq(%w[bundled private-skills private-plugins]) }
       it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[codex]) }
     end
+  end
+
+  describe "-y over the answers of a custom walk" do
+    let(:flags) { "-y" }
+    let(:custom) { "flow: custom\nsources:\n  google-cloud-data: drop\n" }
+    let(:prepare) { File.write(File.join(profile, ".dota.customizations.yml"), custom) }
+
+    it { is_expected.to have_exit_status(0) }
+    it("leaves them as they were") { expect(File.read(File.join(profile, ".dota.customizations.yml"))).to eq(custom) }
+  end
+
+  describe "over a configuration with a source added by hand" do
+    let(:flags) { "--flow curated" }
+    let(:prepare) do
+      File.write(config_file, YAML.dump(example.merge("sources" => [{ "name" => "mine", "type" => "skills", "local" => "src/skills" }])))
+    end
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(command.stderr).to include("sections the shipped one does not: sources/mine", "they stay only in ~/.config/dot-agent/profile/config/configuration.yml.backup.on.") }
   end
 
   describe "--flow curated" do
