@@ -88,10 +88,32 @@ clean:
 lefthook:
     {{ bundle }} lefthook run pre-commit --all-files
 
-# Tag v{{ version }} and publish the GH release.
-release:
-    git fetch --tags
-    git tag -f "v{{ version }}"
-    git push -f --tags
-    gh release delete -y "v{{ version }}" --repo {{ repo }} 2>/dev/null || true
-    gh release create "v{{ version }}" --generate-notes --repo {{ repo }}
+# Every check a release needs, then the gem build; tags and pushes nothing. The second
+# check catches a tree that `just ci` left dirty (a refreshed coverage badge, say).
+_release-checks:
+    bin/release-guard check {{ version }}
+    {{ just_executable() }} ci
+    bin/build-gem pkg
+    bin/release-guard check {{ version }}
+
+# Run this first: every release check and the gem build, then what `just release` would do; changes nothing
+release-check: _release-checks
+    @echo ""
+    @echo "release-check passed for {{ version }}. Nothing was tagged, pushed or created."
+    @echo "'just release' would:"
+    @echo "  1. check again, create the annotated tag v{{ version }} and push only that tag to origin"
+    @echo "  2. create the GitHub release v{{ version }} with generated notes, unless one exists"
+    @echo "  3. print the command that publishes pkg/dot-agent-{{ version }}.gem (it never runs gem push)"
+
+# Tag the version, push that one tag, create its GitHub release, and print the gem push command. Never overwrites or deletes.
+release: _release-checks
+    bin/release-guard tag {{ version }}
+    if gh release view "v{{ version }}" --repo {{ repo }} >/dev/null 2>&1; then \
+        echo "The GitHub release v{{ version }} exists; left as it is."; \
+    else \
+        gh release create "v{{ version }}" --verify-tag --generate-notes --repo {{ repo }} \
+            || { echo "The tag is pushed but the release was not created. Create it by hand: gh release create v{{ version }} --verify-tag --generate-notes" >&2; exit 1; }; \
+    fi
+    @echo ""
+    @echo "Tagged and released v{{ version }}. Publish the gem yourself; RubyGems asks for your MFA code:"
+    @echo "  gem push pkg/dot-agent-{{ version }}.gem"

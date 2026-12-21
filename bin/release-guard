@@ -1,0 +1,333 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Decides whether this checkout may publish a version, and publishes the tag.
+#
+#   bin/release-guard check VERSION   report every reason to refuse; change nothing
+#   bin/release-guard tag VERSION     check again, then create the annotated tag v<VERSION>
+#                                     and push that one tag
+#
+# A published version is immutable, so this never moves, replaces or deletes a
+# tag, never pushes a branch, and never force-pushes. `tag` runs the same checks
+# as `check` first and creates nothing when any of them fails, so the recipe
+# that calls it cannot push past a refusal.
+#
+# Exit status: 0 allowed, 1 refused, 64 usage. Standard library only.
+
+require "open3"
+require "optparse"
+
+module ReleaseGuard
+  # @return [Regexp] a version RubyGems and git can both carry in a tag name
+  VERSION_FORMAT = /\A\d+\.\d+\.\d+\z/
+
+  # The outcome of one check.
+  #
+  # @!attribute [r] label
+  #   @return [String] what was checked
+  # @!attribute [r] problem
+  #   @return [String, nil] why it failed, nil when it passed
+  Result = Data.define(:label, :problem) do
+    # @return [Boolean]
+    def ok? = problem.nil?
+  end
+
+  # Runs git in one repository, with an environment the caller can pin.
+  class Git
+    # @param repository [String] the checkout
+    # @param environment [Hash{String => String}] added to the environment of every call
+    def initialize(repository:, environment: {})
+      @repository = repository
+      @environment = environment
+    end
+
+    # @param args [Array<String>] the git subcommand and its arguments
+    # @return [Array(String, String, Process::Status)] standard output, standard error and the status
+    def run(*) = Open3.capture3(environment, "git", "-C", repository, *)
+
+    # @param args [Array<String>]
+    # @return [String, nil] trimmed standard output, nil when git failed
+    def output(*)
+      out, _err, status = run(*)
+      status.success? ? out.strip : nil
+    end
+
+    private
+
+    # @return [String]
+    attr_reader :repository
+
+    # @return [Hash{String => String}]
+    attr_reader :environment
+  end
+
+  # Every condition a release needs, each reported on its own so that one run
+  # lists all that is wrong.
+  class Checks
+    # @param git [Git]
+    # @param version [String] without the leading `v`
+    # @param remote [String] where releases are published
+    # @param branch [String] the only branch a release is cut from
+    def initialize(git:, version:, remote: "origin", branch: "main")
+      @git = git
+      @version = version
+      @remote = remote
+      @branch = branch
+    end
+
+    # @return [String] the tag this release creates
+    def tag = "v#{version}"
+
+    # @return [Array<Result>] one result per check, in the order they are reported
+    def results
+      [version_format, clean_tree, on_branch, fetched, in_sync, local_tag_free, remote_tag_free]
+    end
+
+    # @return [Array<String>] the problems alone
+    def problems = results.filter_map(&:problem)
+
+    private
+
+    # @return [Git]
+    attr_reader :git
+
+    # @return [String]
+    attr_reader :version
+
+    # @return [String]
+    attr_reader :remote
+
+    # @return [String]
+    attr_reader :branch
+
+    # @return [String]
+    def remote_branch = "refs/remotes/#{remote}/#{branch}"
+
+    # @param label [String]
+    # @param problem [String, nil]
+    # @return [Result]
+    def result(label, problem = nil) = Result.new(label:, problem:)
+
+    # @return [Result]
+    def version_format
+      label = "version #{version.inspect} is MAJOR.MINOR.PATCH"
+      version.match?(VERSION_FORMAT) ? result(label) : result(label, "#{version.inspect} is not MAJOR.MINOR.PATCH")
+    end
+
+    # @return [Result]
+    def clean_tree
+      label = "working tree is clean"
+      out, err, status = git.run("status", "--porcelain")
+      return result(label, "git status failed: #{err.strip}") unless status.success?
+      return result(label) if out.empty?
+
+      paths = out.lines.map { it[3..].strip }
+      shown = paths.first(5).join(", ")
+      more = paths.size > 5 ? " and #{paths.size - 5} more" : ""
+      result(label, "the working tree has uncommitted changes: #{shown}#{more}")
+    end
+
+    # @return [Result]
+    def on_branch
+      label = "on branch #{branch}"
+      current = git.output("symbolic-ref", "--short", "-q", "HEAD")
+      return result(label, "HEAD is detached; releases are cut from #{branch}") unless current
+      return result(label) if current == branch
+
+      result(label, "on branch #{current}; releases are cut from #{branch}")
+    end
+
+    # @return [Result]
+    def fetched
+      label = "fetched #{remote}"
+      _out, err, status = git.run("fetch", "--quiet", remote)
+      status.success? ? result(label) : result(label, "git fetch #{remote} failed: #{err.strip}")
+    end
+
+    # @return [Result]
+    def in_sync
+      label = "HEAD equals #{remote}/#{branch}"
+      head = git.output("rev-parse", "--verify", "-q", "HEAD^{commit}")
+      upstream = git.output("rev-parse", "--verify", "-q", "#{remote_branch}^{commit}")
+      return result(label, "cannot read #{remote}/#{branch}; is #{remote} fetched?") unless head && upstream
+      return result(label) if head == upstream
+
+      result(label, "HEAD (#{head[0, 7]}) is not #{remote}/#{branch} (#{upstream[0, 7]}): #{divergence}")
+    end
+
+    # @return [String] how far HEAD is from the remote branch
+    def divergence
+      counts = git.output("rev-list", "--left-right", "--count", "HEAD...#{remote_branch}")
+      ahead, behind = counts.to_s.split.map(&:to_i)
+      "#{ahead || "?"} ahead, #{behind || "?"} behind"
+    end
+
+    # @return [Result]
+    def local_tag_free
+      label = "tag #{tag} is free locally"
+      found = git.output("rev-parse", "--verify", "-q", "refs/tags/#{tag}")
+      return result(label) unless found
+
+      result(label, "tag #{tag} already exists locally (#{found[0, 7]}); a published version is immutable")
+    end
+
+    # @return [Result]
+    def remote_tag_free
+      label = "tag #{tag} is free on #{remote}"
+      out, err, status = git.run("ls-remote", "--tags", remote, "refs/tags/#{tag}", "refs/tags/#{tag}^{}")
+      return result(label, "cannot read the tags of #{remote}: #{err.strip}") unless status.success?
+      return result(label) if out.strip.empty?
+
+      result(label, "tag #{tag} already exists on #{remote}; a published version is immutable")
+    end
+  end
+
+  # Creates the annotated tag and pushes that one tag, once every check passes.
+  class Tagger
+    # @param git [Git]
+    # @param checks [Checks]
+    # @param remote [String]
+    def initialize(git:, checks:, remote: "origin")
+      @git = git
+      @checks = checks
+      @remote = remote
+    end
+
+    # @return [Array<String>] why nothing was done; empty when the tag was created and pushed
+    def call
+      problems = checks.problems
+      return problems unless problems.empty?
+
+      tag = checks.tag
+      _out, err, status = git.run("tag", "-a", tag, "-m", "Release #{tag.delete_prefix("v")}")
+      return ["git tag #{tag} failed: #{err.strip}"] unless status.success?
+
+      push(tag)
+    end
+
+    private
+
+    # @return [Git]
+    attr_reader :git
+
+    # @return [Checks]
+    attr_reader :checks
+
+    # @return [String]
+    attr_reader :remote
+
+    # Pushes exactly one tag, never a branch, never with force. A rejected
+    # push removes the local tag it just made, unless the remote has it after
+    # all, so the same command can be run again.
+    #
+    # @param tag [String]
+    # @return [Array<String>]
+    def push(tag)
+      _out, err, status = git.run("push", remote, tag)
+      return [] if status.success?
+
+      published = !git.output("ls-remote", "--tags", remote, "refs/tags/#{tag}").to_s.empty?
+      git.run("tag", "-d", tag) unless published
+      ["git push #{remote} #{tag} failed: #{err.strip}#{" (the tag is on #{remote} all the same)" if published}"]
+    end
+  end
+
+  # The command line.
+  class CLI
+    # @return [Integer]
+    USAGE = 64
+
+    # @param argv [Array<String>]
+    # @param stderr [IO]
+    # @param environment [Hash{String => String}] added to the environment of every git call
+    def initialize(argv, stderr: $stderr, environment: {})
+      @argv = argv.dup
+      @stderr = stderr
+      @environment = environment
+      @options = { remote: "origin", branch: "main", repository: File.expand_path("..", __dir__) }
+    end
+
+    # @return [Integer] the exit status
+    def call
+      parser.parse!(argv)
+      command, version = argv
+      return usage unless %w[check tag].include?(command) && version && argv.size == 2
+
+      run(command, version)
+    rescue OptionParser::ParseError => e
+      stderr.puts("release-guard: #{e.message}")
+      USAGE
+    end
+
+    private
+
+    # @return [Array<String>]
+    attr_reader :argv
+
+    # @return [IO]
+    attr_reader :stderr
+
+    # @return [Hash{String => String}]
+    attr_reader :environment
+
+    # @return [Hash{Symbol => String}]
+    attr_reader :options
+
+    # @param command [String] check or tag
+    # @param version [String]
+    # @return [Integer]
+    def run(command, version)
+      git = Git.new(repository: options[:repository], environment:)
+      checks = Checks.new(git:, version:, remote: options[:remote], branch: options[:branch])
+      return report(checks) if command == "check"
+
+      problems = Tagger.new(git:, checks:, remote: options[:remote]).call
+      return refuse(problems) unless problems.empty?
+
+      stderr.puts("release-guard: created #{checks.tag} and pushed it to #{options[:remote]}; nothing else was pushed")
+      0
+    end
+
+    # @param checks [Checks]
+    # @return [Integer]
+    def report(checks)
+      results = checks.results
+      results.each { stderr.puts("  #{it.ok? ? "ok     " : "REFUSED"}  #{it.ok? ? it.label : it.problem}") }
+      problems = results.filter_map(&:problem)
+      return 0 if problems.empty?
+
+      stderr.puts("release-guard: refused, #{problems.size} #{problems.size == 1 ? "problem" : "problems"}; nothing was tagged or pushed")
+      1
+    end
+
+    # @param problems [Array<String>]
+    # @return [Integer]
+    def refuse(problems)
+      problems.each { stderr.puts("  REFUSED  #{it}") }
+      stderr.puts("release-guard: refused; nothing was pushed")
+      1
+    end
+
+    # @return [Integer]
+    def usage
+      stderr.puts(parser.help)
+      USAGE
+    end
+
+    # @return [OptionParser]
+    def parser
+      OptionParser.new do |opts|
+        opts.banner = "Usage: release-guard check|tag VERSION [options]"
+        opts.on("--remote NAME", "where releases are published (default origin)") { options[:remote] = it }
+        opts.on("--branch NAME", "the branch releases are cut from (default main)") { options[:branch] = it }
+        opts.on("--repository DIR", "the checkout (default: this one)") { options[:repository] = File.expand_path(it) }
+        opts.on("-h", "--help", "show this help") do
+          stderr.puts(opts.help)
+          exit
+        end
+      end
+    end
+  end
+end
+
+exit ReleaseGuard::CLI.new(ARGV).call if $PROGRAM_NAME == __FILE__
