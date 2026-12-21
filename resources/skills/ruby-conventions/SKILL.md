@@ -100,7 +100,7 @@ Read [`references/zeitwerk.md`](references/zeitwerk.md) for a non-gem loader, Ra
 ## Libraries
 
 - In pure Ruby (no Rails), prefer the [dry-rb](https://dry-rb.org) gems: `dry-monads` and transactions for return values, `dry-types`, `dry-schema` and `dry-validation` for data, `dry-cli` for command lines. Build a CLI by the `ruby-cli-tools` skill.
-- Terminal UI: [tty-toolkit](https://ttytoolkit.org/) gems for simple interaction and `TTY::Spinner` for concurrent tasks. A dense, positioned, full-screen interface uses `ratatui_ruby`, the Ruby binding of [Ratatui](https://ratatui.rs/).
+- Terminal UI: [tty-toolkit](https://ttytoolkit.org/) gems for simple interaction. Show concurrent tasks with `TTY::Spinner::Multi`, or in a CLI built by `ruby-cli-tools` with `ui.multi_spinner` from dry-cli-ui. A dense, positioned, full-screen interface uses `ratatui_ruby`, the Ruby binding of [Ratatui](https://ratatui.rs/).
 - Lint with `rubocop`, `rubocop-rspec` and `rubocop-rake`, on top of [relaxed.ruby.style](https://relaxed.ruby.style/). Start `.rubocop.yml` from `~/.rubocop.yml` when it exists.
 - Coverage: `simplecov` with `coverage-badge`, a 95% floor, and the badge at the top of `README.md`. Copy [`../ruby-cli-tools/assets/simplecov.rb`](../ruby-cli-tools/assets/simplecov.rb) to the top of `spec_helper.rb`.
 

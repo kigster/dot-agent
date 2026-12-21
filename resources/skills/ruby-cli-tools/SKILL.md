@@ -9,7 +9,7 @@ description: >
   command-line executable, even if they only say "new gem" or "bundle gem".
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Ruby CLI tooling
@@ -18,7 +18,7 @@ Conventions for a Ruby gem and the command line it ships. General Ruby rules com
 
 This skill's directory holds three things besides this file:
 
-- `scripts/create-gem`: generates a gem with `bundle gem`, then applies everything below.
+- `scripts/create-gem`: generates a gem with `bundle gem`, then applies everything this skill and its references describe.
 - `scripts/scaffold.rb`: the part of `create-gem` that renders the templates. You do not run it yourself.
 - `assets/templates/`: the files a new gem starts from. These are the source of truth for the Rakefile, `.rubocop.yml`, `.envrc`, `spec_helper.rb`, the Launcher, the command registry and the Aruba setup. Read the template rather than retyping its content from memory.
 
@@ -99,157 +99,9 @@ In-process Aruba supports `run_command_and_stop` only. For a command expected to
 
 `exe/<gem-cli-name>` does not load Bundler. It puts `lib/` on `$LOAD_PATH` and calls `MyCLI::Launcher.new(ARGV).execute!`. A `Gemfile` in the directory where the user ran the command must not change which gems load.
 
-## Project files
+## Reference
 
-The generator writes these from `assets/`; for an existing gem, copy them from there.
+Read the file whose branch you are on:
 
-- `Rakefile`: build, local install, world-readable permissions before packaging (`.env*` files excepted), YARD docs (`rake doc`), and the test task as the default.
-- `.gitignore`: the lines in `assets/gitignore` on top of Bundler's.
-- `.envrc`: puts `bin` and `exe` on `PATH`, and decrypts `.env.encrypted` and `.env.development.encrypted` with `sopsy` into the environment, never onto disk. Add `PATH_add $(brew --prefix postgresql@18)/bin` when the gem uses PostgreSQL.
-- `.rubocop.yml`: relaxed.ruby.style with new cops enabled, plus `rubocop-rake` and `rubocop-rspec`.
-
-Copy the justfile from [inquirex](https://github.com/inquirex/inquirex). Coverage target is above 95%.
-
-When the gem needs developer secrets, keep them in a git-ignored `.env` and encrypt that file with `sopsy`. See <https://sopsy-cli.dev/>, and <https://github.com/kigster/sopsy>.
-
-Start detect-secrets from <https://github.com/inquirex/inquirex/blob/main/.secrets.baseline>.
-
-Install lefthook from <https://github.com/inquirex/inquirex/blob/main/lefthook.yml> and run `lefthook install`.
-
-Add two workflows under `.github/workflows/`: one runs RSpec, the other runs RuboCop.
-
-> [!IMPORTANT]
-> Prefer dry-rb gems. They are small, and a tool can take one without taking the rest.
->
-> The map of the gems is <https://hanakai.org/learn/dry/getting-started>.
-
-Reach for these when the gem needs them, not before:
-
-- A global configuration object: [`dry-configurable`](https://github.com/dry-rb/dry-configurable).
-- Types, schemas, and validations: `dry-schema`, `dry-types`, `dry-struct`, `dry-validation`.
-- Return values: `dry-monads`.
-
-## Output
-
-The command's work product goes to STDOUT.
-
-`ui.info`, `ui.success`, `ui.box`, and `ui.table` also go to STDOUT. That is what dry-cli-ui does.
-
-`ui.warn`, `ui.error`, `ui.fatal`, spinners, progress bars, and prompts go to STDERR, so a pipe such as `mycli export > rules.csv` still shows them on the terminal.
-
-Declare shared flags once, on the base command, with `self.inherited`. Each flag has a short and a long form. Declare booleans as `type: :boolean`. dry-cli then accepts `--flag` and `--no-flag`.
-
-- `-h`, `--help` prints help.
-- `-v`, `--verbose` turns on `log(*msgs)`, which writes to STDERR as `[timestamp] [info] [command] message`. The `version` command answers to `-V` and `--version`, leaving `-v` to verbose.
-- `--color` / `--no-color`. Color is on when stdout is a terminal. Also honor `NO_COLOR`.
-- `-E`, `--log-to-stderr` / `--no-log-to-stderr` copies the log file's lines to STDERR, never to STDOUT.
-
-When `-v` or `--verbose` is set and an exception is raised, print the full backtrace, colorized with [pretty_trace](https://github.com/DannyBen/pretty_trace).
-
-### Shell completion
-
-`mycli install completion` appends a source line only when it is not already present:
-
-- bash: `eval "$(mycli completion bash)"` in `~/.bashrc`
-- zsh: `eval "$(mycli completion zsh)"` in `~/.zshrc`, after `compinit`
-
-### Colors
-
-With color on, help uses the `styles` block from R3: headings in bold cyan, usage and examples in yellow, flags in green, example comments in bright black. Command results stay readable when piped: keep color out of data a user will pipe.
-
-## Arguments, flags, and options
-
-A path the command operates on is an argument, not a flag:
-
-```text
-mycli reformat ./src/ruby --type ruby --write
-mycli reformat Gemfile exe/mycli lib/mycli/version.rb
-```
-
-Accept `Dir.glob` patterns only behind `-g` / `--enable-glob`, and tell the user to quote the pattern:
-
-```text
-mycli reformat '**/*.rb' -g
-```
-
-dry-cli has no integer option type. Declare a numeric option as a string default and convert it with `Integer(value)`, which raises on bad input and so reaches the Launcher's error path.
-
-## Interactivity
-
-Prompts go through `ui.prompt` and `ui.confirm` (tty-prompt, inside dry-cli-ui). Questions belong there; `tty-option` is an option parser, not a prompt library.
-
-When the defaults are obvious, or they can be read from `.mycli-defaults.json`, also accept `-y` / `--yes` and skip the prompts.
-
-## External commands
-
-Run an external program through [tty-command](https://github.com/piotrmurach/tty-command).
-
-## Progress
-
-Use `ui.progress` when the total is known. Split concurrent work across `ui.multi_progress` or `ui.multi_spinner`, which run each job on its own thread. A finished spinner shows the gem's green check, and a failed one the gem's red `𝘅`; keep those glyphs.
-
-## File layout
-
-Add the `zeitwerk` gem. It resolves which file defines a constant and loads that file the first time the constant is used, so the gem keeps no hand-written `require` list. Bundler still decides which gems get installed. The module is `MyCLI`, not `Mycli`. The inflection key is the file basename, not the constant:
-
-```ruby
-loader.inflector.inflect(
-  "my_cli" => "MyCLI",
-  "cli" => "CLI"
-)
-```
-
-Use the same kind of override for any other all-caps abbreviation. A gem whose name has a dash (`acme-tool`, module `Acme::Tool`) loads with `Zeitwerk::Loader.for_gem_extension(Acme)` instead of `for_gem`.
-
-`cook.rb` is the `Cook` command. `cook/breakfast.rb` is `Cook::Breakfast`. Zeitwerk allows the file and the directory together.
-
-```text
-lib/my_cli.rb
-lib/my_cli/version.rb
-lib/my_cli/launcher.rb
-lib/my_cli/cli.rb
-lib/my_cli/cli/cook.rb
-lib/my_cli/cli/cook/breakfast.rb
-lib/my_cli/cli/cook/dinner.rb
-```
-
-Keep a command class small. Put the work in a namespace next to it, grouped by what it does.
-
-## Domain-driven design
-
-A large gem that covers more than one domain (compiled forms and text forms, for example) splits `lib/` into domains. Each domain has one public file, `<domain>_facade.rb`, such as `cooking_facade.rb`. Other code calls that facade and stays out of what is behind it.
-
-```text
-lib/my_cli/domains/cooking_facade.rb
-lib/my_cli/domains/cooking/...
-lib/my_cli/domains/transpiling_facade.rb
-lib/my_cli/domains/transpiling/...
-```
-
-## Installing skills and completion
-
-Most CLI gems should have an `install` command:
-
-- `mycli install completion` writes the shell lines from the completion section above.
-- `mycli install skills` copies each skill into `~/.agents/skills/<skill-name>` and symlinks `~/.claude/skills/<skill-name>` to that directory.
-
-A skill shipped by the gem is invoked as `/mycli-skill [arguments]`. The gem may ship others, such as `/mycli-help` or `/mycli-explain`.
-
-## README
-
-1. What pain this tool solves, and for whom. Name the user, including when that user is an agent.
-1. The top-level commands. This is where `docs/img/cli-help.avif` goes, from `mycli -h`.
-
-## Dry run
-
-Any command that writes, deletes, or otherwise changes state accepts `-n` / `--dry-run` and changes nothing when it is set. A read-only command does not declare `--dry-run`.
-
-## Observability
-
-Log with [semantic_logger](https://logger.reidmorrison.com/). Source: <https://github.com/reidmorrison/semantic_logger>.
-
-A CLI cannot create files in `/var/log` without root. Write `~/.local/state/<tool-name>/<tool-name>.log`, and create that directory. Default level is INFO. `-E` copies those lines to STDERR.
-
-## Reporting
-
-Render a report with `ui.table` (tty-table). Keep ANSI color out of the cells: color codes have display width 0 and shift the columns. A colored heading printed before the table is fine.
+- [`references/cli-design.md`](references/cli-design.md): writing or reviewing a command. STDOUT versus STDERR, shared flags, colour, arguments and globs, prompts, external commands, progress, `--dry-run`, logging, tables, and the `install` command.
+- [`references/project-layout.md`](references/project-layout.md): setting up or reorganising a gem. Project files (`Rakefile`, `.envrc`, secrets, lefthook, CI), dry-rb gems, the Zeitwerk file layout, domain facades, and the README.
