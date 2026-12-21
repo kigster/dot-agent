@@ -9,15 +9,16 @@
 #
 # A published version is immutable, so this never moves, replaces or deletes a
 # tag on a remote, never pushes a branch, and never force-pushes. The only thing it
-# removes is the local tag it has just made, when the push of that tag fails.
+# removes is the local tag it has just made, when the push of that tag fails and
+# the remote, read again, does not hold it.
 # `tag` runs the same checks as `check` first and creates nothing when any of
 # them fails, so the recipe that calls it cannot push past a refusal.
 #
 # The push does not trust the developer's git configuration: it names the
 # address the checks read, one explicit refspec, and `--no-follow-tags` and
 # `--no-verify`. A configuration that would send the push elsewhere (`pushurl`,
-# `pushInsteadOf`) is refused. Afterwards it lists the remote's tags again and
-# fails loudly when anything but the one new tag appeared.
+# `pushInsteadOf`) is refused. Afterwards it lists the remote's branches and tags
+# again and fails loudly when anything but the one new tag changed.
 #
 # Exit status: 0 allowed, 1 refused, 64 usage. Standard library only.
 
@@ -210,6 +211,10 @@ module ReleaseGuard
 
   # Creates the annotated tag and pushes that one tag, once every check passes.
   class Tagger
+    # @return [Array<Symbol>] what {#remote_state} can be: no push was attempted; the remote,
+    #   read after the push, does not hold the tag; holds it; or could not be read
+    REMOTE_STATES = %i[untouched absent present unknown].freeze
+
     # @param git [Git]
     # @param checks [Checks]
     # @param remote [String]
@@ -217,7 +222,11 @@ module ReleaseGuard
       @git = git
       @checks = checks
       @remote = remote
+      @remote_state = :untouched
     end
+
+    # @return [Symbol] one of {REMOTE_STATES}: what the remote holds of the tag after {#call}
+    attr_reader :remote_state
 
     # @return [Array<String>] why nothing was done or why the outcome needs a look; empty when the one tag was created, pushed and verified
     def call
@@ -226,8 +235,8 @@ module ReleaseGuard
 
       tag = checks.tag
       url = checks.url
-      before = remote_tags(url)
-      return ["cannot list the tags of #{remote} (#{url}); nothing was tagged"] unless before
+      before = remote_refs(url)
+      return ["cannot list the branches and tags of #{remote} (#{url}); nothing was tagged"] unless before
 
       _out, err, status = git.run("tag", "-a", tag, "-m", "Release #{tag.delete_prefix("v")}")
       return ["git tag #{tag} failed: #{err.strip}"] unless status.success?
@@ -246,18 +255,30 @@ module ReleaseGuard
     # @return [String]
     attr_reader :remote
 
+    # @return [Symbol]
+    attr_writer :remote_state
+
     # @param tag [String]
     # @return [String] the full name of the ref
     def ref(tag) = "refs/tags/#{tag}"
 
+    # Branches and tags only: a host's own refs (GitHub's `refs/pull/*`) change
+    # whenever anyone pushes to a pull request.
+    #
     # @param url [String]
-    # @return [Hash{String => String}, nil] every tag ref of the remote with its object id; nil when it cannot be read
-    def remote_tags(url)
-      out, _err, status = git.run("ls-remote", "--tags", url)
+    # @return [Hash{String => String}, nil] every branch and tag ref of the remote, peeled tags included,
+    #   with its object id; nil when it cannot be read
+    def remote_refs(url)
+      out, _err, status = git.run("ls-remote", url, "refs/heads/*", "refs/tags/*")
       return nil unless status.success?
 
       out.lines.to_h { |line| line.split.then { |sha, name| [name, sha] } }
     end
+
+    # @param refs [Hash{String => String}] what the remote holds
+    # @param tag [String]
+    # @return [String, nil] the commit the remote's tag points at, nil when it holds no such tag
+    def remote_commit(refs, tag) = refs["#{ref(tag)}^{}"] || refs[ref(tag)]
 
     # Pushes exactly one tag, to the address that was checked, never a branch,
     # never with force, and whatever `push.followTags`, `push.default`,
@@ -265,7 +286,7 @@ module ReleaseGuard
     #
     # @param tag [String]
     # @param url [String]
-    # @param before [Hash{String => String}] the remote's tags before the push
+    # @param before [Hash{String => String}] the remote's branches and tags before the push
     # @return [Array<String>]
     def push(tag, url, before)
       _out, err, status = git.run("push", "--no-follow-tags", "--no-verify", "--recurse-submodules=no", url, "#{ref(tag)}:#{ref(tag)}")
@@ -274,24 +295,26 @@ module ReleaseGuard
       verify(tag, url, before)
     end
 
-    # Reads the remote again and fails when anything but the one tag arrived.
+    # Reads the remote again and fails when anything but the one tag changed.
     #
     # @param tag [String]
     # @param url [String]
     # @param before [Hash{String => String}]
     # @return [Array<String>]
     def verify(tag, url, before)
-      after = remote_tags(url)
-      return ["the push of #{tag} succeeded but the tags of #{remote} cannot be read to verify it"] unless after
+      after = remote_refs(url)
+      unless after
+        self.remote_state = :present
+        return ["git pushed #{tag} to #{remote}, but #{remote} cannot be read again to verify what changed"]
+      end
 
-      expected = [ref(tag), "#{ref(tag)}^{}"]
-      stray = (after.to_a - before.to_a).map(&:first) - expected
-      missing = before.keys - after.keys
-      return ["UNEXPECTED: the push changed more than #{tag} on #{remote}: #{(stray + missing).join(", ")}"] unless (stray + missing).empty?
-      return ["the push of #{tag} did not put it on #{remote}"] unless after.key?(ref(tag))
+      self.remote_state = after.key?(ref(tag)) ? :present : :absent
+      changed = ((after.to_a - before.to_a).map(&:first) + (before.keys - after.keys)).uniq - [ref(tag), "#{ref(tag)}^{}"]
+      return ["UNEXPECTED: besides #{tag}, #{remote} changed during the push: #{changed.join(", ")}"] unless changed.empty?
+      return ["git reported the push of #{tag} as done, but #{remote} does not hold it"] if remote_state == :absent
 
       commit = git.output("rev-parse", "#{tag}^{commit}")
-      pushed = after["#{ref(tag)}^{}"] || after[ref(tag)]
+      pushed = remote_commit(after, tag)
       pushed == commit ? [] : ["#{tag} on #{remote} points at #{pushed.to_s[0, 7]}, not the released #{commit.to_s[0, 7]}"]
     end
 
@@ -304,18 +327,19 @@ module ReleaseGuard
     # @return [Array<String>]
     def recover(tag, url, error)
       failure = "git push of #{tag} to #{remote} failed: #{error.strip}"
-      after = remote_tags(url)
+      after = remote_refs(url)
       unless after
-        return ["#{failure}; whether #{remote} has the tag is unknown, so the local tag is kept. " \
-                "Run `git ls-remote --tags #{remote} #{ref(tag)}` before trying again"]
+        self.remote_state = :unknown
+        return ["#{failure}; whether #{remote} has the tag is unknown, so the local tag is kept"]
       end
-      return [failure, remove_local(tag)] unless after.key?(ref(tag))
+      self.remote_state = after.key?(ref(tag)) ? :present : :absent
+      return [failure, remove_local(tag)] if remote_state == :absent
 
-      remote_commit = after["#{ref(tag)}^{}"] || after[ref(tag)]
+      published = remote_commit(after, tag)
       local_commit = git.output("rev-parse", "#{tag}^{commit}")
-      return ["#{failure}; the tag is on #{remote} at the same commit all the same, so the local tag is kept"] if remote_commit == local_commit
+      return ["#{failure}; #{remote} holds #{tag} at the same commit all the same, so the local tag is kept"] if published == local_commit
 
-      ["#{failure}; #{remote} has #{tag} at #{remote_commit[0, 7]}, not #{local_commit.to_s[0, 7]}: someone published first. Nothing was overwritten", remove_local(tag)]
+      ["#{failure}; #{remote} has #{tag} at #{published[0, 7]}, not #{local_commit.to_s[0, 7]}: someone published first. Nothing was overwritten", remove_local(tag)]
     end
 
     # @param tag [String]
@@ -375,10 +399,12 @@ module ReleaseGuard
       checks = Checks.new(git:, version:, remote: options[:remote], branch: options[:branch])
       return report(checks) if command == "check"
 
-      problems = Tagger.new(git:, checks:, remote: options[:remote]).call
-      return refuse(problems) unless problems.empty?
+      tagger = Tagger.new(git:, checks:, remote: options[:remote])
+      problems = tagger.call
+      return refuse(problems, checks.tag, tagger.remote_state) unless problems.empty?
 
-      stderr.puts("release-guard: created #{checks.tag} and pushed it to #{options[:remote]}; nothing else was pushed")
+      stderr.puts("release-guard: created #{checks.tag}, pushed it to #{options[:remote]} " \
+                  "and verified that no other tag or branch of #{options[:remote]} changed")
       0
     end
 
@@ -395,11 +421,27 @@ module ReleaseGuard
     end
 
     # @param problems [Array<String>]
+    # @param tag [String]
+    # @param remote_state [Symbol] one of {Tagger::REMOTE_STATES}
     # @return [Integer]
-    def refuse(problems)
-      problems.each { stderr.puts("  REFUSED  #{it}") }
-      stderr.puts("release-guard: refused; nothing was pushed")
+    def refuse(problems, tag, remote_state)
+      label = remote_state == :untouched ? "REFUSED" : "STOPPED"
+      problems.each { stderr.puts("  #{label}  #{it}") }
+      stderr.puts("release-guard: #{summary(tag, remote_state)}")
       1
+    end
+
+    # @param tag [String]
+    # @param remote_state [Symbol]
+    # @return [String] what the remote and this checkout hold, in one line
+    def summary(tag, remote_state)
+      remote = options[:remote]
+      case remote_state
+      when :untouched then "refused; nothing was tagged or pushed"
+      when :absent then "stopped; #{remote} does not hold #{tag}, so nothing was published"
+      when :present then "stopped with #{tag} on #{remote}; read the lines above before going on"
+      else "stopped; whether #{remote} holds #{tag} is unknown. Look before running again: git ls-remote --tags #{remote} refs/tags/#{tag}"
+      end
     end
 
     # @return [Integer]

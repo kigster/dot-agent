@@ -302,7 +302,45 @@ RSpec.describe ReleaseGuard do
 
       before { write_hook("post-receive", "git --git-dir=#{origin} update-ref refs/tags/stray HEAD\n") }
 
-      it { is_expected.to contain_exactly(a_string_matching(%r{UNEXPECTED: the push changed more than v1\.0\.0 on origin: refs/tags/stray})) }
+      it { is_expected.to contain_exactly(a_string_matching(%r{UNEXPECTED: besides v1\.0\.0, origin changed during the push: refs/tags/stray})) }
+    end
+
+    describe "#call when the remote gains a branch during the push" do
+      subject(:outcome) { tagger.call }
+
+      before { write_hook("post-receive", "git --git-dir=#{origin} update-ref refs/heads/stray HEAD\n") }
+
+      it { is_expected.to contain_exactly(a_string_matching(%r{UNEXPECTED: besides v1\.0\.0, origin changed during the push: refs/heads/stray})) }
+    end
+
+    describe "#remote_state when every check passes" do
+      subject(:remote_state) { tagger.tap(&:call).remote_state }
+
+      it { is_expected.to eq(:present) }
+    end
+
+    describe "#remote_state when a check fails" do
+      subject(:remote_state) { tagger.tap(&:call).remote_state }
+
+      before { File.write(File.join(work, "README.md"), "edited\n") }
+
+      it { is_expected.to eq(:untouched) }
+    end
+
+    describe "#remote_state when the remote rejects the push" do
+      subject(:remote_state) { tagger.tap(&:call).remote_state }
+
+      before { write_hook("pre-receive", reject_the_tag) }
+
+      it { is_expected.to eq(:absent) }
+    end
+
+    describe "#remote_state when the remote rejects the push and then becomes unreachable" do
+      subject(:remote_state) { tagger.tap(&:call).remote_state }
+
+      before { write_hook("pre-receive", reject_the_tag("mv #{origin} #{origin}.moved")) }
+
+      it { is_expected.to eq(:unknown) }
     end
 
     describe "#call when git cannot create the tag" do
@@ -346,9 +384,9 @@ RSpec.describe ReleaseGuard do
 
       it { is_expected.to eq(0) }
 
-      it "reports the tag" do
+      it "reports the tag, and that nothing else on the remote changed" do
         status
-        expect([stderr.string, remote_tags]).to match([include("created v1.0.0"), ["v1.0.0"]])
+        expect([stderr.string, remote_tags]).to match([include("created v1.0.0, pushed it to origin and verified that no other tag or branch of origin changed"), ["v1.0.0"]])
       end
     end
 
@@ -361,7 +399,53 @@ RSpec.describe ReleaseGuard do
 
       it "pushes nothing" do
         status
-        expect([stderr.string, remote_tags]).to match([include("refused; nothing was pushed"), []])
+        expect([stderr.string, remote_tags]).to match([include("refused; nothing was tagged or pushed"), []])
+      end
+    end
+
+    context "when the remote rejects the pushed tag" do
+      let(:command) { "tag" }
+
+      before { write_hook("pre-receive", "echo no >&2\nexit 1\n") }
+
+      it { is_expected.to eq(1) }
+
+      it "says origin does not hold the tag, and that the local one is gone" do
+        status
+        expect(stderr.string).to include("STOPPED  git push of v1.0.0 to origin failed", "STOPPED  the local tag v1.0.0 was removed",
+                                         "release-guard: stopped; origin does not hold v1.0.0, so nothing was published")
+      end
+
+      it "does not claim that nothing was tagged" do
+        status
+        expect(stderr.string).not_to include("nothing was tagged or pushed")
+      end
+    end
+
+    context "when the remote rejects the pushed tag and then cannot be read" do
+      let(:command) { "tag" }
+
+      before { write_hook("pre-receive", "mv #{origin} #{origin}.moved\necho no >&2\nexit 1\n") }
+
+      it { is_expected.to eq(1) }
+
+      it "says the outcome is unknown, and how to look" do
+        status
+        expect(stderr.string).to include("release-guard: stopped; whether origin holds v1.0.0 is unknown. " \
+                                         "Look before running again: git ls-remote --tags origin refs/tags/v1.0.0")
+      end
+    end
+
+    context "when the tag arrives but the remote changes beyond it" do
+      let(:command) { "tag" }
+
+      before { write_hook("post-receive", "git --git-dir=#{origin} update-ref refs/heads/stray HEAD\n") }
+
+      it { is_expected.to eq(1) }
+
+      it "says the tag is on origin, and to read the problem first" do
+        status
+        expect(stderr.string).to include("release-guard: stopped with v1.0.0 on origin; read the lines above before going on")
       end
     end
 
@@ -461,6 +545,22 @@ RSpec.describe ReleaseGuard do
       before { run_git(root, "init", "-q", "--bare", other_origin) }
 
       it { is_expected.to eq(1) }
+    end
+
+    context "with a push refspec for origin that sends every tag and branch" do
+      let(:config) { "[remote \"origin\"]\n\tpush = +refs/tags/*:refs/tags/*\n\tpush = +refs/heads/*:refs/heads/*\n" }
+
+      before do
+        run_git(work, "tag", "-a", "internal-note", "-m", "private")
+        run_git(work, "branch", "side")
+      end
+
+      it { is_expected.to eq(0) }
+
+      it "pushes the release tag and nothing else" do
+        status
+        expect(remote_refs).to contain_exactly("refs/heads/main", "refs/tags/v1.0.0")
+      end
     end
 
     context "with tag signing on and a gpg that always fails" do
