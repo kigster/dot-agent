@@ -1,0 +1,212 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Proves that the gem as built works as installed, away from this checkout.
+#
+# It builds the gem into a scratch directory, installs it into a scratch GEM_HOME
+# (the real gem directories are only read, for the dependencies), and runs `dota`
+# and `pr-review-labels` from a clean environment: no Bundler, no inherited
+# variables, a scratch HOME and XDG_CONFIG_HOME. It fails on the first non-zero
+# exit or the first wrong answer, and removes everything it created.
+#
+#   bin/smoke-gem
+#
+# Standard library only.
+
+require "fileutils"
+require "open3"
+require "rbconfig"
+require "rubygems/package"
+require "tmpdir"
+
+# Runs the steps and prints the transcript.
+class SmokeGem
+  # A step that did not do what the release needs.
+  class Failure < StandardError; end
+
+  # @return [String] the checkout this script belongs to
+  ROOT = File.expand_path("..", __dir__)
+
+  # @return [Array<String>] what the installed gem may hold at its top level
+  TOP_LEVEL = %w[CHANGELOG.md LICENSE.txt README.md exe lib resources].freeze
+
+  # @return [Array<String>] what the installed gem must hold under resources/
+  RESOURCES = %w[bin config profile skills configuration.example.yml configuration.schema.json].freeze
+
+  # @param scratch [String] a directory this run may fill and remove
+  # @param out [IO] where the transcript goes
+  def initialize(scratch:, out: $stdout)
+    @scratch = scratch
+    @out = out
+  end
+
+  # @return [void]
+  # @raise [Failure] when any step fails
+  def call
+    build
+    install
+    check_contents
+    check_commands
+    check_profile
+    check_install
+    out.puts("\nsmoke-gem: every step passed for dot-agent #{version}")
+  end
+
+  private
+
+  # @return [String]
+  attr_reader :scratch
+
+  # @return [IO]
+  attr_reader :out
+
+  # @return [String] the gem that was built
+  attr_reader :artifact
+
+  # @return [String]
+  def version = @version ||= Gem::Package.new(artifact).spec.version.to_s
+
+  # @param name [String]
+  # @return [String] a path inside the scratch directory
+  def path(name) = File.join(scratch, name)
+
+  # @return [String] the gem directory of the installed dot-agent
+  def installed = File.join(path("gems"), "gems", "dot-agent-#{version}")
+
+  # @return [String] where the real Ruby lives, for `ruby` and `gem`
+  def ruby_bindir = RbConfig::CONFIG["bindir"]
+
+  # The environment every command runs in, and nothing else.
+  #
+  # @return [Hash{String => String}]
+  def environment
+    real_gems = Gem.path.reject { it.start_with?(scratch) }
+    {
+      "PATH" => [path("gems/bin"), ruby_bindir, File.dirname(which("git")), "/usr/bin", "/bin"].uniq.join(File::PATH_SEPARATOR),
+      "HOME" => path("home"), "XDG_CONFIG_HOME" => path("xdg"), "CODEX_HOME" => path("codex"),
+      "GEM_HOME" => path("gems"), "GEM_PATH" => [path("gems"), *real_gems].join(File::PATH_SEPARATOR),
+      "LANG" => "en_US.UTF-8", "NO_COLOR" => "1", "TERM" => "dumb"
+    }
+  end
+
+  # @param program [String]
+  # @return [String] the first executable of that name on PATH
+  # @raise [Failure] when there is none
+  def which(program)
+    found = ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).map { File.join(it, program) }.find { File.executable?(it) }
+    found || raise(Failure, "#{program} is not on PATH")
+  end
+
+  # Runs one command in the clean environment and prints it with its output.
+  #
+  # @param words [Array<String>] the command
+  # @param show [Integer, nil] how many lines of output to print, all when nil
+  # @return [String] the whole output
+  # @raise [Failure] on a non-zero exit
+  def run(*words, show: nil)
+    out.puts("\n$ #{words.map { it.sub(scratch, "$SCRATCH") }.join(" ")}")
+    output, status = Open3.capture2e(environment, *words, unsetenv_others: true, chdir: scratch)
+    lines = output.lines
+    shown = show ? lines.first(show) : lines
+    shown.each { out.puts("  #{it.chomp.gsub(scratch, "$SCRATCH")}") }
+    out.puts("  ... #{lines.size - shown.size} more lines") if shown.size < lines.size
+    raise Failure, "#{words.first(3).join(" ")} exited #{status.exitstatus}" unless status.success?
+
+    output
+  end
+
+  # @param description [String]
+  # @param condition [Boolean]
+  # @return [void]
+  # @raise [Failure] when the condition is false
+  def expect(description, condition)
+    out.puts("  #{condition ? "ok" : "FAILED"}  #{description}")
+    raise Failure, description unless condition
+  end
+
+  # @param name [String] a program installed with the gem or Ruby's own
+  # @return [Array<String>] how to run it with the Ruby this script runs on
+  def ruby_program(name) = [RbConfig.ruby, File.join(ruby_bindir, name)]
+
+  # @return [void]
+  def build
+    out.puts("# build the gem")
+    built, err, status = Open3.capture3(RbConfig.ruby, File.join(ROOT, "bin", "build-gem"), path("pkg"))
+    out.puts(err.lines.map { "  #{it}" }.join)
+    raise Failure, "bin/build-gem failed" unless status.success?
+
+    @artifact = built.strip
+  end
+
+  # @return [void]
+  def install
+    out.puts("\n# install it into a scratch GEM_HOME")
+    run(*ruby_program("gem"), "install", "--local", "--no-document", artifact)
+  end
+
+  # What the installed gem holds, and what it must not.
+  #
+  # @return [void]
+  def check_contents
+    out.puts("\n# the installed gem")
+    top = Dir.children(installed).sort
+    skills = Dir.children(File.join(installed, "resources", "skills"))
+    source_skills = Dir.children(File.join(ROOT, "resources", "skills"))
+    expect("only #{TOP_LEVEL.join(", ")} at the top (found #{top.join(", ")})", (top - TOP_LEVEL).empty?)
+    expect("resources/ holds #{RESOURCES.join(", ")}", RESOURCES.all? { File.exist?(File.join(installed, "resources", it)) })
+    expect("resources/config/AGENTS.md", File.file?(File.join(installed, "resources", "config", "AGENTS.md")))
+    expect("#{skills.size} skills, as many as the checkout, pr-review-cycle among them", skills.sort == source_skills.sort && skills.include?("pr-review-cycle"))
+    expect("no evals/ directory anywhere", Dir.glob("**/evals", base: installed).empty?)
+    expect("no spec, docs or .github", Dir.glob(%w[spec docs .github **/*_spec.rb], base: installed).empty?)
+  end
+
+  # @return [void]
+  def check_commands
+    out.puts("\n# the commands, from a clean environment")
+    expect("dota version prints #{version}", run("dota", "version").strip == version)
+    run("dota", "--help", show: 8)
+    run("dota", "examples", show: 10)
+    run("pr-review-labels", "--help", show: 3)
+  end
+
+  # @return [void]
+  def check_profile
+    out.puts("\n# a profile")
+    run("dota", "generate", "--flow", "minimal", "-y", "--directory", path("profile"), show: 3)
+    run("dota", "config", "validate", "--profile", path("profile"))
+    run("dota", "install", "-n", "--profile", path("profile"), show: 6)
+  end
+
+  # Selects the gem's own skills in the profile, installs, and looks at the result.
+  #
+  # @return [void]
+  def check_install
+    out.puts("\n# install the gem's skills into the scratch HOME")
+    File.write(path("profile/config/configuration.yml"), <<~YAML)
+      agents: []
+      executables: []
+      sources:
+        - name: bundled
+          type: skills
+          bundled: true
+    YAML
+    run("dota", "config", "validate", "--profile", path("profile"))
+    run("dota", "install", "--no-executables", "--profile", path("profile"), show: 6)
+    agents_dir = path("home/.agents")
+    expect("~/.agents/AGENTS.md exists", File.file?(File.join(agents_dir, "AGENTS.md")))
+    expect("~/.agents/skills/pr-review-cycle/SKILL.md exists", File.file?(File.join(agents_dir, "skills", "pr-review-cycle", "SKILL.md")))
+    expect("~/.agents/skills holds #{Dir.children(File.join(agents_dir, "skills")).size} skills", !Dir.empty?(File.join(agents_dir, "skills")))
+    expect("~/.claude/CLAUDE.md links to it", File.symlink?(path("home/.claude/CLAUDE.md")))
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  Dir.mktmpdir("dot-agent-smoke") do |scratch|
+    FileUtils.mkdir_p(%w[home xdg codex gems].map { File.join(scratch, it) })
+    SmokeGem.new(scratch:).call
+  rescue SmokeGem::Failure => e
+    warn("\nsmoke-gem: FAILED: #{e.message}")
+    exit 1
+  end
+  warn("smoke-gem: scratch directory removed")
+end

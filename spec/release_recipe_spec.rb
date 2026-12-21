@@ -40,8 +40,8 @@ RSpec.describe "the release recipes" do
       expect([release, release_check]).to all(match(/\A[^\n]*:\s*_release-checks/))
     end
 
-    it "runs the guard, CI and the gem build as its checks" do
-      expect(shared_checks).to match(/release-guard check.*\n.*ci\n.*build-gem.*\n.*release-guard check/)
+    it "runs the guard, CI, the gem build and its smoke test as its checks" do
+      expect(shared_checks).to match(/release-guard check.*\n.*ci\n.*build-gem.*\n.*smoke-gem\n.*release-guard check/)
     end
 
     it "tags only through the guard" do

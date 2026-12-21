@@ -88,15 +88,20 @@ clean:
 lefthook:
     {{ bundle }} lefthook run pre-commit --all-files
 
-# Every check a release needs, then the gem build; tags and pushes nothing. The second
+# Build the gem, install it into a scratch GEM_HOME and run dota from a clean environment; removes what it made
+smoke-gem:
+    bin/smoke-gem
+
+# Every check a release needs, then the gem build and its smoke test; tags and pushes nothing. The second
 # check catches a tree that `just ci` left dirty (a refreshed coverage badge, say).
 _release-checks:
     bin/release-guard check {{ version }}
     {{ just_executable() }} ci
     bin/build-gem pkg
+    bin/smoke-gem
     bin/release-guard check {{ version }}
 
-# Run this first: every release check and the gem build, then what `just release` would do; changes nothing
+# Run this first: every release check, the gem build and its smoke test, then what `just release` would do; changes nothing
 release-check: _release-checks
     @echo ""
     @echo "release-check passed for {{ version }}. Nothing was tagged, pushed or created."
