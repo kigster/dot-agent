@@ -55,13 +55,14 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     it("runs its installer") { expect(File).to exist(marker) }
   end
 
-  # install asks nothing, so it takes no -y: a flag that did nothing read as
-  # a way past the profile checks.
+  # -y answers the one question install asks, after its work: whether to
+  # commit and push the profile. A profile that is no git repository is
+  # never asked about.
   describe "with -y" do
     let(:flags) { "--no-sources -y" }
 
-    it { is_expected.not_to have_exit_status(0) }
-    it { expect(File).not_to exist(agents) }
+    it { is_expected.to have_exit_status(0) }
+    it { expect(command.stderr).not_to include("your profile has") }
   end
 
   # The schema beside the configuration is the gem's, kept current by every
@@ -110,7 +111,7 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
       let(:flags) { run_flags }
 
       it { is_expected.to have_exit_status(78) }
-      it { is_expected.to have_output(%r{no profile at ~/\.config/dot-agent/profile; run `dota generate NAME` .*`dota configure` .*then `dota install`; or `dota checkout REPO`}) }
+      it { is_expected.to have_output(%r{no profile at ~/\.config/dot-agent/profile; run `dota generate REPO` .*`dota configure` .*then `dota install`; or `dota checkout REPO`}) }
       it { expect(Kernel).not_to have_received(:system) }
       it { expect(File).not_to exist(agents) }
       it { expect(File).not_to exist(claude) }

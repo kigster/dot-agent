@@ -1,0 +1,148 @@
+# frozen_string_literal: true
+
+require "open3"
+require "stringio"
+require "tty-prompt"
+require_relative "../../support/fake_gh"
+require_relative "checkout/profile_repository"
+
+# What install offers once it is done: commit the profile's changes and
+# push them, with real git against a bare repository on disk.
+RSpec.describe Dot::Agent::ProfileSync do
+  subject(:sync) { described_class.new(paths:, reporter:, prompt:).call(yes:, dry_run:) }
+
+  include_context "with a fake gh"
+
+  let(:paths) { Dot::Agent::Paths.default(env: world_environment, home:) }
+  let(:err) { StringIO.new }
+  let(:reporter) { Dot::Agent::Reporter.new(err:, color: false) }
+  let(:prompt) { nil }
+  let(:yes) { false }
+  let(:dry_run) { false }
+  let(:bare) { File.join(root, "profile.git") }
+  let(:origin) { true }
+  let(:edited) { true }
+  let(:pushed) { true }
+
+  # @param directory [String]
+  # @return [String] the subjects of its commits on main, newest first
+  def log_of(directory) = Open3.capture2e(ProfileRepository::GIT, "-C", directory, "log", "--format=%s", "main").first
+
+  before do
+    FileUtils.mkdir_p(File.join(profile, "config"))
+    File.write(File.join(profile, "config", "configuration.yml"), "sources: []\n")
+    HermeticGit.git(profile, "init", "--quiet", "--initial-branch", "main")
+    HermeticGit.commit_all(profile, "Start my dot-agent profile")
+    HermeticGit.git(root, "init", "--quiet", "--bare", bare)
+    HermeticGit.git(profile, "remote", "add", "origin", bare) if origin
+    HermeticGit.git(profile, "push", "--quiet", "-u", "origin", "HEAD") if origin && pushed
+    File.write(File.join(profile, "config", "configuration.yml"), "agents: []\n") if edited
+  end
+
+  describe "with -y" do
+    let(:yes) { true }
+
+    before { sync }
+
+    it { expect(log_of(bare)).to eq("Update my dot-agent profile\nStart my dot-agent profile\n") }
+    it { expect(err.string).to include("committed your profile as \"Update my dot-agent profile\"", "pushed your profile to origin") }
+  end
+
+  describe "with nobody at a terminal" do
+    before { sync }
+
+    it { expect(err.string).to include("has changes that are not committed", "git -C #{profile} add --all && git -C #{profile} commit -m Update\\ my\\ dot-agent\\ profile") }
+    it { expect(err.string).to include("git -C #{profile} push -u origin HEAD") }
+    it("commits nothing") { expect(log_of(profile)).to eq("Start my dot-agent profile\n") }
+  end
+
+  describe "as a dry run, even with -y" do
+    let(:yes) { true }
+    let(:dry_run) { true }
+
+    before { sync }
+
+    it { expect(err.string).to include("to keep it, run:") }
+    it { expect(log_of(profile)).to eq("Start my dot-agent profile\n") }
+  end
+
+  describe "at a terminal, answering yes" do
+    let(:prompt) { instance_double(TTY::Prompt, yes?: true) }
+
+    before { sync }
+
+    it { expect(prompt).to have_received(:yes?).with("Commit your profile as \"Update my dot-agent profile\" and push it to origin?", default: true) }
+    it { expect(log_of(bare)).to start_with("Update my dot-agent profile\n") }
+  end
+
+  describe "at a terminal, answering no" do
+    let(:prompt) { instance_double(TTY::Prompt, yes?: false) }
+
+    before { sync }
+
+    it { expect(log_of(profile)).to eq("Start my dot-agent profile\n") }
+    it { expect(err.string).to include("to keep it, run:") }
+  end
+
+  describe "at a terminal, cancelling" do
+    let(:prompt) { instance_double(TTY::Prompt).tap { allow(it).to receive(:yes?).and_raise(TTY::Reader::InputInterrupt) } }
+
+    it { expect { sync }.to raise_error(Interrupt) }
+  end
+
+  describe "with commits that are not pushed, and nothing edited" do
+    let(:prompt) { instance_double(TTY::Prompt, yes?: true) }
+    let(:edited) { false }
+    let(:pushed) { false }
+
+    before { sync }
+
+    it { expect(prompt).to have_received(:yes?).with("Push your profile to origin?", default: true) }
+    it { expect(err.string).to include("has commits that are not pushed") }
+    it { expect(log_of(bare)).to eq("Start my dot-agent profile\n") }
+  end
+
+  describe "with nothing to commit or push" do
+    let(:edited) { false }
+
+    before { sync }
+
+    it { expect(err.string).to eq("") }
+  end
+
+  describe "without an origin" do
+    let(:origin) { false }
+    let(:yes) { true }
+
+    before { sync }
+
+    it { expect(log_of(profile)).to eq("Update my dot-agent profile\nStart my dot-agent profile\n") }
+    it { expect(err.string).not_to include("pushed") }
+  end
+
+  describe "for a profile that is not a git repository" do
+    let(:yes) { true }
+
+    before do
+      FileUtils.rm_rf(File.join(profile, ".git"))
+      sync
+    end
+
+    it { expect(err.string).to eq("") }
+  end
+
+  describe "when the push fails" do
+    let(:yes) { true }
+
+    before { FileUtils.rm_rf(bare) }
+
+    it { expect { sync }.to raise_error(Dot::Agent::ConfigError, /git could not push your profile: .*\nto retry: git -C \S+ push -u origin HEAD/m) }
+  end
+
+  describe "when the commit fails" do
+    let(:yes) { true }
+    let(:git_extra_config) { "[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /usr/bin/false\n" }
+
+    it { expect { sync }.to raise_error(Dot::Agent::ConfigError, /the install finished, but git could not commit your profile/) }
+  end
+end

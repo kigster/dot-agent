@@ -96,27 +96,28 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
     outcomes[name] = last_command_started
   end
 
-  # A profile made by `dota generate`, given the configuration above and one
-  # skill of its own, committed, and cloned bare: the repository the owner
-  # would have pushed.
+  # A profile made by `dota generate`, published to a bare repository on
+  # disk, then given the configuration above and one skill of its own,
+  # committed and pushed: the repository the owner would have on GitHub.
   #
   # @return [String] the bare repository's path
   def publish_profile
     seed = File.join(scratch, "seed")
-    run_command_and_stop("dota generate --flow minimal -y --directory #{seed}")
+    bare = File.join(scratch, "my-agent-profile.git")
+    ProfileRepository.git(scratch, "init", "--quiet", "--bare", bare)
+    run_command_and_stop("dota generate #{bare} #{seed}")
     File.write(File.join(seed, "config", "configuration.yml"), configuration)
     FileUtils.mkdir_p(File.join(seed, "src", "skills", "my-skill"))
     File.write(File.join(seed, "src", "skills", "my-skill", "SKILL.md"), "---\nname: my-skill\ndescription: mine\n---\nHello\n")
-    HermeticGit.commit_all(seed, "Start my profile")
-    bare = File.join(scratch, "my-agent-profile.git")
-    ProfileRepository.git(scratch, "clone", "--quiet", "--bare", seed, bare)
+    HermeticGit.commit_all(seed, "Configure my profile")
+    HermeticGit.git(seed, "push", "--quiet", "origin", "HEAD")
     bare
   end
 
   describe "setting up another machine" do
     before do
       dota(:checkout, "checkout #{publish_profile}")
-      dota(:configure, "configure --with vscode")
+      dota(:configure, "configure --edit --with vscode")
       snapshots[:before_dry_run] = tree_of(home)
       dota(:dry_run, "install --dry-run")
       snapshots[:after_dry_run] = tree_of(home)
@@ -176,14 +177,21 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
     end
   end
 
-  describe "setting up the first machine, without publishing" do
+  describe "setting up the first machine" do
+    let(:bare) { File.join(scratch, "my-agent-profile.git") }
+
     before do
-      dota(:generate, "generate --flow minimal -y")
-      dota(:configure, "configure --with vscode")
+      ProfileRepository.git(scratch, "init", "--quiet", "--bare", bare)
+      dota(:generate, "generate #{bare}")
+      dota(:configure, "configure --flow minimal")
+      dota(:edit, "configure --edit --with vscode")
       dota(:install, "install")
     end
 
     it { expect(outcomes.values.map(&:exit_status)).to all(eq(0)) }
+    it { expect(outcomes[:generate].stderr).to include("next: `dota configure`") }
+    it { expect(File).to exist(File.join(profile, ".dota.customizations.yml")) }
+    it("offers the commands that keep the profile") { expect(outcomes[:install].stderr).to include("to keep it, run:", "push -u origin HEAD") }
     it { expect(File.read(File.join(profile, "config", "AGENTS.md"))).to start_with("# Personal instructions") }
     it { expect(File.directory?(File.join(profile, ".git"))).to be(true) }
     it { expect(File.read(File.join(agents, "AGENTS.md"))).to include("Personal instructions") }
