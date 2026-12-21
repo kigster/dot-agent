@@ -33,10 +33,10 @@ class SmokeGem
   ROOT = File.expand_path("..", __dir__)
 
   # @return [Array<String>] what the installed gem may hold at its top level
-  TOP_LEVEL = %w[CHANGELOG.md LICENSE.txt README.md exe lib resources].freeze
+  TOP_LEVEL = %w[CHANGELOG.md LICENSE.txt README.md docs exe lib resources vendor].freeze
 
   # @return [Array<String>] what the installed gem must hold under resources/
-  RESOURCES = %w[bin config profile skills configuration.example.yml configuration.schema.json].freeze
+  RESOURCES = %w[bin concept config profile skills configuration.example.yml configuration.schema.json].freeze
 
   # @return [Hash{String => String}] the git identity generate commits the profile with; the
   #   scratch HOME has no git configuration, and generate never lets git guess one
@@ -254,7 +254,8 @@ class SmokeGem
     skills = Dir.children(File.join(installed, "resources", "skills")).sort
     expect("the #{skills.size} skills git tracks in the checkout, pr-review-cycle among them", skills == tracked_skills.sort && skills.include?("pr-review-cycle"))
     expect("no evals/ directory anywhere", Dir.glob("**/evals", base: installed).empty?)
-    expect("no spec, docs or .github", Dir.glob(%w[spec docs .github **/*_spec.rb], base: installed).empty?)
+    expect("no spec or .github", Dir.glob(%w[spec .github **/*_spec.rb], base: installed).empty?)
+    expect("docs/ holds dota-explanation.adoc alone", Dir.children(File.join(installed, "docs")) == ["dota-explanation.adoc"])
   end
 
   # @return [void]
@@ -263,6 +264,8 @@ class SmokeGem
     expect("dota version prints #{version}", run("dota", "version").strip == version)
     run("dota", "--help", show: 8)
     run("dota", "examples", show: 10)
+    run("dota", "concept", "explain", show: 6)
+    run("dota", "concept", "show", show: 8)
     run("pr-review-labels", "--help", show: 3)
   end
 

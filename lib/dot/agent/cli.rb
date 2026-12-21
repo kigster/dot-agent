@@ -27,6 +27,10 @@ module Dot
         end
       end
 
+      register "concept", Concept do |concept|
+        concept.register "explain", Concept::Explain
+        concept.register "show", Concept::Show
+      end
       register "generate", Generate
       register "install", Install
       register "refresh", Refresh

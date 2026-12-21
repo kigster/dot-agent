@@ -81,6 +81,8 @@ dota install
 
 | Command                             | What it does                                                                                                  |
 | :---------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| `dota concept explain [OPTIONS]`    | Explain in words what `dota` does: on the terminal, or as Markdown or PDF in your own viewer                  |
+| `dota concept show`                 | Draw how you use `dota`, from a new machine to leaving, as boxes and arrows                                   |
 | `dota generate REPO [DIRECTORY]`    | Create your profile, a private git repository, and publish it to REPO                                         |
 | `dota install`                      | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
 | `dota refresh`                      | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                   |
@@ -102,6 +104,18 @@ For shell completion, add one line to your shell's startup file:
 eval "$(dota completion zsh)"    # ~/.zshrc, after compinit
 eval "$(dota completion bash)"   # ~/.bashrc
 ```
+
+### Seeing how it fits together
+
+```bash
+dota concept show                # the whole flow, as boxes and arrows
+dota concept explain             # the same in words, coloured, at most 95 columns wide
+dota concept explain --less      # in less
+dota concept explain --markdown  # in your default Markdown application
+dota concept explain --pdf       # in your default PDF viewer
+```
+
+`--text` (the default), `--less`, `--markdown` and `--pdf` exclude each other: two of them exit 64. Text and drawings go to STDOUT, without colour when it is not a terminal or `NO_COLOR` is set. The Markdown and the PDF are written to a temporary directory and stay there, since your viewer reads them after `dota` has exited.
 
 ### Generating a profile
 

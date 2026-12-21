@@ -1,0 +1,14 @@
+%% title: Keep it in step, or leave
+flowchart TD
+  work[ work with your agents ] --> changed[ your configuration changes ]
+  work --> upstream[ sources change upstream ]
+  work --> leaving[ you stop using dota ]
+  changed --> edit[ dota configure --edit ]
+  upstream --> refresh[ dota refresh ]
+  leaving --> remove[ dota local remove ]
+  edit --> commit[ dota local commit ]
+  refresh --> back[ back to work ]
+  commit --> push[ dota local push ]
+  push --> install[ dota install ]
+  push -->|updates| repo[ private GitHub repository ]
+  install --> again[ back to work ]

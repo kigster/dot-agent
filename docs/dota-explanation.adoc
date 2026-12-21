@@ -1,0 +1,46 @@
+= How dota works
+
+`dota` builds the agentic environment of a machine from one personal *profile*.
+You run it; your coding agents read what it installed.
+
+== The profile
+
+A profile is a private git repository. It holds:
+
+* `config/configuration.yml`, which lists the coding agents, executables, skills and plugins you want.
+* `config/AGENTS.md`, your own instructions, added to the generic ones the gem ships.
+* `context/`, files every agent may read.
+
+It lives in `~/.config/dot-agent/profile`. Clone it on another machine, run `dota install`, and that machine matches.
+
+== The four steps
+
+=== Generate
+
+`dota generate REPO` creates the profile and publishes it as a private repository. It writes no configuration.
+
+=== Configure
+
+`dota configure` writes the configuration, asking about each block of the one the gem ships.
+
+=== Install
+
+`dota install` installs the agents and executables you listed and copies the skills and plugins into `~/.agents`.
+It then links every agent's instructions file to `~/.agents/AGENTS.md`.
+
+=== Refresh
+
+`dota refresh` pulls every source and updates what is installed. It runs no installers.
+
+== A first machine
+
+[source,bash]
+----
+dota generate my-dot-agent-config
+dota configure
+dota install
+----
+
+NOTE: `dota` never replaces a file you edited unless you pass `--overwrite`, and then it saves the old one first.
+
+Read more at https://github.com/kigster/dot-agent[the project page].
