@@ -45,14 +45,20 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "asciidoctor-pdf", "~> 2.3"
-  spec.add_dependency "asciidown", "~> 0.1.0"
+  # Exact: 0.1.0 is its only release, by an author we do not know, and its
+  # source was read before it was added. Read the next one before moving.
+  spec.add_dependency "asciidown", "= 0.1.0"
   spec.add_dependency "dry-cli", "~> 1.4"
   spec.add_dependency "dry-cli-autocomplete", "~> 0.6"
   spec.add_dependency "dry-cli-help", "~> 0.6"
   spec.add_dependency "dry-cli-ui", "~> 0.7"
   spec.add_dependency "inquirex", "~> 0.12.1"
   spec.add_dependency "json_schemer", "~> 2.5"
-  spec.add_dependency "tty-markdown", "~> 0.7.2"
+  spec.add_dependency "strings-ansi", "~> 0.2"
+  # Exact: Concept::TerminalConverter overrides private methods of its
+  # converter, which any release may rename.
+  spec.add_dependency "tty-markdown", "= 0.7.2"
   spec.add_dependency "tty-prompt", "~> 0.23"
+  spec.add_dependency "unicode-display_width", "~> 2.6"
   spec.add_dependency "zeitwerk", "~> 2.8"
 end

@@ -3,15 +3,17 @@ PATH
   specs:
     dot-agent (1.0.1)
       asciidoctor-pdf (~> 2.3)
-      asciidown (~> 0.1.0)
+      asciidown (= 0.1.0)
       dry-cli (~> 1.4)
       dry-cli-autocomplete (~> 0.6)
       dry-cli-help (~> 0.6)
       dry-cli-ui (~> 0.7)
       inquirex (~> 0.12.1)
       json_schemer (~> 2.5)
-      tty-markdown (~> 0.7.2)
+      strings-ansi (~> 0.2)
+      tty-markdown (= 0.7.2)
       tty-prompt (~> 0.23)
+      unicode-display_width (~> 2.6)
       zeitwerk (~> 2.8)
 
 GEM
