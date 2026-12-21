@@ -14,6 +14,9 @@ module Dot
       # @return [String] the commit message
       MESSAGE = "Update my dot-agent profile"
 
+      # @return [Integer] how many changed paths are listed before the question; the rest are counted
+      SHOWN = 20
+
       # @param paths [Paths] `profile` is the repository
       # @param reporter [Reporter]
       # @param prompt [#yes?, nil] asks at a terminal; nil when there is none
@@ -38,6 +41,7 @@ module Dot
 
         reporter.say
         reporter.note("your profile #{changed ? "has changes that are not committed" : "has commits that are not pushed"}")
+        show_status if changed
         return print_commands(steps) if dry_run || !(yes || prompt)
         return print_commands(steps) unless yes || asked { prompt.yes?(question(steps), default: true) }
 
@@ -71,6 +75,15 @@ module Dot
       def changed?
         out, _err, status = git("--no-optional-locks", "status", "--porcelain")
         status.success? && !out.strip.empty?
+      end
+
+      # Shows what a commit would take, before anyone is asked to make it.
+      #
+      # @return [void]
+      def show_status
+        lines = git("--no-optional-locks", "status", "--short", "--untracked-files=all").first.lines(chomp: true)
+        lines.first(SHOWN).each { reporter.say("    #{it}") }
+        reporter.say("    ... and #{lines.size - SHOWN} more") if lines.size > SHOWN
       end
 
       # @return [Boolean] whether `origin` is set

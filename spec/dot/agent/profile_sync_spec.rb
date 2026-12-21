@@ -54,6 +54,18 @@ RSpec.describe Dot::Agent::ProfileSync do
     it { expect(err.string).to include("has changes that are not committed", "git -C #{profile} add --all && git -C #{profile} commit -m Update\\ my\\ dot-agent\\ profile") }
     it { expect(err.string).to include("git -C #{profile} push -u origin HEAD") }
     it("commits nothing") { expect(log_of(profile)).to eq("Start my dot-agent profile\n") }
+    it("lists what a commit would take") { expect(err.string).to include("     M config/configuration.yml") }
+  end
+
+  describe "with more changed files than it lists" do
+    before do
+      FileUtils.mkdir_p(File.join(profile, "context"))
+      25.times { File.write(File.join(profile, "context", format("note-%02d.md", it)), "x\n") }
+      sync
+    end
+
+    it { expect(err.string).to include("?? context/note-18.md", "... and 6 more") }
+    it { expect(err.string).not_to include("note-24.md") }
   end
 
   describe "as a dry run, even with -y" do
