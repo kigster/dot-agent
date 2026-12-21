@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "tmpdir"
+
 RSpec.describe Dot::Agent::Concept::Diagrams do
   subject(:diagrams) { described_class.new(directory: paths.concept_diagrams, renderer: paths.merbmaid) }
 
@@ -17,6 +19,33 @@ RSpec.describe Dot::Agent::Concept::Diagrams do
    "dota configure --edit", "dota local commit", "dota local push", "dota local remove", "work with your agents",
    "a private GitHub repository"].each do |label|
     it("draws a box for #{label}") { expect(drawings).to match(/[│┤] [^│]*#{label}\s+[│├]/) }
+  end
+
+  describe "with a directory of its own" do
+    subject(:titles) { described_class.new(directory:, renderer:).map(&:title) }
+
+    let(:directory) { Dir.mktmpdir("diagrams-") }
+    let(:renderer) { paths.merbmaid }
+
+    after { FileUtils.remove_entry(directory) }
+
+    describe "that holds no flowchart" do
+      it { expect { titles }.to raise_error(Dot::Agent::Error, /no flowcharts in #{Regexp.escape(directory)}/) }
+    end
+
+    describe "with a flowchart that has no title" do
+      before { File.write(File.join(directory, "plain.mmd"), "flowchart TD\n  a --> b\n") }
+
+      it { expect { titles }.to raise_error(Dot::Agent::Error, /plain\.mmd has no `%% title:` line/) }
+    end
+
+    describe "when the renderer is missing" do
+      let(:renderer) { File.join(directory, "missing.rb") }
+
+      before { File.write(File.join(directory, "a.mmd"), "%% title: A\nflowchart TD\n  a --> b\n") }
+
+      it { expect { titles }.to raise_error(Dot::Agent::Error, /cannot load .*missing\.rb.*reinstall dot-agent/) }
+    end
   end
 
   it("loads the vendored merbmaid") do

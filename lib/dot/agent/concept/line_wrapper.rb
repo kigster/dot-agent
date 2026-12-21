@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require "strings-ansi"
-require "unicode/display_width"
+Dot::Agent::Concept::Library.load("strings-ansi")
+Dot::Agent::Concept::Library.load("unicode/display_width")
 
 module Dot
   module Agent

@@ -43,14 +43,24 @@ module Dot
 
         # @return [Array<Diagram>]
         def diagrams
-          @diagrams ||= Dir.glob(File.join(directory, "*.mmd")).map { draw(File.read(it, encoding: Encoding::UTF_8)) }
+          @diagrams ||= flowcharts.map { draw(it) }
         end
 
-        # @param source [String] a Mermaid flowchart
+        # @return [Array<String>] the files, in name order
+        # @raise [Error] when there are none
+        def flowcharts
+          files = Dir.glob(File.join(directory, "*.mmd"))
+          files.empty? ? raise(Error, "no flowcharts in #{directory}; reinstall dot-agent") : files
+        end
+
+        # @param file [String] a Mermaid flowchart
         # @return [Diagram]
-        def draw(source)
-          require renderer
-          Diagram.new(title: source[TITLE, 1], drawing: ::Merbmaid.render(source, **LAYOUT).gsub(/ +$/, ""))
+        # @raise [Error] when it has no title, or merbmaid is missing
+        def draw(file)
+          source = File.read(file, encoding: Encoding::UTF_8)
+          title = source[TITLE, 1] || raise(Error, "#{file} has no `%% title:` line")
+          Library.load(renderer)
+          Diagram.new(title:, drawing: ::Merbmaid.render(source, **LAYOUT).gsub(/ +$/, ""))
         end
       end
     end
