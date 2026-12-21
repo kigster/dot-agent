@@ -63,7 +63,26 @@ module Dot
           return entry if dropped.empty?
           return nil if dropped.size == skills.size
 
-          entry.merge("exclude_skills" => "/\\A(?:#{dropped.map { Regexp.escape(it) }.join("|")})\\z/")
+          names = "\\A(?:#{dropped.map { literal(it) }.join("|")})\\z"
+          entry.merge("exclude_skills" => "/#{[shipped_exclusion(entry["exclude_skills"]), names].compact.join("|")}/")
+        end
+
+        # Skill names are letters, digits and `-`, which match themselves, so
+        # they are written as they are and the file stays readable by hand.
+        #
+        # @param name [String]
+        # @return [String] name, escaped only when it holds a character a pattern reads specially
+        def literal(name) = name.match?(/\A[\w-]+\z/) ? name : Regexp.escape(name)
+
+        # @param value [String, nil] the bundled source's own exclude_skills, as shipped
+        # @return [String, nil] it as a group to join with the dropped names, its flags kept; nil when there is none
+        def shipped_exclusion(value)
+          return nil if value.nil?
+
+          match = Sources::Pattern::SLASHED.match(value)
+          return "(?:#{value})" unless match
+
+          match[:flags].empty? ? "(?:#{match[:body]})" : "(?#{match[:flags]}:#{match[:body]})"
         end
       end
     end

@@ -111,7 +111,7 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
     it { is_expected.to have_exit_status(0) }
     it { expect(source_names).to eq(%w[bundled google-cloud-data private-skills]) }
     it("removes the filters it was asked to") { expect(google).not_to include("include_skills") }
-    it { expect(bundled).to include("exclude_skills" => "/\\A(?:postgres\\-lax|postgres\\-strict)\\z/") }
+    it { expect(bundled).to include("exclude_skills" => "/\\A(?:postgres-lax|postgres-strict)\\z/") }
     it { expect(configuration.fetch("executables").map { it.fetch("name") }).to eq(%w[agent-lock]) }
     it { expect(configuration.fetch("agents").first).to eq("name" => "claude", "exists" => "command -v claude", "installer" => "curl -fsSL https://claude.ai/install.sh | bash") }
     it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[claude opencode]) }
