@@ -133,6 +133,10 @@ module Dot
       # @raise [ConfigError] when there is no valid profile
       def ready! = file.ready!
 
+      # @return [void]
+      # @raise [ConfigError] when there is no profile; one without a configuration passes
+      def profile! = file.profile!
+
       # @param dry_run [Boolean]
       # @return [void]
       def sync_schema(dry_run:) = file.sync_schema(dry_run:)
