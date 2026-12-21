@@ -42,6 +42,15 @@ RSpec.describe ReleaseGuard do
     run_git(work, "push", "-q", "-u", "origin", "main")
   end
 
+  # @param name [String] a hook of the bare origin
+  # @param body [String] shell commands
+  # @return [void]
+  def write_hook(name, body)
+    hook = File.join(origin, "hooks", name)
+    File.write(hook, "#!/bin/sh\n#{body}")
+    File.chmod(0o755, hook)
+  end
+
   # Another clone of origin, for whoever else publishes.
   #
   # @return [void]
@@ -53,7 +62,7 @@ RSpec.describe ReleaseGuard do
     subject(:problems) { checks.problems }
 
     it { is_expected.to be_empty }
-    it { expect(checks.results.size).to eq(7) }
+    it { expect(checks.results.size).to eq(8) }
   end
 
   describe "an unclean working tree" do
@@ -219,22 +228,81 @@ RSpec.describe ReleaseGuard do
       end
     end
 
+    # A pre-receive hook that rejects the push of the release tag, and lets anything else through.
+    #
+    # @param before_rejecting [String] shell commands to run first
+    # @return [String]
+    def reject_the_tag(before_rejecting = "")
+      "grep -q refs/tags/v1.0.0 || exit 0\n#{before_rejecting}\necho no >&2\nexit 1\n"
+    end
+
+    # @param sha [String]
+    # @return [String] a shell command that makes origin hold the tag at that commit, from inside a hook
+    def publish_at(sha)
+      "/usr/bin/env -u GIT_QUARANTINE_PATH -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES " \
+        "git --git-dir=#{origin} update-ref refs/tags/v1.0.0 #{sha}"
+    end
+
     describe "#call when the remote rejects the push" do
       subject(:outcome) { tagger.call }
 
-      let(:hook) { File.join(origin, "hooks", "pre-receive") }
+      before { write_hook("pre-receive", reject_the_tag) }
 
-      before do
-        File.write(hook, "#!/bin/sh\necho no >&2\nexit 1\n")
-        File.chmod(0o755, hook)
-      end
-
-      it { is_expected.to contain_exactly(a_string_matching(/git push origin v1\.0\.0 failed/)) }
+      it { is_expected.to include(a_string_matching(/git push of v1\.0\.0 to origin failed/), "the local tag v1.0.0 was removed") }
 
       it "removes the local tag so the command can run again" do
         outcome
         expect([remote_tags, run_git(work, "tag", "--list").split]).to eq([[], []])
       end
+    end
+
+    describe "#call when the remote rejects the push and then becomes unreachable" do
+      subject(:outcome) { tagger.call }
+
+      before { write_hook("pre-receive", reject_the_tag("mv #{origin} #{origin}.moved")) }
+
+      it { is_expected.to contain_exactly(a_string_matching(/whether origin has the tag is unknown, so the local tag is kept/)) }
+
+      it "keeps the local tag" do
+        outcome
+        expect(run_git(work, "tag", "--list").split).to eq(["v1.0.0"])
+      end
+    end
+
+    describe "#call when the remote rejects the push but holds the tag at the same commit" do
+      subject(:outcome) { tagger.call }
+
+      before { write_hook("pre-receive", reject_the_tag(publish_at(run_git(work, "rev-parse", "HEAD").strip))) }
+
+      it { is_expected.to contain_exactly(a_string_matching(/at the same commit all the same, so the local tag is kept/)) }
+    end
+
+    describe "#call when someone published the tag first, at another commit" do
+      subject(:outcome) { tagger.call }
+
+      let!(:first_commit) { run_git(work, "rev-parse", "HEAD").strip }
+
+      before do
+        File.write(File.join(work, "second.txt"), "second\n")
+        HermeticGit.commit_all(work, "second")
+        run_git(work, "push", "-q", "origin", "main")
+        write_hook("pre-receive", reject_the_tag(publish_at(first_commit)))
+      end
+
+      it { is_expected.to include(a_string_matching(/has v1\.0\.0 at \h{7}, not \h{7}: someone published first/), "the local tag v1.0.0 was removed") }
+
+      it "leaves the remote's tag where it was" do
+        outcome
+        expect(run_git(origin, "rev-parse", "v1.0.0^{commit}").strip).to eq(first_commit)
+      end
+    end
+
+    describe "#call when the remote gains a tag of its own during the push" do
+      subject(:outcome) { tagger.call }
+
+      before { write_hook("post-receive", "git --git-dir=#{origin} update-ref refs/tags/stray HEAD\n") }
+
+      it { is_expected.to contain_exactly(a_string_matching(%r{UNEXPECTED: the push changed more than v1\.0\.0 on origin: refs/tags/stray})) }
     end
 
     describe "#call when git cannot create the tag" do
@@ -258,7 +326,7 @@ RSpec.describe ReleaseGuard do
 
       it "lists every check as ok" do
         status
-        expect(stderr.string.lines.count { it.start_with?("  ok") }).to eq(7)
+        expect(stderr.string.lines.count { it.start_with?("  ok") }).to eq(8)
       end
     end
 
@@ -325,6 +393,114 @@ RSpec.describe ReleaseGuard do
       let(:argv) { ["--help"] }
 
       it { expect { status }.to raise_error(SystemExit) }
+    end
+  end
+
+  # The guard runs in production with the developer's own global git
+  # configuration. HermeticGit pins it away for seeding, so these examples hand the
+  # guard a hostile one on purpose.
+  describe "a hostile global git configuration" do
+    subject(:status) { described_class::CLI.new(["tag", version, "--repository", work], stderr:, environment: hostile).call }
+
+    let(:stderr) { StringIO.new }
+    let(:hostile_file) { File.join(root, "hostile.gitconfig") }
+    let(:hostile) { HermeticGit::ENVIRONMENT.merge("GIT_CONFIG_GLOBAL" => hostile_file) }
+    let(:other_origin) { File.join(root, "elsewhere.git") }
+    let(:config) { "" }
+
+    # @return [Array<String>] every ref of the bare origin, tags and branches
+    def remote_refs = run_git(origin, "for-each-ref", "--format=%(refname)").split
+
+    before { File.write(hostile_file, config) }
+
+    context "with push.followTags, and an annotated tag nobody meant to publish" do
+      let(:config) { "[push]\n\tfollowTags = true\n" }
+
+      before { run_git(work, "tag", "-a", "internal-note", "-m", "private") }
+
+      it { is_expected.to eq(0) }
+
+      it "pushes the release tag and no other" do
+        status
+        expect(remote_refs).to contain_exactly("refs/heads/main", "refs/tags/v1.0.0")
+      end
+    end
+
+    context "with push.default=matching and a pushDefault elsewhere" do
+      let(:config) { "[push]\n\tdefault = matching\n[remote]\n\tpushDefault = elsewhere\n" }
+
+      before do
+        run_git(root, "init", "-q", "--bare", other_origin)
+        run_git(work, "remote", "add", "elsewhere", other_origin)
+        run_git(work, "branch", "side")
+      end
+
+      it "pushes the one tag to origin, and nothing anywhere else" do
+        status
+        expect([remote_refs, run_git(other_origin, "for-each-ref").split]).to eq([%w[refs/heads/main refs/tags/v1.0.0], []])
+      end
+    end
+
+    context "with a pushurl for origin" do
+      let(:config) { "[remote \"origin\"]\n\tpushurl = #{other_origin}\n" }
+
+      before { run_git(root, "init", "-q", "--bare", other_origin) }
+
+      it { is_expected.to eq(1) }
+
+      it "refuses, names both addresses, and pushes nothing" do
+        status
+        expect([stderr.string, remote_tags, run_git(other_origin, "tag", "--list").split])
+          .to match([include("pushes to #{other_origin}", "reads #{origin}"), [], []])
+      end
+    end
+
+    context "with a pushInsteadOf rewrite" do
+      let(:config) { "[url \"#{other_origin}\"]\n\tpushInsteadOf = #{origin}\n" }
+
+      before { run_git(root, "init", "-q", "--bare", other_origin) }
+
+      it { is_expected.to eq(1) }
+    end
+
+    context "with tag signing on and a gpg that always fails" do
+      let(:config) { "[tag]\n\tgpgsign = true\n[gpg]\n\tprogram = /usr/bin/false\n" }
+
+      it { is_expected.to eq(1) }
+
+      it "creates and pushes nothing" do
+        status
+        expect([remote_tags, run_git(work, "tag", "--list").split]).to eq([[], []])
+      end
+    end
+
+    context "with a core.hooksPath whose pre-push hook always fails" do
+      let(:hooks) { File.join(root, "hooks") }
+      let(:config) { "[core]\n\thooksPath = #{hooks}\n" }
+
+      before do
+        FileUtils.mkdir_p(hooks)
+        File.write(File.join(hooks, "pre-push"), "#!/bin/sh\nexit 1\n")
+        File.chmod(0o755, File.join(hooks, "pre-push"))
+      end
+
+      it { is_expected.to eq(0) }
+
+      it "still pushes the tag, which the checks have already vouched for" do
+        status
+        expect(remote_tags).to eq(["v1.0.0"])
+      end
+    end
+
+    context "with a local branch that has the tag's name" do
+      before { run_git(work, "branch", "v1.0.0") }
+
+      it { is_expected.to eq(0) }
+
+      it "pushes the tag, not the branch" do
+        status
+        expect([remote_tags, remote_branches]).to eq([["v1.0.0"], ["main"]])
+      end
     end
   end
 

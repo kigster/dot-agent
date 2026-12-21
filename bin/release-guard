@@ -3,14 +3,21 @@
 
 # Decides whether this checkout may publish a version, and publishes the tag.
 #
-#   bin/release-guard check VERSION   report every reason to refuse; change nothing
+#   bin/release-guard check VERSION   report every reason to refuse; tags and pushes nothing (it fetches)
 #   bin/release-guard tag VERSION     check again, then create the annotated tag v<VERSION>
 #                                     and push that one tag
 #
 # A published version is immutable, so this never moves, replaces or deletes a
-# tag, never pushes a branch, and never force-pushes. `tag` runs the same checks
-# as `check` first and creates nothing when any of them fails, so the recipe
-# that calls it cannot push past a refusal.
+# tag on a remote, never pushes a branch, and never force-pushes. The only thing it
+# removes is the local tag it has just made, when the push of that tag fails.
+# `tag` runs the same checks as `check` first and creates nothing when any of
+# them fails, so the recipe that calls it cannot push past a refusal.
+#
+# The push does not trust the developer's git configuration: it names the
+# address the checks read, one explicit refspec, and `--no-follow-tags` and
+# `--no-verify`. A configuration that would send the push elsewhere (`pushurl`,
+# `pushInsteadOf`) is refused. Afterwards it lists the remote's tags again and
+# fails loudly when anything but the one new tag appeared.
 #
 # Exit status: 0 allowed, 1 refused, 64 usage. Standard library only.
 
@@ -80,11 +87,14 @@ module ReleaseGuard
 
     # @return [Array<Result>] one result per check, in the order they are reported
     def results
-      [version_format, clean_tree, on_branch, fetched, in_sync, local_tag_free, remote_tag_free]
+      [version_format, clean_tree, on_branch, same_address, fetched, in_sync, local_tag_free, remote_tag_free]
     end
 
     # @return [Array<String>] the problems alone
     def problems = results.filter_map(&:problem)
+
+    # @return [String, nil] the address the checks read, and the push is made to; nil when the remote is unknown
+    def url = git.output("remote", "get-url", remote)
 
     private
 
@@ -135,6 +145,22 @@ module ReleaseGuard
       return result(label) if current == branch
 
       result(label, "on branch #{current}; releases are cut from #{branch}")
+    end
+
+    # The checks read `remote.<name>.url`; the push goes to `pushurl`, or to a
+    # `pushInsteadOf` rewrite of it, when there is one. Then the checks would
+    # describe a repository the push never touches.
+    #
+    # @return [Result]
+    def same_address
+      label = "#{remote} pushes to the address it is read from"
+      read = git.output("remote", "get-url", "--all", remote)
+      pushed = git.output("remote", "get-url", "--push", "--all", remote)
+      return result(label, "remote #{remote} is not configured") unless read && pushed
+      return result(label) if read == pushed
+
+      result(label, "remote #{remote} pushes to #{pushed.lines.map(&:strip).join(", ")} but reads #{read.lines.map(&:strip).join(", ")}; " \
+                    "the checks would describe a repository the push never touches")
     end
 
     # @return [Result]
@@ -193,16 +219,20 @@ module ReleaseGuard
       @remote = remote
     end
 
-    # @return [Array<String>] why nothing was done; empty when the tag was created and pushed
+    # @return [Array<String>] why nothing was done or why the outcome needs a look; empty when the one tag was created, pushed and verified
     def call
       problems = checks.problems
       return problems unless problems.empty?
 
       tag = checks.tag
+      url = checks.url
+      before = remote_tags(url)
+      return ["cannot list the tags of #{remote} (#{url}); nothing was tagged"] unless before
+
       _out, err, status = git.run("tag", "-a", tag, "-m", "Release #{tag.delete_prefix("v")}")
       return ["git tag #{tag} failed: #{err.strip}"] unless status.success?
 
-      push(tag)
+      push(tag, url, before)
     end
 
     private
@@ -216,19 +246,83 @@ module ReleaseGuard
     # @return [String]
     attr_reader :remote
 
-    # Pushes exactly one tag, never a branch, never with force. A rejected
-    # push removes the local tag it just made, unless the remote has it after
-    # all, so the same command can be run again.
+    # @param tag [String]
+    # @return [String] the full name of the ref
+    def ref(tag) = "refs/tags/#{tag}"
+
+    # @param url [String]
+    # @return [Hash{String => String}, nil] every tag ref of the remote with its object id; nil when it cannot be read
+    def remote_tags(url)
+      out, _err, status = git.run("ls-remote", "--tags", url)
+      return nil unless status.success?
+
+      out.lines.to_h { |line| line.split.then { |sha, name| [name, sha] } }
+    end
+
+    # Pushes exactly one tag, to the address that was checked, never a branch,
+    # never with force, and whatever `push.followTags`, `push.default`,
+    # `remote.pushDefault` or a pre-push hook say.
     #
     # @param tag [String]
+    # @param url [String]
+    # @param before [Hash{String => String}] the remote's tags before the push
     # @return [Array<String>]
-    def push(tag)
-      _out, err, status = git.run("push", remote, tag)
-      return [] if status.success?
+    def push(tag, url, before)
+      _out, err, status = git.run("push", "--no-follow-tags", "--no-verify", "--recurse-submodules=no", url, "#{ref(tag)}:#{ref(tag)}")
+      return recover(tag, url, err) unless status.success?
 
-      published = !git.output("ls-remote", "--tags", remote, "refs/tags/#{tag}").to_s.empty?
-      git.run("tag", "-d", tag) unless published
-      ["git push #{remote} #{tag} failed: #{err.strip}#{" (the tag is on #{remote} all the same)" if published}"]
+      verify(tag, url, before)
+    end
+
+    # Reads the remote again and fails when anything but the one tag arrived.
+    #
+    # @param tag [String]
+    # @param url [String]
+    # @param before [Hash{String => String}]
+    # @return [Array<String>]
+    def verify(tag, url, before)
+      after = remote_tags(url)
+      return ["the push of #{tag} succeeded but the tags of #{remote} cannot be read to verify it"] unless after
+
+      expected = [ref(tag), "#{ref(tag)}^{}"]
+      stray = (after.to_a - before.to_a).map(&:first) - expected
+      missing = before.keys - after.keys
+      return ["UNEXPECTED: the push changed more than #{tag} on #{remote}: #{(stray + missing).join(", ")}"] unless (stray + missing).empty?
+      return ["the push of #{tag} did not put it on #{remote}"] unless after.key?(ref(tag))
+
+      commit = git.output("rev-parse", "#{tag}^{commit}")
+      pushed = after["#{ref(tag)}^{}"] || after[ref(tag)]
+      pushed == commit ? [] : ["#{tag} on #{remote} points at #{pushed.to_s[0, 7]}, not the released #{commit.to_s[0, 7]}"]
+    end
+
+    # A rejected push. Reads the remote to learn whether the tag is there, and
+    # removes the local tag only when it can tell that it is not published.
+    #
+    # @param tag [String]
+    # @param url [String]
+    # @param error [String] what git said
+    # @return [Array<String>]
+    def recover(tag, url, error)
+      failure = "git push of #{tag} to #{remote} failed: #{error.strip}"
+      after = remote_tags(url)
+      unless after
+        return ["#{failure}; whether #{remote} has the tag is unknown, so the local tag is kept. " \
+                "Run `git ls-remote --tags #{remote} #{ref(tag)}` before trying again"]
+      end
+      return [failure, remove_local(tag)] unless after.key?(ref(tag))
+
+      remote_commit = after["#{ref(tag)}^{}"] || after[ref(tag)]
+      local_commit = git.output("rev-parse", "#{tag}^{commit}")
+      return ["#{failure}; the tag is on #{remote} at the same commit all the same, so the local tag is kept"] if remote_commit == local_commit
+
+      ["#{failure}; #{remote} has #{tag} at #{remote_commit[0, 7]}, not #{local_commit.to_s[0, 7]}: someone published first. Nothing was overwritten", remove_local(tag)]
+    end
+
+    # @param tag [String]
+    # @return [String] what happened to the local tag this run created
+    def remove_local(tag)
+      _out, err, status = git.run("tag", "-d", tag)
+      status.success? ? "the local tag #{tag} was removed" : "the local tag #{tag} could not be removed: #{err.strip}"
     end
   end
 
