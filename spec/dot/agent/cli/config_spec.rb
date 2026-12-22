@@ -57,13 +57,13 @@ RSpec.describe Dot::Agent::CLI::Config, type: :aruba do
       it { is_expected.to have_exit_status(0) }
     end
 
-    describe "when the schema accepts it and the installer does not" do
+    describe "when a filter is no regular expression, which JSON Schema cannot check" do
       let(:file) do
         expand_path("candidate.yml").tap { File.write(it, "sources:\n  - name: x\n    type: skills\n    repo: r\n    include_skills: /(/\n") }
       end
 
       it { is_expected.to have_exit_status(78) }
-      it { is_expected.to have_output(/candidate\.yml: x: include_skills/) }
+      it { is_expected.to have_output(%r{/sources/0/include_skills is not a valid regular expression}) }
     end
   end
 

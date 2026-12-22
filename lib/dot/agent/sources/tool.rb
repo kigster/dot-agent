@@ -37,21 +37,20 @@ module Dot
         # @param kind [String] "agents" or "executables"
         # @param hash [Hash] the raw YAML entry
         # @return [Tool]
-        # @raise [ConfigError] when it has no name, an unknown key, or a command that is not a command line
+        # @raise [ConfigError] when it has no usable name, an unknown key, or a command that is not a command line
         def self.from_yaml(kind, hash)
-          raise ConfigError, "an entry under #{kind}: has no name" if hash["name"].to_s.strip.empty?
+          name = hash["name"]
+          raise ConfigError, "#{kind}: an entry has no name: #{hash.inspect}" if name.nil?
+          raise ConfigError, "#{kind}: name: must be a word without white space or `/`, got #{name.inspect}" unless Vocabulary.tool_name?(name)
 
-          Vocabulary.reject_unknown_keys(hash, Vocabulary::TOOL_KEYS, "#{hash["name"]}: keys nothing reads")
-
-          # Absent is fine; present and not a usable command line is not.
+          Vocabulary.reject_unknown_keys(hash, Vocabulary::TOOL_KEYS, "#{name}: keys nothing reads")
           %w[installer exists update].each do |key|
-            value = hash[key]
-            next if value.nil? || (value.is_a?(String) && !value.strip.empty?)
+            next if !hash.key?(key) || Vocabulary.line?(hash[key])
 
-            raise ConfigError, "#{hash["name"]}: #{key}: must be a command line, got #{value.inspect}"
+            raise ConfigError, "#{name}: #{key}: must be a command line, got #{hash[key].inspect}"
           end
 
-          new(kind:, name: hash["name"].to_s, installer: hash["installer"], exists: hash["exists"], update: hash["update"])
+          new(kind:, name:, installer: hash["installer"], exists: hash["exists"], update: hash["update"])
         end
 
         # Looked up on PATH rather than with `which`, so the answer does not

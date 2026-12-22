@@ -1,0 +1,33 @@
+# frozen_string_literal: true
+
+module Dot
+  module Agent
+    # What YAML can hold and JSON cannot: `.inf`, `-.inf` and `.nan`, and keys
+    # that are not strings. The configuration is judged by a JSON schema, and
+    # an agent reads its hooks as JSON.
+    module JsonValue
+      module_function
+
+      # @param node [Object] a document, or a part of it
+      # @param pointer [String] where node sits, as a JSON pointer
+      # @return [Array<String>] one line per thing in it JSON cannot express
+      def faults(node, pointer = "")
+        case node
+        when Hash then node.flat_map { |key, value| key_faults(key, pointer) + faults(value, "#{pointer}/#{key.to_s.gsub("~", "~0").gsub("/", "~1")}") }
+        when Array then node.each_with_index.flat_map { |value, index| faults(value, "#{pointer}/#{index}") }
+        when Float then node.finite? ? [] : ["#{place(pointer)} #{node} is not a JSON number"]
+        else []
+        end
+      end
+
+      # @param key [Object]
+      # @param pointer [String]
+      # @return [Array<String>]
+      def key_faults(key, pointer) = key.is_a?(String) ? [] : ["#{place(pointer)} the key #{key.inspect} is not a string; quote it"]
+
+      # @param pointer [String]
+      # @return [String] `/` for the document itself
+      def place(pointer) = pointer.empty? ? "/" : pointer
+    end
+  end
+end

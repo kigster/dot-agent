@@ -90,7 +90,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
     end
 
     { "the schema refuses" => ["sources:\n  - name: x\n    type: nonsense\n", %r{/sources/0/type}],
-      "only the installer refuses" => ["sources:\n  - name: x\n    type: skills\n    repo: r\n    include_skills: /(/\n", /x: include_skills/] }
+      "JSON Schema alone cannot refuse" => ["sources:\n  - name: x\n    type: skills\n    repo: r\n    include_skills: /(/\n", %r{/sources/0/include_skills is not a valid}] }
       .each do |what, (body, message)|
         describe "with a configuration #{what}" do
           before do

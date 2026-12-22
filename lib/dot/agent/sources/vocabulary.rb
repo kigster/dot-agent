@@ -25,6 +25,16 @@ module Dot
         # @return [Regexp] a source name: one plain path component
         NAME = /\A[A-Za-z0-9_][A-Za-z0-9._-]*\z/
 
+        # The name of an agent or an executable. The white space is JavaScript's, which the schema's pattern goes by.
+        #
+        # @return [Regexp]
+        TOOL_NAME = %r{\A[^\s\p{Zs}\u0085\u2028\u2029\uFEFF/\u0000-\u001f\u007f]+\z}
+
+        # A command line or an address: something in it, and no NUL, which no program can be given.
+        #
+        # @return [Regexp]
+        LINE = /\A[^\u0000]*[^\s\p{Zs}\u0085\u2028\u2029\uFEFF\u0000][^\u0000]*\z/
+
         # @return [Array<String>] names that would collide with staging's own files
         RESERVED_NAMES = %w[manifest.json].freeze
 
@@ -90,6 +100,14 @@ module Dot
         COMMAND_ROOTS = %w[.claude .agents].freeze
 
         module_function
+
+        # @param value [Object]
+        # @return [Boolean] whether it can name an agent or an executable
+        def tool_name?(value) = value.is_a?(String) && value.match?(TOOL_NAME)
+
+        # @param value [Object]
+        # @return [Boolean] whether it can be run, or cloned
+        def line?(value) = value.is_a?(String) && value.match?(LINE)
 
         # Refuses a key nothing reads, suggesting the nearest known one.
         #

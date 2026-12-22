@@ -37,6 +37,7 @@
 - A run killed at any step of placing a source leaves the old plugin or the new one, whole, and the next run finishes the work. That holds for `~/.agents` too.
 - What is in the work directory and comes from no source is named on every run, and a plugin that dota cannot replace no longer keeps its skills away.
 - Fix every agent and executable with `exists: command -v NAME` reading as missing on Linux, so each `dota install` ran its installer again: `exists:`, `installer:` and `update:` now always run through `/bin/sh`.
+- `dota install` and every other command now refuse whatever `dota config validate` refuses, with exit code 78 and before anything is changed. Newly refused by them: a block, `installer:`, `adopt:` or `agents:` with nothing after it, an empty file, a tool name with white space or `/`, `adopt:` as a string, an empty filter, a `repo:` that is not text, and a name used twice in `agents:` or `executables:`. A number under `agents:` no longer ends in a Ruby error. `dota config validate` also refuses blank command lines and filters that are not regular expressions.
 
 ## [1.0.1] - 2026-12-20
 
