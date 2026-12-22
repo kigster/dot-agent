@@ -192,7 +192,7 @@ RSpec.describe Dot::Agent::ProfileSync do
       sync
     end
 
-    it { expect(err.string).to include("git could not find the repository of your profile") }
+    it { expect(err.string).to include("git could not find the repository of #{profile}") }
     it { expect(err.string).not_to include("committed") }
   end
 

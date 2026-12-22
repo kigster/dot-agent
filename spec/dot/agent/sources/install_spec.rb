@@ -231,6 +231,47 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     it { expect(installed_skills).to be_empty }
   end
 
+  # git walks up from a `.git` it cannot use, so an unchecked pull would
+  # fast-forward the repository the work directory sits in.
+  describe "a checkout whose .git is damaged, under a home directory kept in git" do
+    let(:checkout) { File.join(paths.work, ".sources", "up") }
+    let(:home_upstream) { File.join(tmp, "dotfiles") }
+    let(:home_log) { HermeticGit.git(home, "log", "--format=%s").lines(chomp: true) }
+
+    before do
+      sources.install
+      FileUtils.mkdir_p(home_upstream)
+      commit(home_upstream)
+      git(home, "init", "-q", "-b", "main")
+      git(home, "remote", "add", "origin", home_upstream)
+      git(home, "pull", "-q", "origin", "main")
+      git(home, "branch", "-q", "--set-upstream-to", "origin/main")
+      HermeticGit.commit_all(home_upstream, "Newer dotfiles")
+      FileUtils.rm_rf(File.join(checkout, ".git"))
+      FileUtils.mkdir_p(File.join(checkout, ".git"))
+    end
+
+    describe "on refresh" do
+      before { sources.refresh }
+
+      it("leaves the home repository where it was") { expect(home_log).to eq(["seed"]) }
+      it { expect(output).to match(/up: .*is not a git repository of its own.*`dota install --refetch`/) }
+      it("keeps what was installed") { expect(installed_skills).to eq(%w[alpha beta gamma]) }
+    end
+
+    it "says the same in a dry run" do
+      sources.refresh(dry_run: true)
+      expect(output).to include("is not a git repository of its own")
+    end
+
+    it("shows no commit of the home repository") { expect(sources.list).not_to include(HermeticGit.git(home, "rev-parse", "HEAD")[0, 8]) }
+
+    it "is cloned again by --refetch" do
+      sources.install(refetch: true)
+      expect(HermeticGit.git(checkout, "log", "--format=%s")).to eq("seed\n")
+    end
+  end
+
   describe "--refetch" do
     before do
       sources.install

@@ -72,12 +72,15 @@ module Dot
         end
 
         # @param checkout [Checkout]
-        # @return [String, nil] the commit checked out
+        # @return [String, nil] the commit checked out; nil when the checkout is not a repository of its own
         def revision(checkout)
           return nil unless checkout.repo?
 
+          OwnRepository.verify!(checkout.dir, runner:, remedy: "`dota install --refetch` clones it again")
           head, _err, status = runner.capture("git", "-C", checkout.dir, "rev-parse", "HEAD")
           status.success? ? head.strip : nil
+        rescue ConfigError
+          nil
         end
 
         # @param text [String]
