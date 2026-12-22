@@ -42,6 +42,14 @@ module Dot
         raise ConfigError, "#{file}: #{e.message}"
       end
 
+      # @return [Runner] starts a process as the user, without the variables that tie git to a repository
+      def self.runner = Runner.new
+
+      # @param paths [Paths]
+      # @param file [String]
+      # @return [String] the path as the user knows it, `~/…` under $HOME
+      def self.label(paths, file = paths.profile) = Labels.new(work: paths.work, home: paths.home).tilde(file)
+
       # @param paths [Paths] where everything is read from and written to
       # @param reporter [Reporter] progress lines
       # @param runner [Runner] every process started on the way

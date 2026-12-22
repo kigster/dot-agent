@@ -84,7 +84,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
       it { is_expected.to have_exit_status(78) }
       it { expect(stderr).to include(message) }
       it { expect(stderr).to include("nothing was published, and the generated profile was removed so the same command can be run again") }
-      it("removes the profile") { expect(File).not_to exist(profile) }
+      it("removes the profile, and the directories made for it") { expect(File).not_to exist(File.join(home, ".config")) }
       it { expect(gh_calls.grep(/repo create/)).to be_empty }
 
       describe "and then the same command, with git fixed" do
