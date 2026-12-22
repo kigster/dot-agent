@@ -225,6 +225,7 @@ The format is the one [Claude Code](https://code.claude.com/docs/en/hooks) and [
 | `script` | Instead of `command`: an executable file under the profile's `src/hooks/`. Each agent gets its absolute path in the profile, with `args` quoted after it, so an edit to the script needs no second `dota hooks`. |
 
 - Make a script executable (`chmod +x`) and start it with `#!`. A script that is missing, a link, or not executable stops `dota hooks` before it writes anything.
+- A `matcher` is a list of exact names separated by `|`, or a JavaScript regular expression. One that is neither, such as `Bash(`, is an error.
 - An unknown event or key is an error, and so is `if:` on an event that is not a tool call: Claude Code would never run that hook, and say nothing.
 - `command` is passed on as it is, so write absolute paths in it. A project's own scripts belong in that project's settings.
 
@@ -241,13 +242,31 @@ dota hooks -n              # say what would change, write nothing
 | :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `claude`                | `~/.claude/settings.json`                                                                                                                          |
 | `codex`                 | `$CODEX_HOME/hooks.json`. Codex runs a new or changed hook only after you trust it: open `/hooks` in Codex. dota never writes that trust.          |
-| `grok`                  | Nowhere when Claude Code gets them too, since Grok reads Claude Code's settings by itself. Otherwise `$GROK_HOME/hooks/dota.json`                  |
+| `grok`                  | Nowhere when Claude Code gets them too, since Grok reads `~/.claude/settings.json` by itself. Otherwise `$GROK_HOME/hooks/dota.json`               |
 | `amp`, `opencode`, `pi` | They run plugins rather than hooks. With `--typescript` each gets one generated file, `dota-hooks.ts`; without it, dota names the flag and goes on |
 
-- **Merged, never replaced.** `settings.json` and `hooks.json` keep every other key and hook. A file that changes is copied first to `<name>.backup.on.<YYYY-MM-DD>`, and read again right before it is replaced. A file that is not valid JSON, has comments, or is a link stops the run before any agent is touched.
-- **Only its own.** `~/.local/share/dot-agent/hooks.json` records what dota added on this machine; it is not part of the profile. The next `dota hooks` takes out what the configuration no longer has, if it is still exactly as dota added it. A hook you edited stays yours and is reported. One that was already there before is never claimed.
+- **Merged, never replaced.** `settings.json` and `hooks.json` keep every other key and hook. A file that changes is copied first to `<name>.backup.on.<YYYY-MM-DD>`, and read again right before it is replaced. A file that is not valid JSON, has comments, holds a number JSON cannot express (`1e999`), or is a link stops the run before any agent is touched.
+- **Written again as a whole.** A changed file comes out indented by two spaces. Its numbers keep their value as a double, not their spelling: `1e3` becomes `1000.0`.
+- **Only its own.** `~/.local/share/dot-agent/hooks.json` records what dota added on this machine; it is not part of the profile. The next `dota hooks` takes out what the configuration no longer has, if it is still exactly as dota added it. A hook you edited stays as you left it and is reported, also when the configuration changes that hook: delete your version to get dota's. One that was already there before is never claimed.
 - **Never run.** `dota hooks` looks at a script's permissions and nothing else.
-- **What an agent lacks is named.** A hook is left out when the agent has no such event or handler type, or would ignore an `if:`, `args:` or `headers:` it depends on. Any other setting the agent lacks is dropped from the hook. Look for `onFailure` there: without `onFailure: block`, a hook that crashes lets the call through.
+- **What an agent lacks is named.** A hook is left out when the agent has no such event or handler type, or would ignore an `if:`, `args:` or `headers:` it depends on. Any other setting the agent lacks is dropped from the hook, and named.
+
+#### When a guard fails
+
+A hook that crashes or times out lets the call through, unless it has `onFailure: block`. Where that does nothing, dota keeps the hook and says so:
+
+| Agent             | Where `onFailure: block` holds                                                                                                                                                   |
+| :---------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code       | Every event that can block                                                                                                                                                       |
+| Codex             | Every event but `SessionEnd`, `Interrupt`, `PreModelRequest` and `PostModelRequest`. Codex 0.173 to 0.179 read it, though their documentation does not say so; older ones do not |
+| Grok              | `PreToolUse` and `UserPromptSubmit`                                                                                                                                              |
+| Amp, opencode, Pi | The events a block means something on, listed below                                                                                                                              |
+
+A hook with `async: true` never blocks, in any agent.
+
+- **Codex** has no lookahead, lookbehind or backreferences in a matcher, so a hook with one is left out.
+- **Grok**, in its own file and in Claude Code's alike, skips a hook with `if:`, runs an `async` one in the foreground, and gives a `PreToolUse` hook without a `timeout` 5 seconds. A session starts there as `new` or `load`, never `startup`. A matcher that looks ahead or behind sees Grok's own tool names, such as `run_terminal_command`. dota names each hook this touches.
+- **Grok** runs no hook of yours in an interactive session until you trust the folder (`/hooks-trust`), and none of Claude Code's when `~/.grok/config.toml` has `[compat.claude] hooks = false`. dota does not read that file.
 
 ### What the generated plugins do
 
@@ -271,6 +290,7 @@ They run `command` hooks on the events that have a real equivalent:
 - `tool_input` holds the agent's own fields plus `command` for a shell call and an absolute `file_path` for a file. `tool_response` is the agent's own result.
 - A patch over several files runs the hook once per file, as `Write` for a new file and `Edit` for any other.
 - Pi's `new` session is `clear`. Amp does not say how a session started, so it is always `startup`.
+- Amp sends its plugins no event for tools that run on its servers: `Task`, `code_exec`, `skill` and the MCP servers of its own settings. No hook guards those.
 - In opencode a shell command that exits non-zero is a finished call, so it runs `PostToolUse`.
 
 **Exit code 2** blocks, with stderr as the reason. `{"decision": "block"}`, a `permissionDecision` of `deny`, and `{"continue": false}` do the same:
@@ -284,9 +304,10 @@ They run `command` hooks on the events that have a real equivalent:
 | `PreCompact`       | The compaction is cancelled                                                                                        |
 | any other          | Nothing is blocked; you see the reason at `SessionStart`                                                           |
 
-- `permissionDecision: ask` blocks as well, and says that a person should confirm. `allow` and `defer` let the call go on to the agent's own permission rules; Amp's plugin has to answer every call, and answers `allow`.
+- `permissionDecision: ask` blocks as well, and says that a person should confirm. `allow` and `defer` let the call go on to the agent's own permission rules; Amp's API has no such answer, so a plugin with a `PreToolUse` hook answers `allow`. Amp does not document whether that skips a question it would have asked you. Without a `PreToolUse` hook the plugin does not listen to calls at all.
 - `updatedInput` replaces the call's input, translated back to the agent's fields. When a call stands for several files that is impossible, so the call is blocked.
 - `additionalContext` reaches the model: with the result for a tool call, with the prompt otherwise. So does plain text on stdout, for `SessionStart` and `UserPromptSubmit`.
+- A hook that said no is heard even if it then crashes, hangs until its timeout, or prints other lines around its JSON. It counts from the moment it exits: a program it left running, which keeps its output open, delays the answer by a second at most.
 - Any other exit code, a timeout or broken JSON is a failure: it is logged and the action goes ahead, unless the hook has `onFailure: block`.
 - Timeouts default to 600 seconds, 30 for `UserPromptSubmit` and 1.5 for `SessionEnd`.
 - Other output fields, such as `systemMessage` and `updatedToolOutput`, do nothing.

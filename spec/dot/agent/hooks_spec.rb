@@ -103,6 +103,47 @@ RSpec.describe Dot::Agent::Hooks do
       expect(json(settings)).to eq(edited)
       expect(err.string).to include("it stays, and is yours now")
     end
+
+    it "is not joined by a second one when the configuration changes, now or on a later run" do
+      2.times { install(configuration: configured(section: { "PreToolUse" => [guard_group.merge("hooks" => [guard.merge("timeout" => 3)])] })) }
+      expect([json(settings), err.string.include?("yours now")]).to eq([edited, false])
+      expect(err.string).to include("left as it is, without what the configuration has since changed")
+    end
+
+    it "is not removed when the configuration drops it" do
+      install(configuration: configured(section: {}))
+      expect(json(settings)).to eq(edited)
+      expect(err.string).to include("it stays, and is yours now")
+    end
+  end
+
+  describe "one script on two matchers, one of them edited" do
+    let(:other) { guard_group.merge("matcher" => "Write") }
+    let(:both) { configured(section: { "PreToolUse" => [guard_group, other] }) }
+    let(:edited) { other.merge("hooks" => [guard.merge("timeout" => 9)]) }
+
+    before { install(configuration: both) }
+
+    it "gets the other back when that was deleted" do
+      write(settings, JSON.generate("hooks" => { "PreToolUse" => [edited] }))
+      install(configuration: both)
+      expect(json(settings)["hooks"]["PreToolUse"]).to eq([edited, guard_group])
+    end
+
+    it "keeps the edited one alone in place of its successor" do
+      write(settings, JSON.generate("hooks" => { "PreToolUse" => [guard_group, edited] }))
+      install(configuration: configured(section: { "PreToolUse" => [guard_group, guard_group.merge("matcher" => "Edit")] }))
+      expect(json(settings)["hooks"]["PreToolUse"]).to eq([guard_group, edited])
+    end
+  end
+
+  describe "a file with a number JSON cannot express" do
+    before { write(settings, %({"big": 1e999})) }
+
+    it "stops before anything is written or recorded" do
+      expect { install }.to raise_error(Dot::Agent::ConfigError, /holds a number JSON cannot express/)
+      expect([File.read(settings), File.exist?(record)]).to eq([%({"big": 1e999}), false])
+    end
   end
 
   describe "a hook its user deleted" do
@@ -294,6 +335,45 @@ RSpec.describe Dot::Agent::Hooks do
       install("claude")
       install("grok")
       expect(File.exist?(grok_file)).to be(false)
+    end
+
+    it "gets the ones Claude Code's file does not have yet" do
+      install("claude")
+      install("grok", configuration: configured(section: section.merge("Stop" => [{ "hooks" => [guard] }])))
+      expect(json(grok_file)["hooks"].keys).to eq(["Stop"])
+    end
+
+    it "gets the ones Claude Code cannot run" do
+      install(configuration: configured(section: section.merge("SessionStart" => [{ "hooks" => [{ "type" => "http", "url" => "https://example.com" }] }])))
+      expect(json(grok_file)["hooks"].keys).to eq(["SessionStart"])
+    end
+
+    it "names a guard it will skip in Claude Code's file" do
+      install(configuration: configured(section: { "PreToolUse" => [guard_group.merge("hooks" => [guard.merge("if" => "Bash(git *)")])] }))
+      expect(err.string).to include("grok: PreToolUse(Bash) guard: skipped by Grok, it has no if:")
+    end
+
+    it "gets its own when Claude Code's directory is not the one Grok reads" do
+      moved = Dot::Agent::Paths.default(env: { "CLAUDE_DIR" => File.join(home, "elsewhere") }, home:)
+      FileUtils.mkdir_p(paths.profile)
+      described_class.new(paths: moved, reporter:).install(configured, [])
+      expect(json(grok_file)["hooks"].keys).to eq(["PreToolUse"])
+    end
+
+    it("says that a folder must be trusted") { expect { install }.to change(err, :string).to(include("/hooks-trust")) }
+  end
+
+  describe "the plugin for Amp" do
+    let(:agents) { %w[amp] }
+
+    it "says what a PreToolUse hook changes there" do
+      install(typescript: true)
+      expect(err.string).to include("a call no hook blocks is answered `allow`")
+    end
+
+    it "says nothing of it without one" do
+      install(configuration: configured(section: { "Stop" => [{ "hooks" => [guard] }] }), typescript: true)
+      expect(err.string).not_to include("allow")
     end
   end
 

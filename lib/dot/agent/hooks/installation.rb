@@ -7,6 +7,10 @@ module Dot
       # first, and only then writes, so a file that cannot be merged into
       # stops the run before any other is touched.
       class Installation
+        # @return [String] what a PreToolUse hook changes for every tool call in Amp
+        AMP_ANSWERS = "amp: a plugin with a PreToolUse hook has to answer every tool call, so a call no hook blocks is answered `allow`; " \
+                      "Amp does not say whether that skips a question it would have asked you"
+
         # @param paths [Paths]
         # @param reporter [Reporter]
         # @param configuration [Sources::Configuration]
@@ -32,7 +36,7 @@ module Dot
           changes = chosen.filter_map { change(it, entries, chosen) }
           changes += abandoned if names.empty?
           Changes.new(record:, reporter:, dry_run:).apply(changes)
-          remind_about_trust(changes)
+          Reminders.new(reporter:, targets:).call(chosen, changes)
         end
 
         private
@@ -79,9 +83,10 @@ module Dot
           return skip("#{name}: dota knows no way to give it hooks") unless target
           return skip(without_typescript(target)) if target.plugin? && !typescript
 
-          entries = [] if name == "grok" && through_claude?(chosen)
+          entries = beyond_claude(target.dialect, entries, chosen) if name == "grok"
           kept, notes = target.dialect.translate(entries)
           notes.each { reporter.warn("#{name}: #{it}") }
+          reporter.note(AMP_ANSWERS) if name == "amp" && kept.any? { it.event == "PreToolUse" }
           destination(target).plan(target.plugin? ? plugin(target).render(kept) : kept)
         end
 
@@ -100,15 +105,34 @@ module Dot
         end
 
         # Grok runs the hooks in ~/.claude/settings.json by itself, so a copy
-        # in its own directory would say the same twice.
+        # in its own directory would say the same twice. What it will not do
+        # with them has to be said all the same, and what Claude Code does not
+        # get, Grok gets from dota.
         #
+        # @param dialect [Dialect] Grok's
+        # @param entries [Array<Entry>]
         # @param chosen [Array<String>]
-        # @return [Boolean]
-        def through_claude?(chosen)
-          return false unless chosen.include?("claude") || record.claim(targets["claude"].path)
+        # @return [Array<Entry>] the ones Grok needs in its own file
+        def beyond_claude(dialect, entries, chosen)
+          read, own = entries.partition { with_claude?(it, chosen) }
+          return entries if read.empty?
 
-          reporter.note("grok: it reads the hooks in Claude Code's settings.json by itself, so it needs none of its own")
-          true
+          reporter.note("grok: it reads the hooks in Claude Code's settings.json by itself, so it needs no copy of them")
+          dialect.overheard(read).each { reporter.warn("grok: #{it}") }
+          own
+        end
+
+        # @param entry [Entry]
+        # @param chosen [Array<String>]
+        # @return [Boolean] whether it is in the file Grok reads, or this run puts it there
+        def with_claude?(entry, chosen)
+          claude = targets["claude"]
+          return false unless claude.path == File.join(paths.home, ".claude", "settings.json")
+
+          theirs = claude.dialect.translate([entry]).first.first
+          return false if theirs.nil?
+
+          chosen.include?("claude") || record.claim(claude.path)&.entries.to_a.include?(theirs)
         end
 
         # @param target [Target]
@@ -126,14 +150,6 @@ module Dot
         def abandoned
           record.files.reject { |_, claim| configuration.known_agents.include?(claim.agent) }
                 .map { |path, claim| Destination.for(path, claim, home: paths.home).plan(nil) }
-        end
-
-        # @param changes [Array<Change>]
-        # @return [void]
-        def remind_about_trust(changes)
-          return unless changes.any? { it.path == targets["codex"].path && it.after }
-
-          reporter.note("codex: it runs a new or changed hook only after you trust it; open /hooks in Codex")
         end
       end
     end

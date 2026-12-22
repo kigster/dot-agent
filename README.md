@@ -272,7 +272,7 @@ dota hooks claude -n       # what would change in Claude Code's settings
 dota hooks --typescript    # also generate the plugins that run them in Amp, opencode and Pi
 ```
 
-A hook is a program an agent runs at a fixed point of a session, such as before each shell command. Declare it once, in the format Claude Code and Codex share, and keep its script in the profile's `src/hooks/`. `dota hooks` merges it into `~/.claude/settings.json` and `$CODEX_HOME/hooks.json` beside whatever is there, saving a dated backup first, and names every hook an agent cannot run. A later run takes back only what `dota` added and nobody edited since. Codex runs a new hook only after you trust it through `/hooks`. [CONFIGURATION.md](CONFIGURATION.md#hooks) has the details, including what exit code 2 does in each agent.
+A hook is a program an agent runs at a fixed point of a session, such as before each shell command. Declare it once, in the format Claude Code and Codex share, and keep its script in the profile's `src/hooks/`. `dota hooks` merges it into `~/.claude/settings.json` and `$CODEX_HOME/hooks.json` beside whatever is there, saving a dated backup first, and names every hook an agent cannot run, or would let fail without blocking. A later run takes back only what `dota` added and nobody edited since. Codex runs a new hook only after you trust it through `/hooks`. [CONFIGURATION.md](CONFIGURATION.md#hooks) has the details, including what exit code 2 does in each agent.
 
 ### `install` flags
 
