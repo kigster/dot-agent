@@ -63,6 +63,7 @@ skills:
   ruby-cli-tools: Ruby gem and command-line tool conventions (dry-cli, Aruba, Zeitwerk), with a generator for a new gem
   ruby-conventions: Ruby conventions (SOLID layout, Zeitwerk, Data.define, YARD, RuboCop, 95% coverage, gem versioning)
   ruby-rspec-conventions: RSpec conventions (subject first, lazy let, one-line examples, rspec-its)
+  unload-unused: Switches off every Claude Code plugin and skill that no session has used, to shorten the context each session starts with
 
 executables:
   openlanes:
