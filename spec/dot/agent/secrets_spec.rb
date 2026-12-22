@@ -58,10 +58,26 @@ RSpec.describe Dot::Agent::Secrets do
     end
   end
 
-  describe "a file named .env.example" do
-    let(:name) { ".env.example" }
+  %w[.env.example .envrc].each do |harmless|
+    describe "a file named #{harmless}, with nothing in it" do
+      let(:name) { harmless }
 
-    it { is_expected.to be_empty }
+      it { is_expected.to be_empty }
+    end
+  end
+
+  describe "a secret in an .envrc" do
+    let(:name) { ".envrc" }
+    let(:text) { "export API_TOKEN=#{"abcdefgh" + "1234567890"}\n" }
+
+    it { is_expected.to contain_exactly(have_attributes(line: 1)) }
+  end
+
+  it "raises no false alarm on the skills and documents of this repository" do
+    root = File.expand_path("../../..", __dir__)
+    shipped = Dir.glob(%w[resources/**/* docs/**/* *.md], File::FNM_DOTMATCH, base: root).map { File.join(root, it) }.select { File.file?(it) }
+    scanner = described_class.new(rules_file: Dot::Agent::Paths.default(env: {}).secret_rules)
+    expect(shipped.reject { scanner.scan(it).empty? }).to be_empty
   end
 
   describe "a secret far into a large file" do
