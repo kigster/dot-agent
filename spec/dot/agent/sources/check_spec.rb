@@ -181,6 +181,7 @@ RSpec.describe Dot::Agent::Sources, "#check" do
   describe "the hooks: section" do
     # A command hook on PreToolUse, with these settings.
     guard = ->(over = {}) { { "PreToolUse" => [{ "matcher" => "Bash", "hooks" => [{ "type" => "command", "command" => "true" }.merge(over).compact] }] } }
+    matching = ->(matcher) { { "PreToolUse" => [guard.call["PreToolUse"].first.merge("matcher" => matcher)] } }
     # A hook of another shape, on PreToolUse unless said.
     hook = ->(handler, event = "PreToolUse") { { event => [{ "hooks" => [handler] }] } }
 
@@ -197,6 +198,7 @@ RSpec.describe Dot::Agent::Sources, "#check" do
       "a script that climbs out" => [guard.call("command" => nil, "script" => "src/hooks/../../x"), false],
       "an absolute script" => [guard.call("command" => nil, "script" => "/src/hooks/guard.sh"), false],
       "a script hidden behind a newline" => [guard.call("command" => nil, "script" => "x\nsrc/hooks/guard.sh"), false],
+      "a script with a newline at its end" => [guard.call("command" => nil, "script" => "src/hooks/guard.sh\n"), false],
       "a script and a command" => [guard.call("script" => "src/hooks/guard.sh"), false],
       "neither a script nor a command" => [guard.call("command" => nil), false],
       "an empty command" => [guard.call("command" => ""), false],
@@ -209,6 +211,13 @@ RSpec.describe Dot::Agent::Sources, "#check" do
       "a group with an empty list" => [{ "Stop" => [{ "hooks" => [] }] }, false],
       "a matcher that is a list" => [{ "PreToolUse" => [{ "matcher" => ["Bash"], "hooks" => [{ "type" => "command", "command" => "true" }] }] }, false],
       "a matcher with nothing in it" => [{ "PreToolUse" => [{ "matcher" => nil, "hooks" => [{ "type" => "command", "command" => "true" }] }] }, false],
+      "a matcher that is no regular expression" => [matching.call("Bash("), false],
+      "a matcher whose parts do not fit together" => [matching.call("Bash|*"), false],
+      "a matcher in Ruby's own dialect" => [matching.call("\\ABash"), false],
+      "a matcher for everything" => [matching.call("*"), true],
+      "an empty matcher" => [matching.call(""), true],
+      "a matcher with a lookahead" => [matching.call("^(?!Read$)"), true],
+      "a list of names" => [matching.call("Edit, Write|mcp__a-b__c"), true],
       "a misspelled group key" => [{ "Stop" => [{ "macher" => "x", "hooks" => [{ "type" => "command", "command" => "true" }] }] }, false],
       "a handler that is a string" => [hook.call("true"), false],
       "a handler with no type" => [hook.call({ "command" => "true" }), false],

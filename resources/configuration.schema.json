@@ -226,7 +226,7 @@
         "path": {
           "type": "string",
           "description": "The directory inside the source to install from, relative, with no `.` or `..` parts. Defaults to the repository root, or to whichever of .claude/ or .agents/ a command wrote to.",
-          "pattern": "^(?!(?:.*/)?\\.\\.?(?:/|$))[^/\\\\\\u0000-\\u001f]+(?:/[^/\\\\\\u0000-\\u001f]+)*$"
+          "pattern": "^(?!(?:.*/)?\\.\\.?(?:/|$))[^/\\\\\\u0000-\\u001f]+(?:/[^/\\\\\\u0000-\\u001f]+)*$(?!\\n)"
         },
         "adopt": {
           "type": "array",
@@ -390,7 +390,7 @@
             },
             "local": {
               "type": "string",
-              "pattern": "^src/(?!(?:.*/)?\\.\\.?(?:/|$))[^/\\\\\\u0000-\\u001f]+(?:/[^/\\\\\\u0000-\\u001f]+)*$",
+              "pattern": "^src/(?!(?:.*/)?\\.\\.?(?:/|$))[^/\\\\\\u0000-\\u001f]+(?:/[^/\\\\\\u0000-\\u001f]+)*$(?!\\n)",
               "description": "A directory under the profile's src/, such as src/skills."
             }
           },
@@ -510,6 +510,14 @@
         "properties": {
           "matcher": {
             "type": "string",
+            "if": {
+              "not": {
+                "const": "*"
+              }
+            },
+            "then": {
+              "format": "regex"
+            },
             "description": "Which occurrences run the hooks: exact names separated by `|`, or a regular expression. Absent means all.",
             "examples": [
               "Bash",
@@ -540,6 +548,14 @@
         "properties": {
           "matcher": {
             "type": "string",
+            "if": {
+              "not": {
+                "const": "*"
+              }
+            },
+            "then": {
+              "format": "regex"
+            },
             "description": "Which occurrences run the hooks: exact names separated by `|`, or a regular expression. Absent means all.",
             "examples": [
               "Bash",
@@ -619,7 +635,7 @@
             },
             "script": {
               "type": "string",
-              "pattern": "^src/hooks/(?!(?:.*/)?\\.\\.?(?:/|$))[^/\\\\\\u0000-\\u001f]+(?:/[^/\\\\\\u0000-\\u001f]+)*$",
+              "pattern": "^src/hooks/(?!(?:.*/)?\\.\\.?(?:/|$))[^/\\\\\\u0000-\\u001f]+(?:/[^/\\\\\\u0000-\\u001f]+)*$(?!\\n)",
               "description": "An executable file under the profile's src/hooks/, installed as its absolute path.",
               "examples": [
                 "src/hooks/guard.sh"

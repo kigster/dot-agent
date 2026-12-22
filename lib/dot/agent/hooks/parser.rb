@@ -70,9 +70,20 @@ module Dot
 
           Sources::Vocabulary.reject_unknown_keys(group, Vocabulary::GROUP_KEYS, "hooks: #{event}: keys nothing reads")
           matcher = group["matcher"]
-          raise ConfigError, "hooks: #{event}: matcher: must be a string, got #{matcher.inspect}" unless matcher.is_a?(String) || !group.key?("matcher")
+          check_matcher(matcher, event) if group.key?("matcher")
 
           list(group["hooks"], "hooks: #{event}: hooks:").map { Entry.new(event:, matcher:, handler: handler(event, it)) }
+        end
+
+        # @param matcher [Object]
+        # @param event [String]
+        # @return [void]
+        # @raise [ConfigError]
+        def check_matcher(matcher, event)
+          raise ConfigError, "hooks: #{event}: matcher: must be a string, got #{matcher.inspect}" unless matcher.is_a?(String)
+          return if Matcher.new(matcher).valid?
+
+          raise ConfigError, "hooks: #{event}: matcher: must be names separated by `|`, or a JavaScript regular expression, got #{matcher.inspect}"
         end
 
         # @param event [String]

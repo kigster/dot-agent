@@ -23,6 +23,10 @@ module Dot
       # @raise [ConfigError] for anything no agent would read
       def self.parse(section) = Parser.new(section).call
 
+      # @param matcher [String]
+      # @return [Boolean] whether it is a list of names or a regular expression
+      def self.matcher?(matcher) = Matcher.new(matcher).valid?
+
       # @param paths [Paths]
       # @param reporter [Reporter]
       def initialize(paths:, reporter:)
