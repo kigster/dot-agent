@@ -8,7 +8,7 @@
 - `dota configure` then opens your context files (`context/*.md`) one by one in your editor and commits the ones you write in, and nothing else. `--no-context` skips this; without a terminal it is skipped.
 - `dota configure` makes the usual desktop editors wait (`EDITOR=code` runs `code --wait`), and says what to do when an editor returns at once anyway.
 - `dota configure` keeps the coding agents chosen last time when nobody is asked.
-- `dota configure` can install Google's Antigravity CLI (`agy`).
+- `dota configure` can install Google's Antigravity CLI (`agy`), and `dota install` links its global instructions, `~/.gemini/AGENTS.md`, to `~/.agents/AGENTS.md`.
 - `dota install` and `dota refresh` no longer pull the repository around a source checkout whose `.git` is damaged, such as a home directory kept in git; `dota install --refetch` clones the source again.
 - A `dota local generate` that fails, or is stopped by a signal, also removes the parent directories it created and restores the mode of an empty directory it was given. A full disk or a missing permission is reported as itself, no longer as a missing git.
 - Only Enter or y accepts the commit and push that `dota install` offers. Ctrl-D, Ctrl-Z, a closed terminal and keys pressed before the question was shown no longer do, and a closed terminal no longer hangs `dota configure`.

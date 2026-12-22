@@ -10,6 +10,7 @@ module Dot
       #   $CODEX_HOME/AGENTS.md          Codex, ~/.codex by default
       #   ~/.config/AGENTS.md            Amp, which ignores XDG_CONFIG_HOME
       #   $XDG_CONFIG_HOME/opencode/...  opencode, ~/.config by default
+      #   ~/.gemini/AGENTS.md            Antigravity CLI, https://antigravity.google/docs/rules/
       #   $XDG_CONFIG_HOME/agents/...    the agents.md global-path proposal
       #
       # Each link moves a real file aside first, dated, because a real file
@@ -23,6 +24,7 @@ module Dot
            File.join(paths.codex, "AGENTS.md"),
            File.join(paths.home, ".config", "AGENTS.md"),
            File.join(paths.config_home, "opencode", "AGENTS.md"),
+           File.join(paths.home, ".gemini", "AGENTS.md"),
            File.join(paths.config_home, "agents", "AGENTS.md")]
         end
 

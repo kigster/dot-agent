@@ -239,7 +239,7 @@ dota configure --edit --with vscode   # skip the questions: edit the configurati
 
 The first six are the files in [`resources/configurations`](resources/configurations), and each also installs the skills you keep in the profile's `src/skills`. Ruby, Python, JS/TS and Complete name no coding agent, so at a terminal `configure` asks which ones you use; without one, or with `--flow NAME -y`, it keeps the ones you chose last time and says so. `-y` alone takes Complete exactly as it ships. No configuration needs a credential to install.
 
-A configuration cannot choose an agent's model. `agy` starts on Gemini Neon when your plan includes it (Free and Plus do not); `/model` inside `agy` changes it. `agy` reads the skills in `~/.agents/skills`, but not `~/.agents/AGENTS.md`: its own global instructions are `~/.gemini/AGENTS.md`, which `dota` does not link.
+A configuration cannot choose an agent's model. `agy` starts on Gemini Neon when your plan includes it (Free and Plus do not); `/model` inside `agy` changes it. `agy` reads the skills in `~/.agents/skills`, and your instructions through `~/.gemini/AGENTS.md`, which `install` links. It cuts off a rule file after 24,000 bytes.
 
 A manual selection walks the complete configuration block by block: each source, each skill of the gem's own `bundled` source, and each executable. For each it says what the block is for, then asks whether to keep it as it is, remove its filters and install everything it offers (only for a block with `include_*` or `exclude_*` filters), or drop it. Then it asks which coding agents you use (Claude Code, Codex, Amp, opencode, Antigravity) and fills `agents:` with each one's `exists` line and the vendor's own `installer` line. The last question offers your editor, to add more sections.
 
@@ -450,6 +450,7 @@ Add `~/.agents/bin` to your `PATH`; `install` reminds you when it is missing. It
 | `$CODEX_HOME/AGENTS.md` (`~/.codex`)  | Codex                                                                                 |
 | `~/.config/AGENTS.md`                 | Amp, which ignores `XDG_CONFIG_HOME`                                                  |
 | `$XDG_CONFIG_HOME/opencode/AGENTS.md` | opencode                                                                              |
+| `~/.gemini/AGENTS.md`                 | Antigravity CLI (`agy`), see [its rules](https://antigravity.google/docs/rules/)      |
 | `$XDG_CONFIG_HOME/agents/AGENTS.md`   | the path proposed in [agents.md #91](https://github.com/agentsmd/agents.md/issues/91) |
 
 Missing parent directories are created. A real file where a link goes is moved aside first, as `<name>.backup.on.<YYYY-MM-DD>`; earlier backups are never touched.

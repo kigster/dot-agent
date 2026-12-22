@@ -98,7 +98,7 @@ RSpec.describe Dot::Agent::Removal do
     it("leaves no empty ~/.agents") { expect(File).not_to exist(paths.agents) }
     it("leaves the remote repository") { expect(HermeticGit.git(File.join(root, "profile.git"), "log", "--format=%s", "main")).to eq("seed\n") }
     it("leaves the work directory, and says so") { expect([File.directory?(paths.work), output]).to match([true, include(paths.work)]) }
-    it("says what it removed") { expect(output).to include("removed 5 files and 9 links") }
+    it("says what it removed") { expect(output).to include("removed 5 files and 10 links") }
     it { expect(output).to include("removed the profile") }
 
     it "lists all of it first", :aggregate_failures do

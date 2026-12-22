@@ -26,7 +26,7 @@ Integration::Journey.step "install puts everything the configuration names in pl
   scripts = %w[create-branch-name create-worktree pr-review-labels setup-worktree]
   expect("~/.agents/bin holds the four scripts, ready to run",
          Dir.children(desk.path(".agents/bin")).sort == scripts && scripts.all? { File.executable?(desk.path(".agents/bin/#{it}")) })
-  %w[AGENTS.md .claude/CLAUDE.md .codex/AGENTS.md .config/AGENTS.md .config/opencode/AGENTS.md .config/agents/AGENTS.md].each do |link|
+  %w[AGENTS.md .claude/CLAUDE.md .codex/AGENTS.md .config/AGENTS.md .config/opencode/AGENTS.md .gemini/AGENTS.md .config/agents/AGENTS.md].each do |link|
     expect("~/#{link} is the one AGENTS.md", File.symlink?(desk.path(link)) && File.identical?(desk.path(link), desk.path(".agents/AGENTS.md")))
   end
   expect("the agent and the executable are installed", %w[fake-agent fake-tool].all? { File.executable?(desk.path("bin/#{it}")) })

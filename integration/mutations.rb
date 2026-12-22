@@ -105,6 +105,7 @@ module Integration
       "~/.config/opencode/AGENTS.md is the one AGENTS.md" => [
         ["lib/dot/agent/linker/instructions.rb", 'File.join(paths.config_home, "opencode", "AGENTS.md"),', ""]
       ],
+      "~/.gemini/AGENTS.md is the one AGENTS.md" => [["lib/dot/agent/linker/instructions.rb", 'File.join(paths.home, ".gemini", "AGENTS.md"),', ""]],
       "~/.config/agents/AGENTS.md is the one AGENTS.md" => [
         ["lib/dot/agent/linker/instructions.rb", 'File.join(paths.config_home, "agents", "AGENTS.md")', ""]
       ],

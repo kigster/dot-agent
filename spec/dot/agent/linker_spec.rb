@@ -54,7 +54,7 @@ RSpec.describe Dot::Agent::Linker do
   def at(rel) = File.join(home, rel)
 
   describe "when the home is fresh" do
-    it { is_expected.to have_attributes(linked: 11, already: 0, skipped: 0, pruned: 0, conflicts: 0) }
+    it { is_expected.to have_attributes(linked: 12, already: 0, skipped: 0, pruned: 0, conflicts: 0) }
     it { is_expected.not_to be_conflicts }
 
     describe "the instruction links it writes" do
@@ -66,6 +66,7 @@ RSpec.describe Dot::Agent::Linker do
           ".codex/AGENTS.md" => "../.agents/AGENTS.md",
           ".config/AGENTS.md" => "../.agents/AGENTS.md",
           ".config/opencode/AGENTS.md" => "../../.agents/AGENTS.md",
+          ".gemini/AGENTS.md" => "../.agents/AGENTS.md",
           ".config/agents/AGENTS.md" => "../../.agents/AGENTS.md" }
       end
       let(:instruction_links) { expected.keys }
@@ -105,7 +106,7 @@ RSpec.describe Dot::Agent::Linker do
 
       it { is_expected.to include("~/.claude/commands -> ../.agents/commands") }
       it { is_expected.to include("~/.config/opencode/AGENTS.md -> ../../.agents/AGENTS.md") }
-      it { is_expected.to include("linked 11   already 0   skipped 0   pruned 0   conflicts 0") }
+      it { is_expected.to include("linked 12   already 0   skipped 0   pruned 0   conflicts 0") }
       it { is_expected.not_to include("left alone") }
     end
   end
@@ -113,7 +114,7 @@ RSpec.describe Dot::Agent::Linker do
   describe "when it has already run once" do
     before { linker.call }
 
-    it { is_expected.to have_attributes(linked: 0, already: 11, conflicts: 0) }
+    it { is_expected.to have_attributes(linked: 0, already: 12, conflicts: 0) }
   end
 
   # ~/.agents may be a link to a checkout, and a
@@ -124,13 +125,13 @@ RSpec.describe Dot::Agent::Linker do
     end
     let(:links) { { ".agents" => "checkout", ".claude/skills/gone" => "../../checkout/skills/gone" } }
 
-    it { is_expected.to have_attributes(linked: 11, pruned: 1, conflicts: 0) }
+    it { is_expected.to have_attributes(linked: 12, pruned: 1, conflicts: 0) }
   end
 
   describe "when ~/AGENTS.md is a real file" do
     let(:files) { super().merge("AGENTS.md" => "my own instructions\n") }
 
-    it { is_expected.to have_attributes(linked: 11, conflicts: 0) }
+    it { is_expected.to have_attributes(linked: 12, conflicts: 0) }
 
     describe "the saved copy" do
       subject { File.read(at("AGENTS.md.backup.on.#{today}")) }
@@ -198,7 +199,7 @@ RSpec.describe Dot::Agent::Linker do
   describe "when a real file sits where a shared folder goes" do
     let(:files) { super().merge(".claude/context" => "a real file where a folder goes\n") }
 
-    it { is_expected.to have_attributes(linked: 10, conflicts: 1) }
+    it { is_expected.to have_attributes(linked: 11, conflicts: 1) }
     it { is_expected.to be_conflicts }
 
     describe "the file" do
@@ -230,7 +231,7 @@ RSpec.describe Dot::Agent::Linker do
     let(:files) { super().merge("elsewhere/README.md" => "someone else's\n") }
     let(:links) { { ".claude/context" => "../elsewhere" } }
 
-    it { is_expected.to have_attributes(linked: 10, conflicts: 1) }
+    it { is_expected.to have_attributes(linked: 11, conflicts: 1) }
 
     describe "the link" do
       subject { File.readlink(at(".claude/context")) }
@@ -271,7 +272,7 @@ RSpec.describe Dot::Agent::Linker do
   describe "when ~/.agents holds a folder named config" do
     let(:files) { super().merge(".agents/config/notes.md" => "# notes\n") }
 
-    it { is_expected.to have_attributes(linked: 12, skipped: 0, conflicts: 0) }
+    it { is_expected.to have_attributes(linked: 13, skipped: 0, conflicts: 0) }
     it { expect { linker.call }.to change { File.symlink?(at(".claude/config")) }.from(false).to(true) }
     it { expect { linker.call }.to change { File.exist?(at(".claude/config/notes.md")) }.from(false).to(true) }
   end
@@ -284,7 +285,7 @@ RSpec.describe Dot::Agent::Linker do
         ".agents/skills/broken" => "missing" }
     end
 
-    it { is_expected.to have_attributes(linked: 11, pruned: 1, conflicts: 1) }
+    it { is_expected.to have_attributes(linked: 12, pruned: 1, conflicts: 1) }
 
     describe "the link to a skill ~/.agents no longer has" do
       subject { File.symlink?(at(".claude/skills/gone")) }
@@ -326,7 +327,7 @@ RSpec.describe Dot::Agent::Linker do
   describe "when a folder that is not descended into is a real directory" do
     let(:files) { super().merge(".claude/context/notes.md" => "# mine\n") }
 
-    it { is_expected.to have_attributes(linked: 10, skipped: 1, conflicts: 0) }
+    it { is_expected.to have_attributes(linked: 11, skipped: 1, conflicts: 0) }
   end
 
   describe "when ~/.agents does not exist" do
@@ -340,7 +341,7 @@ RSpec.describe Dot::Agent::Linker do
     describe "when it is a dry run" do
       let(:dry_run) { true }
 
-      it { is_expected.to have_attributes(linked: 6, already: 0, skipped: 0, pruned: 0, conflicts: 0) }
+      it { is_expected.to have_attributes(linked: 7, already: 0, skipped: 0, pruned: 0, conflicts: 0) }
       it { expect { linker.call }.to change { output }.to include("does not exist yet") }
       it { expect { linker.call }.to change { output }.to include("~/.codex/AGENTS.md -> ../.agents/AGENTS.md") }
     end
@@ -387,7 +388,7 @@ RSpec.describe Dot::Agent::Linker do
   describe "when only AGENTS.md is selected" do
     let(:selection) { Dot::Agent::Selection.only(:agents_md) }
 
-    it { is_expected.to have_attributes(linked: 6, skipped: 0, conflicts: 0) }
+    it { is_expected.to have_attributes(linked: 7, skipped: 0, conflicts: 0) }
     it { expect { linker.call }.not_to(change { File.exist?(at(".claude/skills")) }) }
   end
 
@@ -406,7 +407,8 @@ RSpec.describe Dot::Agent::Linker do
     let(:lines) do
       ["~/AGENTS.md -> .agents/AGENTS.md", "~/.claude/CLAUDE.md -> ../.agents/AGENTS.md",
        "~/.codex/AGENTS.md -> ../.agents/AGENTS.md", "~/.config/AGENTS.md -> ../.agents/AGENTS.md",
-       "~/.config/opencode/AGENTS.md -> ../../.agents/AGENTS.md", "~/.config/agents/AGENTS.md -> ../../.agents/AGENTS.md"]
+       "~/.config/opencode/AGENTS.md -> ../../.agents/AGENTS.md",
+       "~/.gemini/AGENTS.md -> ../.agents/AGENTS.md", "~/.config/agents/AGENTS.md -> ../../.agents/AGENTS.md"]
     end
 
     before { linker.call }
