@@ -285,4 +285,33 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     it { expect(File.directory?(File.join(paths.staging, "cmd", ".claude", "skills", "alpha"))).to be(true) }
     it("leaves the tree above alone") { expect(File.exist?(File.join(paths.work, ".claude"))).to be(false) }
   end
+
+  # Without a repository of its own around it, the command could write into
+  # the one the work directory sits in, so it does not run.
+  describe "when git cannot make staging a repository" do
+    let(:runner) do
+      Class.new(Dot::Agent::Sources::Runner) do
+        def capture(*argv, **) = argv.include?("init") ? super(*argv, "--no-such-option", **) : super
+      end.new(out: log)
+    end
+
+    before { sources.install }
+
+    it("runs no command") { expect(File).not_to exist(tally) }
+    it { expect(output).to include("cmd: git init failed: error: unknown option") }
+    it { expect { sources.complete!("install") }.to raise_error(Dot::Agent::Sources::Incomplete, /sources: cmd/) }
+  end
+
+  describe "when git is not installed" do
+    let(:runner) do
+      Class.new(Dot::Agent::Sources::Runner) do
+        def capture(*argv, **) = argv.first == "git" ? raise(Errno::ENOENT, "git") : super
+      end.new(out: log)
+    end
+    let(:config) { { "sources" => [source, { "name" => "up", "type" => "skills", "repo" => upstream(%w[gamma]) }] } }
+
+    before { sources.install }
+
+    it { expect(output).to include("cmd: git is not on PATH", "up: git is not on PATH") }
+  end
 end

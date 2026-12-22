@@ -58,6 +58,7 @@ module Dot
         @reporter = reporter
         @runner = runner
         @file = ConfigurationFile.new(paths:, reporter:, runner:)
+        @shortfall = Shortfall.new
       end
 
       # Installs the agents and executables that are missing, then clones or
@@ -72,8 +73,20 @@ module Dot
       #   says something the installer will not guess past
       def install(dry_run: false, refetch: false, executables: true)
         configuration = file.load
-        Installation.new(paths: resolved, reporter:, runner:, configuration:, dry_run:, refetch:, executables:).call
+        Installation.new(paths: resolved, reporter:, runner:, configuration:, dry_run:, refetch:, executables:, shortfall:).call
         :installed
+      end
+
+      # Asked last, once what could be installed is copied and linked: a source
+      # that failed keeps what it installed before, and must still fail the run.
+      #
+      # @param run [String] "install" or "refresh", for the message
+      # @return [void]
+      # @raise [Incomplete] when the last run could not do all it was asked for
+      def complete!(run)
+        return if shortfall.empty?
+
+        raise Incomplete, "the #{run} is incomplete: #{shortfall}. The rest is in place; see the ✗ lines above, then run it again"
       end
 
       # `git pull` every source and relink, running no agent, executable or
@@ -163,6 +176,9 @@ module Dot
 
       # @return [ConfigurationFile]
       attr_reader :file
+
+      # @return [Shortfall] what this object's runs could not do
+      attr_reader :shortfall
 
       # The manifest records absolute paths, and the work directory is often
       # reachable by more than one of them (a symlinked home, macOS's /var).

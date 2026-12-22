@@ -49,6 +49,7 @@ module Dot
         # @param options [Hash{Symbol => Boolean, nil}] the flags above
         # @return [void]
         # @raise [Selection::Conflict] when --x and --no-y are mixed
+        # @raise [Sources::Incomplete] at the end, when an installer or a source failed
         def call(**options)
           selection = Selection.from_flags(options)
           dry_run = options[:dry_run]
@@ -70,6 +71,7 @@ module Dot
           link(paths:, dry_run:, overwrite: options[:overwrite], selection:) if options[:setup]
           Copier::PathHint.new(paths:, reporter:).call if selection.include?(Selection::CORE)
           ProfileSync.new(paths:, reporter:, prompt:).call(yes: options[:yes], dry_run:)
+          sources.complete!("install")
         end
 
         private

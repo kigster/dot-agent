@@ -49,6 +49,10 @@ module Dot
           when "command" then place_command(checkout)
           end
           source.name
+        rescue Regexp::TimeoutError
+          reporter.bad("#{checkout.source.name}: a filter took too long to match (#{checkout.source.filter_summaries.join("; ")}); " \
+                       "write a simpler one. What the source installed before stays")
+          nil
         end
 
         private

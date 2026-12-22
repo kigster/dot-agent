@@ -299,6 +299,8 @@ dota install --no-setup       # copy into ~/.agents, but do not link into ~/.cla
 dota install --no-executables # run no agent, executable or source installer
 ```
 
+When an installer or a source fails, `install` carries on with the rest, copies and links it, then names what failed and exits 1. `refresh` does the same for sources. What a failed source installed before stays. Something left out on purpose does not count as failed: a source under `--no-executables`, or an entry with no `installer:`.
+
 ### Choosing what to install
 
 Three flags, and only these three, pick the parts of a run: `--[no-]skills`, `--[no-]plugins` and `--[no-]agents-md`. The other `--no-*` flags of `install` skip a step and combine freely.

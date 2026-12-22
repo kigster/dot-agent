@@ -16,7 +16,8 @@ module Dot
         # @param dry_run [Boolean]
         # @param refetch [Boolean] fetch every source again, replacing each checkout only once its replacement is complete
         # @param executables [Boolean] false runs no installer of any kind
-        def initialize(paths:, reporter:, runner:, configuration:, dry_run:, refetch:, executables:)
+        # @param shortfall [Shortfall] told of everything that fails
+        def initialize(paths:, reporter:, runner:, configuration:, dry_run:, refetch:, executables:, shortfall: Shortfall.new)
           @paths = paths
           @reporter = reporter
           @runner = runner
@@ -24,6 +25,7 @@ module Dot
           @dry_run = dry_run
           @refetch = refetch
           @executables = executables
+          @shortfall = shortfall
           @labels = Labels.new(work: paths.work, home: paths.home)
         end
 
@@ -55,7 +57,7 @@ module Dot
           Pruner.new(linker:, reporter:, labels:, plugins: paths.plugins, dry_run:).prune(previous, reconciled)
           retire_checkouts(manifest)
           reporter.say
-          reporter.say("#{bold("Done.")} `list` shows what is installed from where.")
+          reporter.say("#{bold(shortfall.empty? ? "Done." : "Done, except for #{shortfall}.")} `list` shows what is installed from where.")
         ensure
           manifest.save if placing
         end
@@ -83,6 +85,9 @@ module Dot
         # @return [Boolean]
         attr_reader :executables
 
+        # @return [Shortfall]
+        attr_reader :shortfall
+
         # @return [Labels]
         attr_reader :labels
 
@@ -99,7 +104,9 @@ module Dot
         # @return [void]
         def tools
           if executables
-            Toolbox.new(reporter:, runner:, dry_run:, reinstall: refetch).install_all(configuration)
+            toolbox = Toolbox.new(reporter:, runner:, dry_run:, reinstall: refetch)
+            toolbox.install_all(configuration)
+            shortfall.installers.concat(toolbox.failures)
           else
             reporter.say
             reporter.note("no installer runs (--no-executables, or refresh): agents: and executables: left alone, command sources not run")
@@ -207,9 +214,25 @@ module Dot
 
           checkout = checkout_for(source)
           return placement.place(checkout) if checkout.origin
-          return unless fetcher.fetch(checkout, refetch:) { record(source, manifest) }
+          return if left_out?(checkout)
 
-          placement.place(checkout)
+          placed = placement.place(checkout) if fetcher.fetch(checkout, refetch:) { record(source, manifest) }
+          shortfall.sources << source.name unless placed || dry_run
+          placed
+        end
+
+        # A command that has not run yet, under --no-executables. Its name is
+        # not among the enumerated, so it keeps whatever links it has: not
+        # running a command is not an instruction to uninstall.
+        #
+        # @param checkout [Checkout]
+        # @return [Boolean]
+        def left_out?(checkout)
+          source = checkout.source
+          return false if executables || !source.runs? || checkout.ran?
+
+          reporter.note("#{source.name}: --no-executables, not running: #{source.install}")
+          true
         end
 
         # @param source [Source] about to get a directory in staging

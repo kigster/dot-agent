@@ -95,7 +95,7 @@ flowchart LR
 - **`SafePath`**: the containment checks every destructive step goes through: relative names only, no link at a root or on the way, no link out of a checkout.
 - **`Paths`**: every directory, resolved once from `ENV` and `Dir.home` (`CODEX_HOME`, `XDG_CONFIG_HOME`, `GROK_HOME` and `PI_CODING_AGENT_DIR` included). Nothing else in `lib/` reads `Dir.home`, and code that reads the environment (`Reporter`, `Copier::PathHint`, `Configure`, `Configure::Resolver`, `Concept`, `Sources::Runner`, `CLI::Command#paths`) takes it as an injectable argument that defaults to `ENV`, so specs pass their own.
 - **`Reporter`**: progress lines on STDERR. STDOUT carries only deliverables (`concept`, `list`, `agents list`, `executables list`, `examples`, `version`, `completion`).
-- **Errors**: nothing in `lib/` calls `exit`. Raise an `Dot::Agent::Error` subclass; its `exit_code` is the status (1 any other failure, 2 `--x` mixed with `--no-y`, 64 usage, 65 `~/.agents` is a symlink, 66 nothing to link, 70 skills not built, 78 configuration, 130 interrupted).
+- **Errors**: nothing in `lib/` calls `exit`. Raise an `Dot::Agent::Error` subclass; its `exit_code` is the status (1 any other failure, an incomplete install among them, 2 `--x` mixed with `--no-y`, 64 usage, 65 `~/.agents` is a symlink, 66 nothing to link, 70 skills not built, 78 configuration, 130 interrupted).
 
 Zeitwerk loads `lib/dot/agent/**`, so a file's path must match its constant, and a file defines one constant. `lib/dot-agent.rb` exists only so `require "dot-agent"` works.
 

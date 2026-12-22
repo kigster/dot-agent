@@ -32,6 +32,9 @@
 - Fix every install after a `kill -9` refusing with "already there and dota has no record of making it": each checkout is recorded before it is moved into place, and each source as soon as it is placed.
 - Fix Ctrl-Z suspending `dota`, and Ctrl-\\ killing it, when pressed while a question was being drawn. Ctrl-Z now ends the question, and Ctrl-\\ does nothing. Keys pasted behind an answer no longer answer the yes-or-no question after it.
 - Fix `create-worktree` and `setup-worktree` ending with status 141 and no message, on a busy machine or with a long list of worktrees. A worktree could be left without its `.env` and keys.
+- `dota install` and `dota refresh` exit 1 when an installer or a source failed, after installing everything else, and name what failed. They used to exit 0.
+- Fix source fetching: a command source does not run when `git init` fails, a missing git fails each source instead of the whole run, a filter that takes over a second fails its source instead of hanging, and a plugin's symlinks are installed as the files they lead to. `.git` is no longer copied into `plugins/`.
+- A run killed while it placed a source no longer leaves links or half-copied plugins that later runs refuse to touch.
 
 ## [1.0.1] - 2026-12-20
 

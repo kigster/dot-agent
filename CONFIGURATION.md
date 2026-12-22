@@ -198,7 +198,9 @@ A framework is a command that installs more than skills or plugins: a whole agen
 - **One or the other**, never both on one source.
 - **Leaving both out means portable.** Most sources are, so the vendor-locked source is the one that has to say so.
 - **Names are matched against the `agents:` block.** A source no configured agent would read is skipped and reported, and what it installed before is removed, because being for nobody here is a decision.
-- **A source that could not be fetched keeps what it installed.** A network that was down is not an instruction to uninstall anything.
+- **A source that could not be fetched keeps what it installed.** A network that was down is not an instruction to uninstall anything. The run installs everything else, then exits 1 and names the source.
+- **A filter gets one second per name.** A pattern that needs longer fails its source, instead of hanging the run.
+- **A symlink inside a plugin is installed as what it leads to**, and `.git` is left out. A link that leads out of the source fails it.
 
 ## `hooks:`
 

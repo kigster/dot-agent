@@ -150,6 +150,45 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     end
   end
 
+  # A link inside the repository would point somewhere else, or nowhere, from plugins/.
+  describe "a bundle that holds a symlink" do
+    let(:market) { marketplace(%w[quota]) }
+    let(:source) { { "name" => "market", "type" => "plugins", "repo" => market, "path" => "plugins" } }
+    let(:shared) { File.join(paths.plugins, "quota", "shared") }
+
+    before do
+      FileUtils.mkdir_p(File.join(market, "plugins", "shared"))
+      File.write(File.join(market, "plugins", "shared", "notes.md"), "notes")
+      File.symlink("../shared", File.join(market, "plugins", "quota", "shared"))
+      HermeticGit.commit_all(market)
+      sources.install
+    end
+
+    it("copies what it leads to") { expect(File.read(File.join(shared, "notes.md"))).to eq("notes") }
+    it { expect(File.symlink?(shared)).to be(false) }
+  end
+
+  describe "a plugin that is a whole repository" do
+    let(:source) { { "name" => "up", "type" => "plugin", "repo" => repo } }
+
+    before { sources.install }
+
+    it("leaves git's own files behind") { expect(children(File.join(paths.plugins, "up"))).to eq(%w[skills]) }
+  end
+
+  describe "a filter that takes too long to match" do
+    let(:skills) { ["#{"a" * 40}!", "beta"] }
+    let(:source) { super().merge("include_skills" => "/\\A(a+)+\\1\\z/") }
+
+    before do
+      stub_const("Dot::Agent::Sources::Pattern::TIMEOUT", 0.05)
+      sources.install
+    end
+
+    it { expect(output).to include("up: a filter took too long to match") }
+    it { expect { sources.complete!("install") }.to raise_error(Dot::Agent::Sources::Incomplete) }
+  end
+
   describe "a leftover that is no longer a symlink" do
     before do
       sources.install
