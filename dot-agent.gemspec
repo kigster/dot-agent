@@ -36,7 +36,7 @@ Gem::Specification.new do |spec|
     ls.readlines("\x0", chomp: true).select do |f|
       next false if f.match?(%r{\Aresources/skills/[^/]+/evals/})
 
-      f.start_with?("lib/", "exe/", "resources/", "vendor/merbmaid/") ||
+      f.start_with?("lib/", "exe/", "resources/", "vendor/merbmaid/", "vendor/gitleaks/") ||
         %w[README.md LICENSE.txt CHANGELOG.md docs/dota-explanation.adoc].include?(f)
     end
   end

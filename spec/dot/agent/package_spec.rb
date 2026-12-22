@@ -131,19 +131,19 @@ RSpec.describe "the packaged gem" do
   # @return [Array<String>] the files git tracks that belong in the gem, found without the gemspec
   def shippable
     tracked = IO.popen(%w[git ls-files -z], err: IO::NULL) { |ls| ls.readlines("\x0", chomp: true) }
-    tracked.select { it.start_with?("lib/", "exe/", "resources/", "vendor/merbmaid/") && !it.match?(%r{\Aresources/skills/[^/]+/evals/}) }
+    tracked.select { it.start_with?("lib/", "exe/", "resources/", "vendor/merbmaid/", "vendor/gitleaks/") && !it.match?(%r{\Aresources/skills/[^/]+/evals/}) }
   end
 
   it { is_expected.to include(*shippable) }
 
-  it("ships only the library, the executables, resources, merbmaid and the documents") do
-    expect(files).to all(match(%r{\A((lib|exe|resources|vendor/merbmaid)/.+|docs/dota-explanation\.adoc|README\.md|CHANGELOG\.md|LICENSE\.txt)\z}))
+  it("ships only the library, the executables, resources, what is vendored and the documents") do
+    expect(files).to all(match(%r{\A((lib|exe|resources|vendor/merbmaid|vendor/gitleaks)/.+|docs/dota-explanation\.adoc|README\.md|CHANGELOG\.md|LICENSE\.txt)\z}))
   end
 
   it { is_expected.to include("exe/dota", "exe/pr-review-labels", "resources/config/AGENTS.md", "resources/configuration.example.yml", "resources/configurations/ruby.yml") }
   it { expect(PackagedGem.specification.executables).to eq(%w[dota pr-review-labels]) }
 
-  it { is_expected.to include("docs/dota-explanation.adoc", "vendor/merbmaid/lib/merbmaid.rb", "vendor/merbmaid/LICENSE") }
+  it { is_expected.to include("docs/dota-explanation.adoc", "vendor/merbmaid/lib/merbmaid.rb", "vendor/merbmaid/LICENSE", "vendor/gitleaks/rules.json", "vendor/gitleaks/LICENSE") }
   it { is_expected.to include("resources/concept/1-set-up.mmd", "resources/concept/2-keep-in-step.mmd", "resources/concept/3-bring-your-skills.mmd") }
   it("ships the page the flowcharts go into") { is_expected.to include("resources/concept/mermaid.html.erb") }
 
@@ -228,7 +228,8 @@ RSpec.describe "the packaged gem" do
   end
 
   it "holds no private key or access token" do
-    expect(lines.select { it.last.match?(secret) }).to be_empty
+    # The rules that find a secret spell out how one begins.
+    expect(lines.reject { it.first == "vendor/gitleaks/rules.json" }.select { it.last.match?(secret) }).to be_empty
   end
 
   it "names the retired gem in no file name, file content or metadata field" do
