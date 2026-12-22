@@ -24,7 +24,8 @@ RSpec.describe Dot::Agent::Gather::ConfigurationText do
   describe "the shipped configuration" do
     let(:text) { File.read(Dot::Agent::Paths.default(env: {}).example_config) }
 
-    it("adds at the end of the list and changes nothing else") { expect(added).to eq("#{text}\n#{indented(2)}") }
+    # What follows the list, a comment about hooks, stays below what is added.
+    it("adds at the end of the list and changes nothing else") { expect(added.sub("\n#{indented(2)}", "")).to eq(text) }
   end
 
   {

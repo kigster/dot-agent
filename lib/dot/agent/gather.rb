@@ -12,13 +12,13 @@ module Dot
     # asked before the first file is written, so cancelling one changes nothing.
     #
     # @example
-    #   Dot::Agent::Gather.new(paths:, reporter:, prompt: TTY::Prompt.new).call(except: ["~/.codex/skills"])
+    #   Dot::Agent::Gather.new(paths:, reporter:, prompt: nil).call(except: ["~/.codex/skills"])
     class Gather
       # @param paths [Paths]
       # @param reporter [Reporter]
       # @param prompt [#ask, #yes?, nil] asks at a terminal; nil when there is none
       # @param runner [Sources::Runner] runs git
-      def initialize(paths:, reporter:, prompt:, runner: Sources::Runner.new)
+      def initialize(paths:, reporter:, prompt:, runner: Sources.runner)
         @paths = paths.with(profile: File.exist?(paths.profile) ? File.realpath(paths.profile) : paths.profile)
         @reporter = reporter
         @prompt = prompt

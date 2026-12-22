@@ -227,4 +227,64 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
       end
     end
   end
+
+  # Two different skills of one name, as somebody has them before dota.
+  #
+  # @return [void]
+  def write_two_skills
+    { "claude" => "One", "codex" => "Two" }.each do |agent, what|
+      FileUtils.mkdir_p(File.join(home, ".#{agent}/skills/tidy"))
+      File.write(File.join(home, ".#{agent}/skills/tidy/SKILL.md"), "---\nname: tidy\ndescription: #{what}\n---\n\n#{agent} does it its own way.\n")
+    end
+  end
+
+  describe "gather's question which skill to keep" do
+    let(:arguments) { %w[local gather] }
+
+    before do
+      write_two_skills
+      session.wait_for(/Which skill do you prefer to keep\?/)
+    end
+
+    { "Ctrl-D" => ["\x04"], "Ctrl-Z" => ["\x1A"], "b, then Ctrl-D" => %W[b \x04], "Ctrl-C" => ["\x03"] }.each do |name, keys|
+      it "copies nothing on #{name}", :aggregate_failures do
+        expect(session.press(*keys).finish.exitstatus).to eq(130)
+        expect(File).not_to exist(File.join(profile, "src/vendor"))
+        expect(HermeticGit.git(profile, "status", "--porcelain")).to be_empty
+      end
+    end
+
+    it "copies nothing when the terminal hangs up, and goes on waiting before that", :aggregate_failures do
+      session.press(*silent_keys)
+      expect(session).to be_running
+      expect(session.hang_up.finish).not_to be_success
+      expect(File).not_to exist(File.join(profile, "src/vendor"))
+    end
+  end
+
+  describe "gather's offer to commit" do
+    let(:arguments) { %w[local gather] }
+
+    before do
+      write_two_skills
+      File.write(File.join(profile, "draft.md"), "not ready\n")
+      session.wait_for(/Which skill do you prefer to keep\?/).press("b", "\r").wait_for(question)
+    end
+
+    { "Enter" => ["\r"], "y" => %W[y \r] }.each do |name, keys|
+      it "commits what it copied on #{name}, and nothing else", :aggregate_failures do
+        expect(session.press(*keys).finish.exitstatus).to eq(0)
+        expect(HermeticGit.git(bare, "show", "--name-only", "--format=", "main").lines(chomp: true))
+          .to contain_exactly("config/configuration.yml", "src/vendor/skills/codex/tidy/SKILL.md")
+      end
+    end
+
+    { "Ctrl-D" => ["\x04"], "y, then Ctrl-D" => %W[y \x04], "n" => %W[n \r] }.each do |name, keys|
+      it "commits nothing on #{name}, and prints the commands", :aggregate_failures do
+        expect(session.press(*keys).finish.exitstatus).to eq(0)
+        expect(session.seen).to include("to keep it, run:")
+        expect([log_of(profile), log_of(bare)]).to all(eq(["Seed the profile"]))
+      end
+    end
+  end
 end

@@ -71,7 +71,7 @@ module Dot
 
       # @param path [String] relative to the profile
       # @return [Boolean] whether `.gitignore` keeps it out of git
-      def ignored?(path) = git(*LITERAL, "check-ignore", "--quiet", "--", path).last.success?
+      def ignored?(path) = git("check-ignore", "--quiet", "--", path).last.success?
 
       # @return [Boolean] whether `origin` is set
       def origin? = git("remote", "get-url", "origin").last.success?
