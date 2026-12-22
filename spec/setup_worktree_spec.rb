@@ -2,6 +2,7 @@
 
 require "open3"
 require "tmpdir"
+require_relative "support/slow_git"
 
 # `resources/bin/setup-worktree` is a standalone shell executable, so it is tested the way
 # it is used: against throwaway git repositories with a real `git worktree add`
@@ -76,6 +77,17 @@ RSpec.describe "resources/bin/setup-worktree" do
     # a stale copy carried over from somewhere else.
     it "leaves a tracked .env.example alone, matching name notwithstanding" do
       expect(File.read(File.join(tree, ".env.example"))).to eq("TRACKED_SAMPLE=1\n")
+    end
+  end
+
+  describe "when git lists the worktrees slowly" do
+    subject(:status) { Open3.capture3({ "NO_COLOR" => "1", "PATH" => SlowGit.path(File.join(root, "slow")) }, script, tree).last }
+
+    its(:exitstatus) { is_expected.to eq(0) }
+
+    it "still copies the .env" do
+      status
+      expect(File.read(File.join(tree, ".env"))).to eq("SECRET=from-main\n")
     end
   end
 

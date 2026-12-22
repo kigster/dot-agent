@@ -2,6 +2,7 @@
 
 require "open3"
 require "tmpdir"
+require_relative "support/slow_git"
 
 module CreateWorktreeSpec
   # What one run of the script left behind: STDOUT, STDERR and the exit status.
@@ -163,24 +164,18 @@ RSpec.describe "resources/bin/create-worktree" do
       its(:exitstatus) { is_expected.to eq(1) }
     end
 
-    # One line at a time, as on a busy machine: a reader that left after the
-    # first worktree would end the script with a SIGPIPE and no message.
     context "when git lists the worktrees slowly" do
-      let(:git_env) { super().merge("PATH" => "#{File.join(root, "slow")}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}") }
+      let(:git_env) { super().merge("PATH" => SlowGit.path(File.join(root, "slow"))) }
 
-      before do
-        git(main, "worktree", "add", "-q", "-b", "other", File.join(root, "other"))
-        FileUtils.mkdir_p(File.join(root, "slow"))
-        File.write(File.join(root, "slow", "git"), <<~SH)
-          #!/usr/bin/env bash
-          [[ "$1 $2" == "worktree list" ]] || exec #{HermeticGit::GIT} "$@"
-          #{HermeticGit::GIT} "$@" | while IFS= read -r line; do printf '%s\\n' "$line" || exit 141; sleep 0.05; done
-        SH
-        File.chmod(0o755, File.join(root, "slow", "git"))
-      end
+      before { git(main, "worktree", "add", "-q", "-b", "other", File.join(root, "other")) }
 
       its(:exitstatus) { is_expected.to eq(0) }
       its(:out) { is_expected.to eq("#{worktree}\n") }
+
+      it "still seeds the worktree" do
+        result
+        expect(File.read(File.join(worktree, ".env"))).to eq("SECRET=from-main\n")
+      end
     end
   end
 
