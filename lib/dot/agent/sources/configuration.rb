@@ -33,6 +33,9 @@ module Dot
           raise ConfigError, "the top level is a #{document.class.name.downcase}, not a mapping of keys" unless document.is_a?(Hash)
 
           check_keys(document)
+          fault = JsonValue.faults(document).first
+          raise ConfigError, fault if fault
+
           @sources = document.fetch("sources", []).map { Source.from_yaml(it) }
           twice = sources.map { it.name.downcase }.tally.select { |_, count| count > 1 }.keys
           # Two sources one name apart only in case would share one staging

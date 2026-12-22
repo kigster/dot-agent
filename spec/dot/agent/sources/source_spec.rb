@@ -90,6 +90,8 @@ RSpec.describe Dot::Agent::Sources::Source do
     "an agent that is blank" => [{ "agents" => [" "] }, 'without white space or `/`, got " "'],
     "one agent named twice" => [{ "agents" => %w[a b b] }, "agents names b more than once"],
     "a repo that is not an address" => [{ "repo" => 5 }, "repo: must be the address of a git repository, got 5"],
+    "agents: with nothing after it" => [{ "agents" => nil }, "agents has nothing after it; give it a list of names, or drop the key"],
+    "adopt: with nothing after it" => [{ "type" => "plugins", "adopt" => nil }, "adopt: has nothing after it; give it a list, or drop the key"],
     "an empty agents list" => [{ "agents" => [] }, "leave it out to mean every agent"],
     "a command with nothing to run" => [{ "type" => "command", "repo" => nil }, "needs an `install:`"],
     "a command that names a repo" => [{ "type" => "command", "install" => "true" }, "would be ignored"],

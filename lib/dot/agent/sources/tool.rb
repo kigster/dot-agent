@@ -46,6 +46,7 @@ module Dot
           Vocabulary.reject_unknown_keys(hash, Vocabulary::TOOL_KEYS, "#{name}: keys nothing reads")
           %w[installer exists update].each do |key|
             next if !hash.key?(key) || Vocabulary.line?(hash[key])
+            raise ConfigError, "#{name}: #{key}: has nothing after it; give it a command line, or drop the key" if hash[key].nil?
 
             raise ConfigError, "#{name}: #{key}: must be a command line, got #{hash[key].inspect}"
           end

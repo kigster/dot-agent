@@ -10,16 +10,16 @@ class ConfigurationSamples
   # What a person, a bad edit or YAML itself may put under any key.
   VALUES = [
     nil, true, false, 0, -1, 1, 5.0, 1.5, 86_401, 1e30, Float::NAN, Float::INFINITY,
-    "", " ", "\n", "\u00a0", "\u2028", "\ufeff", "\u0000", "a", " a ", "a b", "a\n", "a\nb", "a\u0000", "a\u0085", "a\u007f", "é", "A",
+    "", " ", "\n", "\u00a0", "\u2028", "\ufeff", "\u0000", "\xFF".b, "é".b, "a".b, "a", " a ", "a b", "a\n", "a\nb", "a\u0000", "a\u0085", "a\u007f", "é", "A",
     "a/b", "../a", ".", "a/..", "src/a", "src/../a", "src/a\n", "src/hooks/a", "/a", "a\\b", "manifest.json", "Manifest.JSON",
     "/a/", "/a/i", "/a/q", "//", "(", "/(/", "\\p{Nope}", "*", "a|*", "\\Aa", "Bash|Edit", "Edit, Write", "^(?!a)",
     "skills", "plugin", "plugins", "command", "framework", "http", "mcp_tool", "prompt", "agent", "bash", "powershell", "block", "continue",
-    [], [nil], [1], [true], [Float::NAN], [""], [" a"], ["a b"], ["a"], %w[a a], %w[a A], ["skills"], %w[skills plugins], %w[skills skills], [["a"]], [{}],
-    {}, { "a" => "b" }, { "a" => 1 }, { "a" => Float::NAN }, { "a" => { "b" => [Float::INFINITY] } }, { 1 => "b" }, { "a" => { 1 => "b" } }, { nil => 1 }, { "name" => "a" }
+    [], [nil], [1], [true], [Float::NAN], [""], [" a"], ["a b"], ["a"], %w[a a], %w[a A], ["skills"], %w[skills plugins], %w[skills skills], [["a"]], [{}], ["\xFF".b],
+    {}, { "a" => "b" }, { "a" => 1 }, { "a" => Float::NAN }, { "a" => { "b" => [Float::INFINITY] } }, { 1 => "b" }, { "a" => { 1 => "b" } }, { nil => 1 }, { "\xFF".b => 1 }, { "name" => "a" }
   ].freeze
 
   # Keys no JSON file has, and one that is a typo.
-  ODD_KEYS = [1, true, nil, "bogus"].freeze
+  ODD_KEYS = [1, true, nil, "bogus", "\xFF".b].freeze
 
   # One valid entry for every way a block can be used.
   TOOLS = [{ "name" => "a" }].freeze
@@ -51,6 +51,10 @@ class ConfigurationSamples
   # @return [Array<String>] keys the schema has and {FITTING} does not, which {#each} would then try with fewer values
   def unfitted = (%w[tool source toolHook hook].flat_map { keys(it) } + %w[matcher hooks]).uniq - FITTING.keys
 
+  # @param definition [String] a name under `$defs`
+  # @return [Array<String>] every key the object may have in some branch of it
+  def keys(definition) = collect(schema.dig("$defs", definition)).uniq
+
   # @yieldparam configuration [Object]
   # @return [Enumerator] without a block
   def each(&)
@@ -81,7 +85,9 @@ class ConfigurationSamples
       yield({ "hooks" => { "Stop" => value } })
       yield({ "hooks" => { value => FITTING["hooks"] } })
     end
-    schema.dig("properties", "hooks", "properties").each_key { |event| yield({ "hooks" => { event => [{ "hooks" => [HANDLERS.first] }] } }) }
+    schema.dig("properties", "hooks", "properties").each_key do |event|
+      [{}, FITTING.slice("if")].each { |filter| yield({ "hooks" => { event => [{ "hooks" => [HANDLERS.first.merge(filter)] }] } }) }
+    end
   end
 
   # Entries that are fine alone and not beside each other.
@@ -111,10 +117,6 @@ class ConfigurationSamples
       200.times { yield entry.merge(Array.new(2) { [keys.sample(random:), VALUES.sample(random:)] }.to_h) }
     end
   end
-
-  # @param definition [String] a name under `$defs`
-  # @return [Array<String>] every key the object may have in some branch of it
-  def keys(definition) = collect(schema.dig("$defs", definition)).uniq
 
   # @param node [Hash] a schema of the same object
   # @return [Array<String>]

@@ -134,6 +134,7 @@ module Dot
           return nil unless hash.key?(key)
 
           value = hash[key]
+          raise ConfigError, "#{name}: #{key} has nothing after it; give it a list of names, or drop the key to mean every agent" if value.nil?
           raise ConfigError, "#{name}: #{key} must be a list of names, got #{value.inspect}" unless value.is_a?(Array)
           raise ConfigError, "#{name}: #{key} is empty — leave it out to mean every agent" if value.empty?
 
@@ -246,6 +247,7 @@ module Dot
           raise ConfigError, "#{name}: `adopt:` means nothing on a type: #{type} source, which only ever installs skills" unless Vocabulary::ADOPTERS.include?(type)
 
           list = hash["adopt"]
+          raise ConfigError, "#{name}: adopt: has nothing after it; give it a list, or drop the key to mean both" if list.nil?
           raise ConfigError, "#{name}: adopt: must be a list of #{Vocabulary::ADOPTABLE.join(" and ")}, got #{list.inspect}" unless list.is_a?(Array)
 
           unknown = list - Vocabulary::ADOPTABLE

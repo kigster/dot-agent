@@ -10,7 +10,8 @@ require_relative "../../../support/configuration_samples"
 RSpec.describe "the two validators of a configuration" do # rubocop:disable RSpec/DescribeClass
   let(:schema_path) { File.expand_path("../../../../resources/configuration.schema.json", __dir__) }
   let(:schema) { Dot::Agent::ConfigurationSchema.new(schema_path) }
-  let(:samples) { ConfigurationSamples.new(JSON.parse(File.read(schema_path))) }
+  let(:schema_document) { JSON.parse(File.read(schema_path)) }
+  let(:samples) { ConfigurationSamples.new(schema_document) }
 
   # @yield a check
   # @return [Symbol, String] :accepted, :refused, or what it raised that is no answer
@@ -34,6 +35,19 @@ RSpec.describe "the two validators of a configuration" do # rubocop:disable RSpe
     end
   end
 
+  # The samples take their keys from the schema, so one that only Ruby knows would never be tried.
+  describe "the keys each of them knows" do
+    let(:words) { Dot::Agent::Sources::Vocabulary }
+    let(:hook_words) { Dot::Agent::Hooks::Vocabulary }
+
+    it { expect(samples.keys("tool")).to match_array(words::TOOL_KEYS) }
+    it { expect(samples.keys("source")).to match_array(words::SOURCE_KEYS) }
+    it { expect(schema_document["properties"].keys).to match_array(words::TOP_LEVEL_KEYS) }
+    it { expect(schema_document.dig("$defs", "hookGroups", "items", "properties").keys).to match_array(hook_words::GROUP_KEYS) }
+    it { expect(samples.keys("toolHook")).to match_array(hook_words::TYPES.values.flat_map(&:keys) | hook_words::COMMON_KEYS) }
+    it { expect(samples.keys("hook")).to match_array(samples.keys("toolHook") - ["if"]) }
+  end
+
   it("knows a value that fits every key of the schema") { expect(samples.unfitted).to be_empty }
 
   describe "on a file" do
@@ -48,6 +62,7 @@ RSpec.describe "the two validators of a configuration" do # rubocop:disable RSpe
       "the word false" => ["false\n", :refused],
       "a number that is none" => ["agents: [.nan]\n", :refused],
       "a block somebody emptied" => ["agents:\nsources: []\n", :refused],
+      "bytes that are no text" => ["agents: [{name: a, installer: !!binary \"/w==\"}]\n", :refused],
       "a date" => ["agents: [2026-12-21]\n", :refused],
       "a symbol" => ["agents: [:a]\n", :refused],
       "an alias" => ["agents: &a [{name: b}]\nexecutables: *a\n", :refused],
