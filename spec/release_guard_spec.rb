@@ -18,6 +18,7 @@ RSpec.describe ReleaseGuard do
   let(:work) { File.join(root, "work") }
   let(:other) { File.join(root, "other") }
   let(:version) { "1.0.0" }
+  let(:changelog) { "## [Unreleased]\n\n## [1.0.0] - 2026-12-20\n" }
   let(:git) { described_class::Git.new(repository: work, environment: HermeticGit::ENVIRONMENT) }
   let(:checks) { described_class::Checks.new(git:, version:) }
 
@@ -37,6 +38,7 @@ RSpec.describe ReleaseGuard do
     run_git(origin, "init", "-q", "--bare", "-b", "main")
     run_git(work, "init", "-q", "-b", "main")
     File.write(File.join(work, "README.md"), "dot-agent\n")
+    File.write(File.join(work, "CHANGELOG.md"), changelog)
     HermeticGit.commit_all(work)
     run_git(work, "remote", "add", "origin", origin)
     run_git(work, "push", "-q", "-u", "origin", "main")
@@ -62,7 +64,7 @@ RSpec.describe ReleaseGuard do
     subject(:problems) { checks.problems }
 
     it { is_expected.to be_empty }
-    it { expect(checks.results.size).to eq(8) }
+    it { expect(checks.results.size).to eq(9) }
   end
 
   describe "an unclean working tree" do
@@ -84,6 +86,33 @@ RSpec.describe ReleaseGuard do
       before { 7.times { File.write(File.join(work, "f#{it}.txt"), "x\n") } }
 
       it { is_expected.to contain_exactly(a_string_matching(/and 2 more/)) }
+    end
+  end
+
+  describe "a changelog without the version" do
+    subject(:problems) { checks.problems }
+
+    {
+      "only unreleased changes" => "## [Unreleased]\n\n- Fix 1.0.0\n",
+      "a version that starts the same" => "## [1.0.01]\n\n## [1.0.0.pre]\n",
+      "a version its dots would match" => "## [1x0x0] - 2026-12-20\n",
+      "the version in the text only" => "## [Unreleased]\n\nSee ## [1.0.0] - 2026-12-20\n"
+    }.each do |what, text|
+      context "with #{what}" do
+        let(:changelog) { text }
+
+        it { is_expected.to contain_exactly(a_string_matching(/CHANGELOG\.md has no heading for 1\.0\.0: rename \[Unreleased\]/)) }
+      end
+    end
+
+    context "with no changelog at all" do
+      before do
+        run_git(work, "rm", "-q", "CHANGELOG.md")
+        HermeticGit.commit_all(work)
+        run_git(work, "push", "-q", "origin", "main")
+      end
+
+      it { is_expected.to contain_exactly("HEAD has no CHANGELOG.md") }
     end
   end
 
@@ -173,6 +202,7 @@ RSpec.describe ReleaseGuard do
     subject(:problems) { checks.problems }
 
     let(:version) { "1.0" }
+    let(:changelog) { "## [1.0]\n" }
 
     it { is_expected.to contain_exactly(a_string_matching(/"1\.0" is not MAJOR\.MINOR\.PATCH/)) }
   end
@@ -364,7 +394,7 @@ RSpec.describe ReleaseGuard do
 
       it "lists every check as ok" do
         status
-        expect(stderr.string.lines.count { it.start_with?("  ok") }).to eq(8)
+        expect(stderr.string.lines.count { it.start_with?("  ok") }).to eq(9)
       end
     end
 
