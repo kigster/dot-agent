@@ -2,9 +2,11 @@
   The page of `dota concept mermaid`. `charts` holds Concept::Flowchart values
   whose title and source are already escaped.
 
-  Mermaid is one exact version, and the browser refuses any other bytes. To move
-  to another version, change both numbers in the address and compute the hash
-  from the npm package, then compare it with what the address serves:
+  Mermaid is one exact version, and the browser refuses any other bytes. It is the
+  classic single-file build, which loads nothing later, so the one hash covers all
+  of it. The ES module build fetches a file per diagram type that no hash covers.
+  To move to another version, change it in the address and compute the hash from
+  the npm package, then compare it with what the address serves:
     openssl dgst -sha384 -binary package/dist/mermaid.min.js | base64
 
   The font is files/barlow-condensed-latin-600-normal.woff2 of
@@ -174,10 +176,21 @@ code, pre { font: 0.9375rem/1.5 ui-monospace, monospace; }
   background: var(--panel);
 }
 
-.drawing { padding: 1.5rem; }
+/* Mermaid draws with these variables, so a chart follows the page's colours without being drawn again. */
+.drawing {
+  padding: 1.5rem;
+  --mermaid-background: var(--panel);
+  --mermaid-mainBkg: var(--panel);
+  --mermaid-nodeBorder: var(--edge);
+  --mermaid-nodeTextColor: var(--ink);
+  --mermaid-lineColor: var(--edge);
+  --mermaid-edgeLabelBackground: var(--panel);
+  --mermaid-flowchartEdgeLabelColor: var(--ink);
+}
+
 .drawing svg { display: block; margin-inline: auto; }
-.drawing .node rect { fill: var(--panel) !important; stroke: var(--edge) !important; filter: none !important; }
-.drawing .node.command rect { fill: var(--command) !important; }
+.drawing .node.command rect { fill: var(--command); }
+.drawing .edgeLabel rect { stroke: none; }
 
 pre { margin: 0.75rem 0 0; padding: 1rem 1.25rem; }
 details { margin-top: 0.75rem; }
@@ -203,55 +216,40 @@ summary { width: fit-content; cursor: pointer; color: var(--quiet); }
 <% end -%>
 </main>
 <script>
-const darkness = matchMedia("(prefers-color-scheme: dark)");
 const say = (text) => { document.getElementById("status").textContent = text; };
 
-// Mermaid derives colours from these, so it needs their values, not their names.
-function theme() {
-  const styles = getComputedStyle(document.documentElement);
-  const color = (name) => styles.getPropertyValue(`--${name}`).trim();
-  return {
-    darkMode: darkness.matches, background: color("panel"), textColor: color("ink"), lineColor: color("edge"),
-    primaryColor: color("panel"), primaryTextColor: color("ink"), primaryBorderColor: color("edge"),
-    edgeLabelBackground: color("panel"), fontFamily: "system-ui, sans-serif", fontSize: "16px",
-  };
+async function draw(section, id) {
+  const drawing = section.querySelector(".drawing");
+  const { svg, bindFunctions, warnings } = await mermaid.render(id, section.querySelector("pre").textContent);
+  for (const warning of warnings) console.warn(warning.message);
+
+  drawing.innerHTML = svg;
+  bindFunctions?.(drawing);
+  drawing.querySelector("svg").setAttribute("aria-labelledby", section.querySelector("h2").id);
+  for (const node of drawing.querySelectorAll(".node")) {
+    node.classList.toggle("command", node.textContent.trim().startsWith("dota "));
+  }
+  drawing.hidden = false;
+  section.querySelector("details").open = false;
 }
 
-async function draw() {
+async function loaded() {
   mermaid.initialize({
-    startOnLoad: false, suppressErrorRendering: true, securityLevel: "strict", theme: "base", themeVariables: theme(),
-    flowchart: { useMaxWidth: false, wrappingWidth: 220 }, // no command breaks in two
+    startOnLoad: false, theme: "base", fontFamily: "system-ui, sans-serif",
+    flowchart: { useMaxWidth: false, wrappingWidth: 220 }, // full size, and no command breaks in two
   });
   const failures = [];
   for (const [index, section] of document.querySelectorAll("section").entries()) {
-    const drawing = section.querySelector(".drawing");
-    const details = section.querySelector("details");
-    const first = drawing.hidden;
     try {
-      const { svg } = await mermaid.render(`drawing-${index + 1}`, section.querySelector("pre").textContent);
-      drawing.innerHTML = svg;
-      for (const node of drawing.querySelectorAll(".node")) {
-        node.classList.toggle("command", node.textContent.trim().startsWith("dota "));
-      }
-      drawing.hidden = false;
-      if (first) details.open = false;
+      await draw(section, `drawing-${index + 1}`);
     } catch (error) {
-      drawing.hidden = true;
-      details.open = true;
-      failures.push(section.querySelector("h2").textContent);
       console.error(error);
+      failures.push(`${section.querySelector("h2").textContent}: ${error.shortMessage ?? error.message}`);
     }
   }
   say(failures.length === 0
     ? "Filled boxes are commands you type. The other boxes are what happens around them."
-    : `Mermaid could not draw these charts, so you see their source: ${failures.join("; ")}. The browser console says why.`);
-}
-
-let drawn = Promise.resolve();
-function loaded() {
-  const redraw = () => { drawn = drawn.then(draw); };
-  redraw();
-  darkness.addEventListener("change", redraw);
+    : `Mermaid could not draw these charts, so you see their source. ${failures.join("; ")}`);
 }
 
 function notLoaded() {
@@ -260,6 +258,6 @@ function notLoaded() {
     "in the terminal.");
 }
 </script>
-<script src="https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js" integrity="sha384-z0cuOi4jvuyyFKlaE/uufTDT1IuX+FasUgwIYWcQpTQbzihEruzZs4waB7YMxREO" crossorigin="anonymous" onload="loaded()" onerror="notLoaded()"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js" integrity="sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F" crossorigin="anonymous" onload="loaded()" onerror="notLoaded()"></script>
 </body>
 </html>

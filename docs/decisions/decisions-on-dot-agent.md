@@ -24,7 +24,7 @@
   - `examples`: print `configuration.example.yml`.
   - `checkout REPO`: clone the private profile repository into the profile directory.
   - `configure`: write the profile's `config/configuration.yml` from the shipped one, block by block; `--edit` opens it in an editor and validates it.
-  - `concept mermaid`: open the flowcharts of `concept show` in the browser. The page is a template in the gem; only the charts are inserted at run time. It loads one exact Mermaid version from a CDN, checked by its hash, because the script is several megabytes. Without it the page shows each chart's source.
+  - `concept mermaid`: open the flowcharts of `concept show` in the browser. The page is a template in the gem; only the charts are inserted at run time. It needs the internet: it loads one exact version of Mermaid 13 from a CDN, because the script is megabytes. It takes the classic single-file build, which loads nothing later, so one hash covers all of it; the ES module build fetches files no hash covers. Without it the page shows each chart's source.
   - `config validate [FILE]`: check that file (default: the profile's) against `configuration.schema.json` and the installer's own checks.
 - Flags name their action: `--overwrite` replaces what is in `~/.agents` and repoints links aimed elsewhere; `--refetch` fetches every source again, atomically. There is no `--force`. `-n` / `--dry-run` works on every command that changes the profile, the configuration or what is installed; `concept` commands that open a file in the temporary directory have no such flag.
 - `install` installs no executable on its own: `openlanes` and `agent-lock` are ordinary `executables:` entries in the profile.
