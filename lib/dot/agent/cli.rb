@@ -43,6 +43,7 @@ module Dot
         local.register "push", Local::Push, aliases: ["p"]
         local.register "pull", Local::Pull
         local.register "clone", Local::Clone, aliases: ["l"]
+        local.register "remove", Local::Remove, aliases: ["r"]
       end
       register "install", Install
       register "refresh", Refresh

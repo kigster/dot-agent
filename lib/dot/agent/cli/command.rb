@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "tty-prompt"
+
 module Dot
   module Agent
     module CLI
@@ -43,6 +45,9 @@ module Dot
 
         # @return [Reporter] progress lines on this command's error stream
         def reporter = Reporter.new(err:)
+
+        # @return [TTY::Prompt, nil] a prompt when a person is at the terminal
+        def prompt = ($stdin.tty? ? ::TTY::Prompt.new(input: $stdin, output: err, interrupt: :signal) : nil)
       end
     end
   end

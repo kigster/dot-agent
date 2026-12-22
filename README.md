@@ -89,6 +89,7 @@ dota install
 | `dota local push`                        | Push the profile's commits to `origin`. Alias `p`                                                              |
 | `dota local pull`                        | Fast-forward the profile to `origin`; stops when it has local changes                                          |
 | `dota local clone REPO`                  | Clone your private profile repository into the profile directory. Alias `l`                                    |
+| `dota local remove`                      | Remove what `dota` installed on this machine, its links and the local profile. Alias `r`                       |
 | `dota install`                           | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude`  |
 | `dota refresh`                           | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                    |
 | `dota list`                              | Show every source, how it is narrowed, and what it installed                                                   |
@@ -236,6 +237,18 @@ dota local pull                    # on another machine: fast-forward the profil
 - `pull` never merges or rebases, whatever your git configuration says. It stops when the profile has changes that are not committed, untracked files included, when `origin` adds a file that is ignored here (such as `.env`), or when both sides have commits; then it prints the `git pull --rebase` to run.
 - Each works on the profile's own repository only: it refuses when git would use another one, and ignores `GIT_DIR` and the like.
 - Each takes `-n`, which reaches no network and changes nothing. A refusal, or a git failure, exits 78 and names the command to run.
+
+### Leaving
+
+```bash
+dota local remove -n   # list what would be removed; change nothing
+dota local remove      # list it, ask, then remove it
+dota local remove -y   # without asking
+```
+
+- It removes the files `dota` copied into `~/.agents` and the links it made, then the local profile. A file you edited or added is kept and reported.
+- It refuses, with exit status 78, while the profile holds anything its remote does not: changes, commits, a stash, another git repository, or a file git ignores. Old configurations `dota configure` moved aside are the exception: the list names them, and they go with the profile.
+- It never touches the repository on GitHub, the coding agents, the executables, or the backups in `~/.agents/.backups`. It leaves the fetched sources in `~/.local/share/dot-agent` and says so.
 
 A profile holds:
 
