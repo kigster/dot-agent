@@ -168,9 +168,10 @@ module Dot
         # change the answer.
         raise ConfigError, "#{file.label}: `#{kind} #{verb}` runs installers, which --no-executables forbids" if verb && !executables
 
-        selected = narrow(kind, file.load.tools(kind), names)
-        return if selected.nil?
+        configuration = file.load
+        return nothing_listed(kind, configuration) if configuration.tools(kind).empty?
 
+        selected = narrow(kind, configuration.tools(kind), names)
         toolbox = Toolbox.new(reporter:, runner:, dry_run:, reinstall:)
         toolbox.runnable!(kind, selected, verb) if verb && names.any?
         verb == "update" ? toolbox.update(kind, selected) : toolbox.reconcile(kind, selected, installing: verb == "install")
@@ -236,17 +237,32 @@ module Dot
       # @return [Paths]
       def resolved = paths.with(**%i[work resources profile].to_h { [it, SafePath.real(paths.public_send(it))] })
 
+      # What to do about an empty block. Only a manual selection asks about
+      # the executables one by one.
+      #
+      # @return [Hash{String => Array(String, String)}] kind => what it lists, and the command that asks about them
+      ASKING = { "agents" => ["coding agents", "`dota configure` asks which ones you use"],
+                 "executables" => ["executables", "`dota configure --flow manual` asks about each one"] }.freeze
+      private_constant :ASKING
+
+      # Says that there is nothing to report, install or update, and what to do.
+      #
+      # @param kind [String]
+      # @param configuration [Configuration]
+      # @return [void]
+      def nothing_listed(kind, configuration)
+        what, command = ASKING.fetch(kind)
+        reporter.say
+        reporter.note(configuration.block?(kind) ? "no #{what} are listed yet in #{file.label}" : "#{file.label} has no #{kind}: block")
+        reporter.note("#{command}, and `dota configure --edit` opens the file")
+      end
+
       # @param kind [String]
       # @param tools [Array<Tool>]
       # @param names [Array<String>]
-      # @return [Array<Tool>, nil] nil when the block is empty, which is said
+      # @return [Array<Tool>]
       # @raise [ConfigError] for a name the block does not list
       def narrow(kind, tools, names)
-        if tools.empty?
-          reporter.say
-          reporter.note("no #{kind}: block in #{file.label}")
-          return nil
-        end
         return tools if names.empty?
 
         unknown = names - tools.map(&:name)
