@@ -164,7 +164,7 @@ RSpec.describe Dot::Agent::Concept do
       end
 
       it "leaves nothing behind" do
-        expect { mermaid }.to raise_error(SystemCallError)
+        expect { mermaid }.to raise_error(Dot::Agent::Error, /mermaid\.html\.erb.*reinstall dot-agent/)
         expect(Dir.children(scratch)).to eq(["concept"])
       end
     end

@@ -16,9 +16,12 @@ module Dot
         end
 
         # @return [String] the page; titles and sources are escaped before the template sees them
+        # @raise [Error] when the template cannot be read
         def html
           charts = flowcharts.map { it.with(title: ERB::Util.html_escape(it.title), source: ERB::Util.html_escape(it.source)) }
           ERB.new(File.read(template, encoding: Encoding::UTF_8), trim_mode: "-").result_with_hash(charts:)
+        rescue SystemCallError => e
+          raise Error, "cannot read #{template} (#{e.message}); reinstall dot-agent"
         end
 
         private
