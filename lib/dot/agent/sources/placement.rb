@@ -109,7 +109,7 @@ module Dot
         def holds_anything?(checkout)
           case checkout.source.type
           when "skills" then fanout.find(checkout.content_dir).any?
-          when "plugin" then (Dir.children(checkout.content_dir) - [".git"]).any?
+          when "plugin" then (Dir.children(checkout.content_dir) - %w[.git .gitkeep .DS_Store]).any?
           when "plugins" then bundles.found(checkout.content_dir).any?
           else fanout.find(checkout.skills_root).any? || bundles.found(checkout.plugins_root).any?
           end
@@ -118,13 +118,14 @@ module Dot
         # What it installed before is pruned all the same: the skills it linked
         # to are gone. A `local:` folder nobody has put anything in yet is no
         # mistake: the profile starts with empty ones, and every shipped
-        # configuration names them.
+        # configuration names them. Hidden files in it do not count: a
+        # `.gitkeep`, or what Finder leaves.
         #
         # @param checkout [Checkout]
         # @return [void]
         def report_empty(checkout)
           source = checkout.source
-          return reporter.note("#{source.name}: #{source.local} is empty") if source.local && (Dir.children(checkout.content_dir) - [".gitkeep"]).empty?
+          return reporter.note("#{source.name}: #{source.local} is empty") if source.local && Dir.children(checkout.content_dir).all? { it.start_with?(".") }
 
           what = { "skills" => "no SKILL.md found", "plugin" => "nothing found", "plugins" => "no plugin found" }.fetch(source.type, "no skill or plugin found")
           reporter.bad("#{source.name}: #{what} anywhere under #{source.local || source.path || "."}")

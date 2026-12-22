@@ -44,6 +44,7 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
   # Every ✗ fails the run, whatever kind of source printed it.
   {
     "a filter of a local source takes too long" => ["  - name: slow\n    type: skills\n    local: src/skills\n    include_skills: /\\A(a+)+\\1\\z/\n", "sources: slow"],
+    "a filter of the bundled source takes too long" => ["  - name: slow\n    type: skills\n    bundled: true\n    include_skills: /\\A([a-z-]+)+\\1!\\z/\n", "sources: slow"],
     "a local source holds no skill" => ["  - name: empty\n    type: skills\n    local: src/plugins\n", "sources: empty"],
     "a local source holds no plugin" => ["  - name: empty\n    type: plugins\n    local: src/plugins\n", "sources: empty"],
     "two skills have one name" => ["  - name: twice\n    type: skills\n    local: src/twice\n", "sources: twice"]
@@ -74,6 +75,12 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
 
     it { is_expected.to have_exit_status(0) }
     it { is_expected.to have_output(%r{· mine-later: src/skills is empty}) }
+
+    describe "and Finder has opened it" do
+      let(:existing) { super().merge(".config/dot-agent/profile/src/skills/.DS_Store" => "x") }
+
+      it { is_expected.to have_exit_status(0) }
+    end
   end
 
   describe "when a filter leaves nothing of a source" do

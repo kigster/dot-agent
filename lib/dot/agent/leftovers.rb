@@ -18,16 +18,16 @@ module Dot
       def aside(scratch) = "#{scratch}-replaced"
 
       # Puts back a copy that was set aside when nothing took its place, then
-      # removes every other leftover whose run is over.
+      # removes every other leftover. Those of a run still going stay as they are.
       #
       # @param dir [String]
       # @return [void]
       def settle(dir)
         return if File.symlink?(dir) || !File.directory?(dir)
 
-        found = Dir.children(dir).filter_map { NAME.match(it) }
+        found = Dir.children(dir).filter_map { NAME.match(it) }.reject { running?(it[:pid].to_i) }
         found.each { put_back(dir, it) if it[:replaced] }
-        FileUtils.rm_rf(found.reject { running?(it[:pid].to_i) }.map { File.join(dir, it[0]) })
+        FileUtils.rm_rf(found.map { File.join(dir, it[0]) })
       end
 
       # @param dir [String]
