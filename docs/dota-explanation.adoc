@@ -83,10 +83,10 @@ dota local pull
 dota install
 ----
 
-## Further Reading
-
 == Leaving
 
 `dota local remove` removes what dota installed, its links and the local profile. It lists everything and asks first, and keeps every file you edited.
+
+## Further Reading
 
 Read more at https://github.com/kigster/dot-agent[the project page].
