@@ -114,7 +114,7 @@ eval "$(dota completion bash)"   # ~/.bashrc
 ```bash
 dota concept show                # the whole flow, as boxes and arrows
 dota concept mermaid             # the same flowcharts, in your browser
-dota concept explain             # what a profile is and what each step does, in words, at most 95 columns wide
+dota concept explain             # the idea and the whole flow, in words, at most 95 columns wide
 dota concept explain --less      # in less
 dota concept explain --markdown  # in your default Markdown application
 dota concept explain --pdf       # in your default PDF viewer

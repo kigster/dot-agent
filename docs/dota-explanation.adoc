@@ -1,57 +1,210 @@
 = How dota works
 
-`dota` builds the agentic environment of a machine from one personal *profile*.
-You run it; your coding agents read what it installed.
+You write down once, in a private git repository, what your coding agents should have.
+`dota` installs it on every machine you use, for the agents you use.
+That repository is called your _profile_.
 
-== The profile
+You run `dota`. Your coding agents never do: they read the files it installed.
 
-A profile is a private git repository. It holds:
+== The problem
 
-* `config/configuration.yml`, which lists the coding agents, executables, skills and plugins you want.
-* `config/AGENTS.md`, your own instructions, added to the generic ones the gem ships.
-* `context/`, files every agent may read.
+Claude Code, Codex, Amp and opencode want the same things from you: instructions, and skills that teach them how you work.
+Each looks for its instructions in a different file, and they do not all look for skills in the same folder.
+So you make copies.
 
-It lives in `~/.config/dot-agent/profile`. Fetch it on another machine with `dota local clone REPO`, run `dota install`, and that machine matches.
+The copies drift apart.
+You correct a rule for one agent, and the others keep the old one.
+You update a skill on the laptop, and the desktop keeps the old version.
+A year later you cannot say where a skill came from, or whether you edited it.
 
-== The four steps
+With `dota` there is one copy to edit, in the profile.
+The files your agents read are made from it, and can be made again.
 
-=== Generate
+== Your profile
 
-`dota local generate` creates the profile and publishes it as a private repository, `dot-agent-$USER` unless you name another. It writes no configuration.
+The profile is a folder, `~/.config/dot-agent/profile`, and a git repository.
+You edit these parts of it:
 
-=== Configure
+* `config/configuration.yml` lists what to install: the coding agents, other command-line tools, and the _sources_ of your skills and plugins. A source is usually a git repository, and you can take all of it or only the skills you name.
+* `config/AGENTS.md` holds your own instructions. They are added to the general ones that come with `dota`.
+* `context/` holds files any agent may read, such as who you are and how you like to work.
+* `src/skills/` and `src/plugins/` hold the skills and plugins you write yourself.
 
-`dota configure` writes the configuration, asking about each block of the one the gem ships.
+It is private because it is about you: your habits, your projects, the tools you use.
+On GitHub, `dota` only ever creates it as a private repository.
+Even so, keep passwords and keys out of it.
 
-=== Install
-
-`dota install` installs the agents and executables you listed and copies the skills and plugins into `~/.agents`.
-It then links every agent's instructions file to `~/.agents/AGENTS.md`.
-
-=== Refresh
-
-`dota refresh` pulls every source and updates the skills and plugins in `~/.agents`. It runs no installers.
-
-== A first machine
+== Set up the first machine
 
 [source,bash]
 ----
-dota local generate
-dota configure
+dota local generate      # create your profile
+dota configure           # choose what to install
+dota install --dry-run   # see what would happen
+dota install             # do it
+----
+
+`dota local generate` creates the profile folder and publishes it to your GitHub account as `dot-agent-$USER`.
+It needs the GitHub CLI, `gh`, signed in. To use another git server, give it the address of an empty repository.
+
+`dota configure` asks what you want and which agents you use, then writes `config/configuration.yml`.
+
+`dota install` is the command that changes your machine. It works in this order:
+
+. It runs the installer of each agent and tool on your list that is missing.
+. It fetches your sources and picks out the skills and plugins you chose.
+. It copies those into `~/.agents`, with your context files and one `AGENTS.md`.
+. It links each agent's instructions file to that `AGENTS.md`, and links the skills and plugins into `~/.claude` for Claude Code. Codex, Amp and opencode look in `~/.agents/skills` themselves.
+
+At the end it offers to commit and push the profile. Say yes: the next machine needs what you just configured.
+
+WARNING: The installers in your configuration are other people's programs, often a script from the web. Read `config/configuration.yml` before you install.
+
+== Set up the next machine
+
+Fetch the profile instead of creating one:
+
+[source,bash]
+----
+dota local clone git@github.com:you/dot-agent-you
 dota install
 ----
 
-== Keeping machines in step
+`dota local clone` only puts the profile in its folder. `dota install` does the rest, as on the first machine.
+
+== Everyday use
+
+=== Your configuration changes
+
+Edit the profile, not the copies in `~/.agents`. Then save it and apply it:
 
 [source,bash]
 ----
-dota local commit
-dota local push
+dota configure --edit   # open it in your editor
+dota local commit       # commit the profile
+dota local push         # send it to your repository
+dota install            # apply it to this machine
 ----
 
-`dota local commit` checks the configuration first and refuses while it is invalid.
-On the other machine, `dota local pull` brings the profile up to date, and `dota install` applies it.
+`dota local commit` checks the configuration first, and refuses one that is not valid.
 
-NOTE: `dota install` never replaces a file you edited unless you pass `--overwrite`, and then it saves the old one first.
+When you drop a skill or a source from the configuration, the next `dota install` removes the copies it made.
 
-Read more at https://github.com/kigster/dot-agent[the project page].
+On your other machines, fetch the change and apply it:
+
+[source,bash]
+----
+dota local pull
+dota install
+----
+
+`dota local pull` never merges. If you changed the profile on both machines, it stops and says what to do.
+
+=== Sources change upstream
+
+`dota refresh` pulls your source repositories and updates the skills and plugins in `~/.agents`.
+It runs no installers. To update the agents themselves, use `dota agents update`.
+
+== Hooks
+
+A hook is a program an agent runs at a fixed moment, such as before every shell command. It can stop a command you never want to run.
+
+You declare hooks once, under `hooks:` in the configuration, and keep their scripts in the profile, in `src/hooks/`.
+`dota install` leaves hooks out, because they are programs. They have their own command:
+
+[source,bash]
+----
+dota hooks                # Claude Code and Codex
+dota hooks --typescript   # also Amp, opencode, Pi
+----
+
+Claude Code and Codex keep hooks in a settings file. `dota hooks` saves a copy of that file, then adds yours beside what is there.
+Codex runs a new hook only after you approve it, with `/hooks` inside Codex.
+Amp, opencode and Pi run plugins instead of hooks, so `--typescript` writes a plugin for each.
+
+== Bring in the skills you already have
+
+You may have collected skills long before `dota`. `dota install` leaves them alone.
+To have `dota` install them on every machine, gather them:
+
+[source,bash]
+----
+dota local gather --dry-run   # see what it finds
+dota local gather             # copy it
+----
+
+`dota local gather` copies the skills and plugins it finds into `src/vendor/` in the profile and adds them to the configuration.
+The originals stay where they are.
+When two copies of a skill differ it takes the newer one, and when it cannot tell which is newer it asks you.
+At the end it offers to commit the copies. Look through them for passwords first.
+
+=== Purge the originals
+
+After gathering, each agent still has its old copies, and may go on using them.
+`dota local purge` removes the skills and plugins that `dota` did not install.
+
+WARNING: This is the one command that deletes skills you put there yourself. Gather first, and look at the dry run.
+
+[source,bash]
+----
+dota local purge --dry-run
+dota local purge --reset-my-environment --backup
+dota install
+----
+
+Without `--reset-my-environment` it changes nothing.
+With it, it lists what it found for each agent and asks before it removes anything.
+`--backup` moves the files to a dated folder instead of deleting them, and tells you how to put them back.
+
+Plugins you installed from a marketplace go too, and `dota local gather` does not copy those. For them `--backup` saves a list, so you can install them again.
+
+== Stop using dota
+
+[source,bash]
+----
+dota local remove --dry-run
+dota local remove
+----
+
+`dota local remove` lists what `dota` installed, asks once, and then deletes those files, the links, the hooks and the local profile.
+It refuses while the profile holds work you have not pushed, because it is about to delete the copy on this machine. It tells you what to do first.
+
+Your private repository, the coding agents, the other tools and every file you edited stay.
+Instructions files that `dota` moved aside are still there under their dated names. Rename them to use them again.
+
+== What changes on your disk
+
+[%autowidth.stretch]
+|===
+| Place | What dota does there
+
+| `~/.config/dot-agent/profile` | Keeps your profile
+| `~/.agents` | Copies skills, plugins, context, helper scripts and `AGENTS.md` here
+| `~/.claude` | Adds links to `~/.agents`, one of them `CLAUDE.md`. `dota hooks` adds to `settings.json`
+| `~/AGENTS.md`, `~/.codex`, `~/.config` | Links each agent's instructions file to `~/.agents/AGENTS.md`
+| `~/.local/share/dot-agent` | Keeps the sources it fetched
+|===
+
+`dota` records each file it installs, with a checksum of its contents. That is how it tells its files from yours.
+One list stays in `~/.agents`. Another, `config/file-manifest.csv`, is in the profile, so an install can leave a change there to commit.
+
+For your own files this means:
+
+* A copy you edited, or a skill you made, is left alone and reported.
+* `dota install --overwrite` replaces your version with the source's, and saves yours under `~/.agents/.backups` first.
+* If you already have a `CLAUDE.md` or another instructions file, it is renamed with the date, not deleted. Move what you want to keep into `config/AGENTS.md` in the profile.
+
+Some things `dota` never does:
+
+* It never touches the logins and conversations of your agents, or your projects.
+* It never asks for a password or a token, and never stores one. `git` and `gh` use the ones you have.
+* It never deletes or publishes your private repository.
+
+These promises do not cover the installers in your configuration.
+
+== Where to look next
+
+* `dota concept show` draws these steps as boxes and arrows, and `dota concept mermaid` opens the drawing in your browser.
+* `--help` after `dota` lists the commands, and after a command it lists the flags. Every command that changes your setup takes `--dry-run`.
+* `dota list` shows your sources and what each one installed.
+* The https://github.com/kigster/dot-agent[README] covers every command, and links to the guide to `config/configuration.yml`.

@@ -51,7 +51,7 @@ RSpec.describe Dot::Agent::Concept do
       before { explain }
 
       # Words of a paragraph: a heading never wraps, however narrow the text.
-      it("still puts several words on a line") { expect(plain_lines).to include(start_with("dota builds the")) }
+      it("still puts several words on a line") { expect(plain_lines).to include(start_with("You write down")) }
     end
 
     describe "with NO_COLOR" do

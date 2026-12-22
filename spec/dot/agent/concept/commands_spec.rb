@@ -3,9 +3,9 @@
 # The flowcharts and the document name commands, and nothing else would notice
 # one that was renamed: every `dota ...` they show must dispatch.
 RSpec.describe "the commands `dota concept` names" do # rubocop:disable RSpec/DescribeClass
-  # Drawn before they exist. Take each off the list as its pull request adds it;
+  # Drawn or described before they exist. Take each off the list as its pull request adds it;
   # the last example fails until you do.
-  let(:pending_commands) { ["local remove", "hooks"] }
+  let(:pending_commands) { ["local remove", "local gather", "local purge", "hooks"] }
 
   let(:paths) { Dot::Agent::Paths.default(env: {}, home: "/home/alan") }
   let(:drawn) do
