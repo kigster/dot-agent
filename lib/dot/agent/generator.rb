@@ -108,6 +108,10 @@ module Dot
         _out, err, status = runner.capture("git", "init", "--quiet", paths.profile)
         raise ConfigError, "git init #{label} failed: #{err.strip}" unless status.success?
 
+        # An `init.templateDir` may hold a configuration whose `core.worktree`
+        # names another directory: its files would be committed and published.
+        OwnRepository.verify!(paths.profile, runner:, remedy: "look for core.worktree in the template `git config init.templateDir` names")
+
         FileUtils.cp_r(File.join(paths.profile_template, "."), paths.profile)
         FileUtils.cp(paths.config_schema, File.dirname(paths.config_file))
       end

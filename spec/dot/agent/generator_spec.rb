@@ -208,6 +208,21 @@ RSpec.describe Dot::Agent::Generator do
     it("does not blame PATH") { expect(attempt.message).not_to include("PATH") }
   end
 
+  # `git init` copies the template's configuration into the new repository.
+  describe "with a git template that sets core.worktree" do
+    let(:elsewhere) { File.join(scratch, "elsewhere") }
+    let(:template) { File.join(scratch, "template") }
+
+    before do
+      FileUtils.mkdir_p([elsewhere, template])
+      File.write(File.join(elsewhere, "secret.txt"), "s3cret\n")
+      File.write(File.join(template, "config"), "[core]\n\tworktree = #{elsewhere}\n")
+      install_git("[ \"$1\" = init ] || exec #{real_git} \"$@\"\nshift\nexec #{real_git} init --template=#{template} \"$@\"\n")
+    end
+
+    it("refuses, and writes nothing") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /git would use the one at .*elsewhere.*init\.templateDir/) }
+  end
+
   describe "where the profile cannot be created" do
     before do
       FileUtils.mkdir_p(File.join(home, ".config"))
