@@ -37,6 +37,7 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
       it { is_expected.to have_exit_status(0) }
       it { is_expected.to have_output(/^  explain\s{2,}\S/) }
       it { is_expected.to have_output(/^  show\s{2,}\S/) }
+      it { is_expected.to have_output(/^  mermaid\s{2,}\S/) }
     end
   end
 
@@ -44,7 +45,7 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
     let(:argv) { "concept draw" }
 
     it { is_expected.to have_exit_status(64) }
-    it { expect(command.stderr).to include('"draw"', "explain", "show") }
+    it { expect(command.stderr).to include('"draw"', "explain", "show", "mermaid") }
   end
 
   ["", " --text", " -t"].each do |flag|
@@ -92,5 +93,15 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
     it { expect(command.stdout).to include("Set up a machine", "dota local generate") }
     it { expect(command.stdout.lines(chomp: true).map(&:length).max).to be <= 95 }
     it { expect(command.stderr).to be_empty }
+  end
+
+  describe "concept mermaid" do
+    let(:argv) { "concept mermaid" }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(opened).to match([end_with("dota-concept.html")]) }
+    it { expect(File.read(opened.first)).to include("dota local generate") }
+    it("prints nothing a pipe would take") { expect(command.stdout).to be_empty }
+    it("says where the page is") { expect(command.stderr).to include(opened.first) }
   end
 end

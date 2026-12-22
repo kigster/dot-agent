@@ -30,6 +30,13 @@ module Dot
         # @return [Enumerator, Array<Diagram>]
         def each(&) = diagrams.each(&)
 
+        # @return [Array<Flowchart>] what the diagrams are drawn from, in name order
+        # @raise [Error] when there are none, or one has no title
+        def flowcharts
+          files = Dir.glob(File.join(directory, "*.mmd"))
+          files.empty? ? raise(Error, "no flowcharts in #{directory}; reinstall dot-agent") : files.map { read(it) }
+        end
+
         # @return [Integer] the columns the widest diagram needs
         def width = map(&:width).max
 
@@ -46,21 +53,21 @@ module Dot
           @diagrams ||= flowcharts.map { draw(it) }
         end
 
-        # @return [Array<String>] the files, in name order
-        # @raise [Error] when there are none
-        def flowcharts
-          files = Dir.glob(File.join(directory, "*.mmd"))
-          files.empty? ? raise(Error, "no flowcharts in #{directory}; reinstall dot-agent") : files
-        end
-
         # @param file [String] a Mermaid flowchart
-        # @return [Diagram]
-        # @raise [Error] when it has no title, or merbmaid is missing
-        def draw(file)
+        # @return [Flowchart]
+        # @raise [Error] when it has no title
+        def read(file)
           source = File.read(file, encoding: Encoding::UTF_8)
           title = source[TITLE, 1] || raise(Error, "#{file} has no `%% title:` line")
+          Flowchart.new(title:, source:)
+        end
+
+        # @param flowchart [Flowchart]
+        # @return [Diagram]
+        # @raise [Error] when merbmaid is missing
+        def draw(flowchart)
           Library.load(renderer)
-          Diagram.new(title:, drawing: ::Merbmaid.render(source, **LAYOUT).gsub(/ +$/, ""))
+          Diagram.new(title: flowchart.title, drawing: ::Merbmaid.render(flowchart.source, **LAYOUT).gsub(/ +$/, ""))
         end
       end
     end

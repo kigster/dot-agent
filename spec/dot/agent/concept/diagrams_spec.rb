@@ -14,6 +14,10 @@ RSpec.describe Dot::Agent::Concept::Diagrams do
   it { expect(diagrams.map(&:title)).to eq(["Set up a machine", "Keep it in step, or leave"]) }
   it { expect(drawings).not_to match(/ $/) }
 
+  it("gives the source of what it draws") do
+    expect(diagrams.flowcharts.map(&:source)).to eq(Dir.glob(File.join(paths.concept_diagrams, "*.mmd")).map { File.read(it) })
+  end
+
   # A box is only as readable as its label: each must survive whole, on one line.
   ["dota local generate", "dota configure", "dota install", "dota local clone", "dota hooks", "dota refresh",
    "dota configure --edit", "dota local commit", "dota local push", "dota local remove", "work with your agents",

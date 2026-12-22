@@ -16,6 +16,9 @@
 - Built per the `ruby-cli-tools` skill: dry-cli, dry-cli-help, dry-cli-autocomplete, dry-cli-ui, Zeitwerk, a `Launcher`, and an in-process Aruba suite. Specs run commands through the Launcher rather than spawning processes, so the suite stays fast.
 - A human runs these commands to create and manage the local agentic environment. Coding agents never run the gem afterwards.
 - Every command that sets up the agentic environment is a subcommand of `dota`:
+  - `concept explain`: print what dota is for, in words, from one AsciiDoc document; `--less`, `--markdown` and `--pdf` show it in a pager or another application.
+  - `concept show`: draw how the commands fit together, as boxes and arrows in the terminal.
+  - `concept mermaid`: open the flowcharts of `concept show` in the browser. The page is a template in the gem; only the charts are inserted at run time. It needs the internet: it loads one exact version of Mermaid 13 from a CDN, because the script is megabytes. It takes the classic single-file build, which loads nothing later, so one hash covers all of it; the ES module build fetches files no hash covers. Without it the page shows each chart's source.
   - `generate REPO [DIRECTORY]`: create the personal profile, the private git repository every other command reads, and publish it to REPO. [decisions-on-profile-setup.md](decisions-on-profile-setup.md) holds the order of the four setup commands.
   - `install`: assemble skills and plugins from the profile's configuration (`Sources`), copy them into `~/.agents` with every link resolved (`Copier`), then link `~/.agents` into `~/.claude` and every agent's instructions file to `~/.agents/AGENTS.md` (`Linker`).
   - `refresh`: `git pull` every source, copy the changed skills and plugins over the ones in `~/.agents`, and relink. Runs no agent, executable or command installers.
@@ -25,7 +28,7 @@
   - `checkout REPO`: clone the private profile repository into the profile directory.
   - `configure`: write the profile's `config/configuration.yml` from the shipped one, block by block; `--edit` opens it in an editor and validates it.
   - `config validate [FILE]`: check that file (default: the profile's) against `configuration.schema.json` and the installer's own checks.
-- Flags name their action: `--overwrite` replaces what is in `~/.agents` and repoints links aimed elsewhere; `--refetch` fetches every source again, atomically. There is no `--force`. `-n` / `--dry-run` works everywhere that writes.
+- Flags name their action: `--overwrite` replaces what is in `~/.agents` and repoints links aimed elsewhere; `--refetch` fetches every source again, atomically. There is no `--force`. `-n` / `--dry-run` works on every command that changes the profile, the configuration or what is installed; `concept` commands that open a file in the temporary directory have no such flag.
 - `install` installs no executable on its own: `openlanes` and `agent-lock` are ordinary `executables:` entries in the profile.
 - `install --[no-]skills`, `--[no-]plugins` and `--[no-]agents-md` are three-state, through one `Selection`:
   - none installs everything;

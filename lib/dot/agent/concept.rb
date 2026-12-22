@@ -6,8 +6,9 @@ require "tmpdir"
 module Dot
   module Agent
     # Explains what dota is for: in words, from one AsciiDoc document
-    # (`explain`), and as diagrams of its commands (`show`). The facade of the
-    # `concept` commands: everything behind it is reached through these two.
+    # (`explain`), and as diagrams of its commands, on the terminal (`show`) or in
+    # the browser (`mermaid`). The facade of the `concept` commands: everything
+    # behind it is reached through these three.
     #
     # The libraries that convert, colour and draw are loaded by the class that
     # uses them, so no other command waits for them.
@@ -47,8 +48,8 @@ module Dot
           case chosen(formats)
           when :text then out.puts(text.call)
           when :less then programs.page(text.call)
-          when :markdown then hand_over("md", scratch:, programs:, reporter:) { File.write(it, explanation.markdown) }
-          when :pdf then hand_over("pdf", scratch:, programs:, reporter:) { explanation.write_pdf(it) }
+          when :markdown then hand_over("dota-explanation.md", scratch:, programs:, reporter:) { File.write(it, explanation.markdown) }
+          when :pdf then hand_over("dota-explanation.pdf", scratch:, programs:, reporter:) { explanation.write_pdf(it) }
           end
         end
 
@@ -68,6 +69,21 @@ module Dot
           return unless out.tty? && columns < diagrams.width
 
           reporter.warn("this terminal is #{columns} columns wide and the drawing needs #{diagrams.width}; widen it to see the boxes whole")
+        end
+
+        # @param paths [Paths] where the flowcharts and the page's template are
+        # @param reporter [Reporter] told where the page is
+        # @param programs [Programs] opens the page
+        # @param scratch [String] the directory the page goes below
+        # @return [void]
+        # @raise [Error] when the page cannot be opened
+        #
+        # @example
+        #   Dot::Agent::Concept.mermaid(paths:, reporter:)
+        def mermaid(paths:, reporter:, programs: Programs.new, scratch: Dir.tmpdir)
+          flowcharts = Diagrams.new(directory: paths.concept_diagrams, renderer: paths.merbmaid).flowcharts
+          page = Page.new(template: paths.concept_page, flowcharts:)
+          hand_over("dota-concept.html", scratch:, programs:, reporter:) { File.write(it, page.html) }
         end
 
         private
@@ -94,15 +110,15 @@ module Dot
         # after dota has exited, so removing it is left to the system. When it
         # cannot be written, nothing stays.
         #
-        # @param extension [String]
+        # @param name [String] of the file
         # @param scratch [String]
         # @param programs [Programs]
         # @param reporter [Reporter]
         # @yieldparam file [String] the path to write
         # @return [void]
-        def hand_over(extension, scratch:, programs:, reporter:)
+        def hand_over(name, scratch:, programs:, reporter:)
           directory = Dir.mktmpdir("dota-concept-", scratch)
-          file = File.join(directory, "dota-explanation.#{extension}")
+          file = File.join(directory, name)
           yield file
           written = true
           programs.open(file)
