@@ -9,26 +9,44 @@ module Dot
       # Installs one copy-table row into ~/.agents and counts what it did.
       #
       # A folder (skills, plugins, context, bin) goes in item by item, and
-      # never as a whole: an item dot-agent copied and nobody has touched
-      # since follows its source; an item it did not write, or one edited
-      # after it did, is left alone, or under --overwrite saved aside first.
+      # never as a whole. An installed skill or plugin from a fetched source stays
+      # as it is unless the run updates or overwrites. Then, as context, bin and
+      # what the profile holds itself always do, an item
+      # dot-agent copied and nobody has touched since follows its source; an
+      # item it did not write, or one edited after it did, is left alone, or
+      # under --overwrite saved aside first.
       # A single file (AGENTS.md) is replaced only when it holds nobody's
       # edits, or under --overwrite, which saves the edits aside first.
       class Placer
+        # The outcomes that leave an installed skill or plugin as it is: a copy
+        # nobody edited that is behind its source, and anything else.
+        #
+        # @return [Array<Symbol>]
+        SKIPPED = %i[outdated foreign].freeze
+
         # @param agents [String] the ~/.agents directory
         # @param reporter [Reporter]
         # @param dry_run [Boolean]
         # @param overwrite [Boolean]
+        # @param update [Boolean] whether an installed skill or plugin follows its source
+        # @param following [Array<String>] the ones that follow it in every run, as `skills/tidy`
         # @param provenance [Provenance] what earlier runs copied
         # @param held [Array<String>] items to keep though the work directory lacks them
-        def initialize(agents:, reporter:, dry_run:, overwrite:, provenance:, held: [])
+        def initialize(agents:, reporter:, dry_run:, overwrite:, update:, following:, provenance:, held: [])
           @held = held
+          @following = following
           @provenance = provenance
           @agents = agents
           @reporter = reporter
           @dry_run = dry_run
           @overwrite = overwrite
+          @update = update
+          @outcomes = {}
         end
+
+        # @return [Hash{String => Symbol}] what became of each skill and plugin, `skills/tidy` => `:new`,
+        #   `:same`, `:updated`, `:replaced`, `:kept`, or one of {SKIPPED}
+        attr_reader :outcomes
 
         # @param entry [Entry, Bundle, Instructions]
         # @return [Summary] what this one row added to the run
@@ -59,6 +77,12 @@ module Dot
 
         # @return [Boolean]
         attr_reader :overwrite
+
+        # @return [Boolean]
+        attr_reader :update
+
+        # @return [Array<String>]
+        attr_reader :following
 
         # @param entry [Entry, Bundle, Instructions]
         # @param target [String]
@@ -171,22 +195,33 @@ module Dot
         # @param target [String]
         # @return [Summary]
         def place_items(entry, target)
-          outcomes = entry.items.map { place_item(entry, it, File.join(target, File.basename(it))) }
-          report_items(entry.label, outcomes.count(:new), outcomes.count { %i[same kept].include?(it) })
-          Summary.zero.with(copied: outcomes.count { %i[new updated replaced].include?(it) },
-                            existing: outcomes.count(:same), conflicts: outcomes.count(:kept))
+          found = entry.items.map { |item| place_item(entry, item, File.join(target, File.basename(item))).tap { note(entry, item, it) } }
+          existing = found.count { [:same, *SKIPPED].include?(it) }
+          report_items(entry.label, found.count(:new), existing + found.count(:kept))
+          Summary.zero.with(copied: found.count { %i[new updated replaced].include?(it) }, existing:, conflicts: found.count(:kept))
+        end
+
+        # @param entry [Entry, Bundle, Instructions]
+        # @param item [String]
+        # @param outcome [Symbol]
+        # @return [void]
+        def note(entry, item, outcome)
+          outcomes["#{entry.label}/#{File.basename(item)}"] = outcome if entry.generated?
         end
 
         # @param entry [Entry, Bundle, Instructions]
         # @param item [String] the source
         # @param dest [String] its place under ~/.agents
-        # @return [Symbol] :new, :same, :updated, :kept or :replaced
+        # @return [Symbol] as in {#outcomes}
         def place_item(entry, item, dest)
           name = "#{entry.label}/#{File.basename(item)}"
           return gone(name) if gone?(entry, item)
           return copy_new(entry, item, dest, name) unless File.exist?(dest) || File.symlink?(dest)
           return same(entry, dest) if same?(item, dest)
-          return update(entry, item, dest, name) if provenance.unchanged?(entry.label, dest)
+
+          ours = provenance.unchanged?(entry.label, dest)
+          return ours ? :outdated : :foreign unless overwrite || follows?(entry, name)
+          return bring_up_to_date(entry, item, dest, name) if ours
           return keep(name) unless overwrite
 
           replace_item(entry, item, dest, name)
@@ -206,6 +241,11 @@ module Dot
           reporter.warn("#{name}: its source could not supply it in this run; what was installed before stays")
           :gone
         end
+
+        # @param entry [Entry, Bundle, Instructions]
+        # @param name [String] such as `skills/tidy`
+        # @return [Boolean] whether this run brings an installed copy up to date with its source
+        def follows?(entry, name) = !entry.generated? || update || following.include?(name)
 
         # @return [Symbol]
         def copy_new(entry, item, dest, name)
@@ -232,7 +272,7 @@ module Dot
         end
 
         # @return [Symbol]
-        def update(entry, item, dest, name)
+        def bring_up_to_date(entry, item, dest, name)
           copy_item(entry, item, dest) unless dry_run
           reporter.ok("#{name} #{dim("updated")}")
           :updated
@@ -302,6 +342,7 @@ module Dot
               write_file(entry, target)
             end
           end
+          entry.items.each { note(entry, it, :new) }
           reporter.ok("#{entry.label} #{dim("<- #{entry.origin}")}")
           Summary.zero.with(copied: 1)
         end

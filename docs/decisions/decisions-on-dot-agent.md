@@ -24,7 +24,7 @@
   - `local commit`, `local push`, `local pull`: keep the profile in step with `origin`. [decisions-on-profile-setup.md](decisions-on-profile-setup.md) has the rules.
   - `local clone REPO`: clone the private profile repository into the profile directory.
   - `local remove`: take what `dota` installed off this machine, the local profile last. [decisions-on-install-record.md](decisions-on-install-record.md) has the rules.
-  - `install`: assemble skills and plugins from the profile's configuration (`Sources`), copy them into `~/.agents` with every link resolved (`Copier`), then link `~/.agents` into `~/.claude` and every agent's instructions file to `~/.agents/AGENTS.md` (`Linker`).
+  - `install`: assemble skills and plugins from the profile's configuration (`Sources`), copy them into `~/.agents` with every link resolved (`Copier`), then link `~/.agents` into `~/.claude` and every agent's instructions file to `~/.agents/AGENTS.md` (`Linker`). [decisions-on-file-manifest.md](decisions-on-file-manifest.md) says which installed skills it updates.
   - `refresh`: `git pull` every source, copy the changed skills and plugins over the ones in `~/.agents`, and relink. Runs no agent, executable or command installers.
   - `list`: every configured source, how it is narrowed, and what it installed. Reads only.
   - `agents [list|install|update] [NAME...]` and `executables ...`: report the entries of that block (the default), install what is missing (`--reinstall` reruns an installer for one already here), or run each `update:` line. The report is a deliverable, on STDOUT. A flag the verb does not take is a usage error (64). An entry asked for by name with no `installer:` or `update:` to run is refused (78) before any other entry's line runs.
@@ -45,11 +45,11 @@
 ## Profile
 
 - A personal profile is a private git repository. `generate` creates it at `${XDG_CONFIG_HOME:-$HOME/.config}/dot-agent/profile/` by default, or in the DIRECTORY the user names.
-- Layout: `README.md`, `.gitignore`, the marker `.dot-agent.yml`, `config/configuration.yml` (written by `configure`), `config/AGENTS.md` (personal additions to the global instructions), `.dota.customizations.yml` (the answers `configure` saved), `context/`, `src/skills/`, `src/plugins/`, `src/hooks/` (scripts the hooks run), and an optional `justfile`.
+- Layout: `README.md`, `.gitignore`, the marker `.dot-agent.yml`, `config/configuration.yml` (written by `configure`), `config/file-manifest.csv` (what is installed, see [decisions-on-file-manifest.md](decisions-on-file-manifest.md)), `config/AGENTS.md` (personal additions to the global instructions), `.dota.customizations.yml` (the answers `configure` saved), `context/`, `src/skills/`, `src/plugins/`, `src/hooks/` (scripts the hooks run), and an optional `justfile`.
 - `src/skills/` and `src/plugins/` hold only what the owner adds. A profile never holds copies of the gem's bundled skills; those reach a machine through a `bundled: true` source, which the configuration includes, narrows or leaves out.
 - `configure` offers small configurations for one language or one agent, minimal, curated (the complete one) and manual (an Inquirex question per block of the complete one). Its questions come from `configuration.example.yml`, the gem's skills and `configuration.topics.yml`. A file of answers, or a whole configuration, drives it without a TTY. It needs no LLM.
 - `generate` never writes over an existing profile: it refuses anything but an empty directory. `-n` writes nothing.
-- The profile's git remote is the only shared state. A machine syncs by pulling the private profile repository and running `install`. There is no Redis, database or service behind it.
+- The profile's git remote is the only shared state. A machine syncs by pulling the private profile repository, then running `install` for what is new or changed in the profile, and `refresh` for what other repositories changed. There is no Redis, database or service behind it.
 - The gem keeps the provisioning engine, the generic global instructions, reusable skills, and neutral examples and templates. Context, preferences, the customized configuration, and private skills and plugins live in the profile.
 - `install` resolves the profile from any working directory and installs from its working tree, with no confirmation. It warns in yellow when the configuration has uncommitted changes.
 - Without a valid profile, `install` refuses and points at `local generate`; without a configuration, at `configure`; both before any side effect.

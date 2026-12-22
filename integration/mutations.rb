@@ -157,7 +157,7 @@ module Integration
       "skills, plugins, context and AGENTS.md are the same on both machines" => [
         *%w[/bombe/ /hut-eight/ /context/].map do |part|
           ["lib/dot/agent/copier/tree.rb", "FileUtils.cp(from, to)",
-           "FileUtils.cp(from, to); File.write(to, \"x\", mode: \"a\") if to.include?(\"/laptop/\") && from.include?(\"#{part}\")"]
+           "FileUtils.cp(from, to); File.write(to, \"x\", mode: \"a\") if to.include?(\"/laptop/.agents/\") && from.include?(\"#{part}\")"]
         end,
         ["lib/dot/agent/copier/placer.rb", "SafePath.write_atomically(target, entry.text)",
          'SafePath.write_atomically(target, target.include?("/laptop/") ? "x" : entry.text)']
