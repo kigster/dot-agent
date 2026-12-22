@@ -62,6 +62,9 @@ module Integration
     # @return [IO] where the transcript goes
     attr_reader :out
 
+    # @return [String, nil] the gem under test; nil until {#install_gem} has built one
+    attr_reader :artifact
+
     # @param scratch [String] a directory this run may fill and remove
     # @param gem_file [String, nil] a built gem to test; nil builds one
     # @param out [IO] where the transcript goes
@@ -83,7 +86,13 @@ module Integration
       obtain
       fingerprint("tested")
       out.puts("\n# install it into a scratch GEM_HOME")
-      run(RbConfig.ruby, File.join(ruby_bindir, "gem"), "install", "--local", "--no-document", artifact)
+      # The usual umask, so that the folders RubyGems makes say something about the gem and not about this shell.
+      umask = File.umask(0o022)
+      begin
+        run(RbConfig.ruby, File.join(ruby_bindir, "gem"), "install", "--local", "--no-document", artifact)
+      ensure
+        File.umask(umask)
+      end
       check_activation
       check_commands
     end
@@ -200,9 +209,6 @@ module Integration
 
     # @return [Array<String>]
     attr_reader :gem_path
-
-    # @return [String] the gem under test
-    attr_reader :artifact
 
     # @return [String] where the real Ruby lives, for `ruby` and `gem`
     def ruby_bindir = RbConfig::CONFIG["bindir"]

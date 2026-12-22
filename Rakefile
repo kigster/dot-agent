@@ -36,14 +36,9 @@ end
 Rake::Task[:install].clear_actions.enhance { install_built_gem }
 Rake::Task["install:local"].clear_actions.enhance { install_built_gem("--local") }
 
-desc "Make every file world-readable before packaging, except secrets"
-task permissions: [:clean] do
-  # .env files hold decrypted secrets (see .envrc), so they keep their permissions.
-  shell("/usr/bin/find . -path ./.git -prune -o -name '.env*' -prune -o " \
-        "-type d -exec chmod o+rx,g+rx {} + -o -type f -exec chmod o+r,g+r {} +")
-end
-
-Rake::Task[:build].enhance([:permissions])
+# bin/build-gem packages a copy with the permissions a gem needs; Bundler would
+# take the checkout's, which nobody else may be able to read.
+Rake::Task[:build].clear_actions.enhance([:clean]) { shell("bin/build-gem", "pkg") }
 
 YARD::Rake::YardocTask.new(:doc) do |t|
   t.files = %w[lib/**/*.rb exe/* - README.md LICENSE.txt]

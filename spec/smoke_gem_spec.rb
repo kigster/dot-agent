@@ -38,7 +38,7 @@ RSpec.describe SmokeGem do
 
   before do
     FileUtils.mkdir_p(File.join(root, "exe"))
-    Integration::CleanRoom::COMMANDS.each { File.write(File.join(root, "exe", it), "") }
+    Integration::CleanRoom::COMMANDS.map { File.join(root, "exe", it) }.each { File.write(it, "") && File.chmod(0o755, it) }
     FileUtils.mkdir_p([File.join(elsewhere, "specifications"), File.join(elsewhere, "gems")])
   end
 
@@ -60,5 +60,28 @@ RSpec.describe SmokeGem do
       expect { smoke.call }.to raise_error(described_class::Failure, %r{resources/ holds bin})
       expect(out.string).to include("ok  dota loads dot-agent 1.0.0 from the scratch install")
     end
+  end
+
+  context "with a command only its owner can read" do
+    before { File.chmod(0o700, File.join(root, "exe", "dota")) }
+
+    it { expect { smoke.call }.to raise_error(described_class::Failure, %r{everybody can read every file and folder in the gem.*: exe/dota is 0700\z}) }
+  end
+
+  context "with a command nobody can run" do
+    before { File.chmod(0o644, File.join(root, "exe", "pr-review-labels")) }
+
+    it { expect { smoke.call }.to raise_error(described_class::Failure, %r{in the gem, and run its executables: exe/pr-review-labels is 0644\z}) }
+  end
+
+  context "with a shell whose umask shuts others out" do
+    around do |example|
+      umask = File.umask(0o077)
+      example.run
+    ensure
+      File.umask(umask)
+    end
+
+    it("does not blame the gem") { expect { smoke.call }.to raise_error(described_class::Failure, %r{resources/ holds bin}) }
   end
 end

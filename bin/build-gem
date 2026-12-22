@@ -6,29 +6,113 @@
 #
 #   bin/build-gem [DIR]    DIR defaults to pkg/
 #
-# Prints the path of the .gem on STDOUT, then its size, its sha256 and a summary of
-# its files on STDERR. Standard library only.
+# A gem keeps the permissions of the files it is built from, and a file only its
+# owner can read breaks the gem for every other user of a machine. So it builds
+# from a copy in a temporary directory: 0755 for what git holds as executable,
+# 0644 for the rest, whatever the checkout and the umask say. The checkout is
+# only read.
+#
+# Prints the path of the .gem on STDOUT, then RubyGems' warnings, its size, its
+# sha256 and a summary of its files on STDERR. Standard library only.
 
 require "digest"
 require "fileutils"
 require "open3"
 require "rubygems/package"
+require "rubygems/user_interaction"
+require "tmpdir"
 
-root = File.expand_path("..", __dir__)
-directory = File.expand_path(ARGV.fetch(0, "pkg"), Dir.pwd)
-FileUtils.mkdir_p(directory)
+# Copies the packaged files with the permissions they ship with, and builds there.
+class BuildGem
+  # Why there is no gem.
+  class Failure < StandardError; end
 
-gemspec = Gem::Specification.load(File.join(root, "dot-agent.gemspec"))
-artifact = File.join(directory, "#{gemspec.full_name}.gem")
-_out, err, status = Open3.capture3(RbConfig.ruby, File.join(RbConfig::CONFIG["bindir"], "gem"), "build", "--quiet", "dot-agent.gemspec", "--output", artifact, chdir: root)
-abort("build-gem: gem build failed: #{err}") unless status.success?
+  # @param root [String] the checkout
+  # @param directory [String] where the .gem goes
+  def initialize(root:, directory:)
+    @root = root
+    @directory = directory
+  end
 
-files = Gem::Package.new(artifact).spec.files
-by_directory = files.group_by { it.include?("/") ? it.split("/").first : "(root)" }
+  # @return [Gem::Specification]
+  # @raise [Failure] when RubyGems cannot read the gemspec; it has said why
+  def specification
+    @specification ||= Gem::Specification.load(File.join(root, "dot-agent.gemspec")) || raise(Failure, "dot-agent.gemspec cannot be read")
+  end
 
-warn "built    #{artifact}"
-warn "size     #{File.size(artifact)} bytes"
-warn "sha256   #{Digest::SHA256.file(artifact).hexdigest}"
-warn "files    #{files.size}: #{by_directory.sort.map { |name, list| "#{name} #{list.size}" }.join(", ")}"
-warn "executables  #{gemspec.executables.join(", ")}"
-puts artifact
+  # @return [String] the path of the .gem
+  # @raise [Failure]
+  def call
+    raise Failure, "the gemspec lists no files; is #{root} a git checkout?" if specification.files.empty?
+
+    FileUtils.mkdir_p(directory)
+    File.join(directory, "#{specification.full_name}.gem").tap do |artifact|
+      Dir.mktmpdir("dot-agent-build") do |staging|
+        specification.files.each { stage(it, staging) }
+        package(staging, artifact)
+      end
+    end
+  end
+
+  private
+
+  # @return [String]
+  attr_reader :root
+
+  # @return [String]
+  attr_reader :directory
+
+  # @param file [String] relative to the checkout
+  # @param staging [String]
+  # @return [void]
+  def stage(file, staging)
+    copy = File.join(staging, file)
+    FileUtils.mkdir_p(File.dirname(copy))
+    FileUtils.copy_file(File.join(root, file), copy)
+    File.chmod(executables.include?(file) ? 0o755 : 0o644, copy)
+  end
+
+  # Git knows them even when the checkout has lost the bit.
+  #
+  # @return [Array<String>]
+  # @raise [Failure] when git cannot list them
+  def executables
+    @executables ||= begin
+      listed, err, status = Open3.capture3("git", "-C", root, "ls-files", "--stage", "-z")
+      raise Failure, "git ls-files failed: #{err}" unless status.success?
+
+      listed.split("\0").filter_map { |line| line.split("\t", 2).last if line.start_with?("100755 ") }
+    end
+  end
+
+  # What `gem build` does, with everything it says on STDERR. The specification
+  # was loaded in the checkout, since the copy is no repository to ask for files.
+  #
+  # @param staging [String]
+  # @param artifact [String]
+  # @return [void]
+  def package(staging, artifact)
+    Gem::DefaultUserInteraction.use_ui(Gem::StreamUI.new($stdin, $stderr, $stderr, false)) do
+      Dir.chdir(staging) { Gem::Package.build(specification, false, false, artifact) }
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  begin
+    build = BuildGem.new(root: File.expand_path("..", __dir__), directory: File.expand_path(ARGV.fetch(0, "pkg"), Dir.pwd))
+    artifact = build.call
+  rescue BuildGem::Failure, SystemCallError, Gem::Exception => e
+    abort("build-gem: #{e.message}")
+  end
+
+  files = Gem::Package.new(artifact).spec.files
+  by_directory = files.group_by { it.include?("/") ? it.split("/").first : "(root)" }
+
+  warn "built    #{artifact}"
+  warn "size     #{File.size(artifact)} bytes"
+  warn "sha256   #{Digest::SHA256.file(artifact).hexdigest}"
+  warn "files    #{files.size}: #{by_directory.sort.map { |name, list| "#{name} #{list.size}" }.join(", ")}"
+  warn "executables  #{build.specification.executables.join(", ")}"
+  puts artifact
+end
