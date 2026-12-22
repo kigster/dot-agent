@@ -6,10 +6,7 @@
 :sectnumlevels: 2
 :type: book
 
-[IMPORTANT]
-====
-If you run `dota concept mermaid` or `dota concept show` you will see a diagram of the workflow in the browser or terminal respectively.
-====
+IMPORTANT: If you run `dota concept mermaid` or `dota concept show` you will see a diagram of the workflow in the browser or terminal respectively.
 
 == The Problem
 
@@ -33,6 +30,8 @@ You can override these defaults using command-line flags and environment variabl
 
 On another machine, you run `dota local clone REPO` to fetch the profile. After that, `dota install` does the rest, and your two machines are in sync.
 
+The other machine needs `dota` first: `gem install dot-agent`, with Ruby 4.0 or newer.
+
 == The profile
 
 A profile is a private git repository. It holds:
@@ -40,6 +39,8 @@ A profile is a private git repository. It holds:
 * `config/configuration.yml`, which lists the coding agents, executables, skills and plugins you want.
 * `config/AGENTS.md`, your own instructions, which are added to the generic ones the gem ships.
 * `context/`, files every agent may read, and you are meant to update with your personal touch.
+* `src/skills/`, `src/plugins/` and `src/hooks/`, the skills, plugins and hook scripts you write yourself.
+* `config/file-manifest.csv` and `config/source-commits.csv`, which `dota` writes: every file it installed, and the commit of each source repository.
 
 == The four steps
 
@@ -51,19 +52,41 @@ A profile is a private git repository. It holds:
 
 `dota configure` writes the configuration: from a small one for your language or agent, from the complete one, or block by block.
 
+It then offers to open the templates in `context/` in your editor, one by one. There you tell your agents who you are and how you like to work. It commits the ones you write in, and nothing else.
+
 === Install
 
 `dota install` installs the agents and executables you listed and copies the skills and plugins into `~/.agents`. It leaves the ones that are already there as they are, except the ones your profile holds itself, which follow the profile.
 
 It then symlinks every agent's instructions file to `~/.agents/AGENTS.md`, and links the skills and plugins in `~/.agents/skills` and `~/.agents/plugins` into `~/.claude`.
 
+An instructions file you already have is renamed with the date, not deleted.
+
+To replace the skills and plugins that are already there too, run `dota install --overwrite`. It first saves the ones you edited or made yourself under `~/.agents/.backups`.
+
+Every file it installs is listed in `config/file-manifest.csv`, with its checksum. When a source later brings a skill that is not on the list, `dota` warns you, installs it all the same, and adds it. The list blocks nothing: the configuration alone decides what is installed.
+
+At the end `dota install` offers to commit and push what changed in the profile. It makes no offer when a file there looks like it holds a secret, not even with `-y`.
+
 === Refresh
 
 `dota refresh` moves every source to its newest commit and updates the skills and plugins in `~/.agents`. It runs no installers.
 
-== If you already have skills
+It records the commit of each repository in `config/source-commits.csv`, and `dota install` uses the recorded commits. After a refresh, run `dota local commit` and `dota local push`, and a new machine gets the same versions. What an installer or a command fetches has no recorded commit.
 
-If you already have skills in `~/.claude`, `~/.codex` or another agent's folder, `dota local gather` copies them into the profile after `dota configure`, and `dota install` then puts them on every machine.
+== Hooks
+
+A hook is a program your agent runs at a fixed point of a session, such as before each shell command. You declare hooks under `hooks:` in the configuration and keep their scripts in `src/hooks/`. `dota install` leaves them out, because they have their own command:
+
+[source,bash]
+----
+# Claude Code, Codex and Grok
+dota hooks
+# Amp, opencode 2 and Pi as well
+dota hooks --typescript
+----
+
+`dota hooks` adds them beside the hooks you already have, and saves a dated copy of each settings file first. Codex runs a new hook only after you trust it: open `/hooks` in Codex. In an interactive session Grok runs your hooks only in a folder you trust: run `/hooks-trust` in Grok. Amp, opencode and Pi run plugins instead of hooks, so `--typescript` generates one for each.
 
 == Keeping your local profile in step
 
@@ -87,10 +110,67 @@ dota local pull
 dota install
 ----
 
+`dota local commit` and `dota local push` name a file that looks like it holds a secret, but they do not stop for it.
+
+`dota local pull` stops when you have changes of your own that are not committed. `config/file-manifest.csv` and `config/source-commits.csv`, which `dota` keeps up to date itself, do not stop it.
+
+If machine #1 ran `dota refresh` and pushed the profile, run `dota local pull` and then `dota install --overwrite` on machine #2 to get the same versions. A plain `dota install` leaves the older skills in place and says how many are behind.
+
+== The skills you already have
+
+You may have collected skills and plugins before you met `dota`. `dota install` leaves them alone. The two commands below are for them, and both are optional.
+
+=== Gather
+
+`dota local gather` copies the skills and plugins you added to your agents into the profile, under `src/vendor/`, and adds them to the configuration. The originals stay where they are. One in `~/.agents` follows your profile from the next `dota install`, and your original is moved to `~/.agents/.backups` before `dota install`, `dota refresh` or `dota local remove` replaces or removes it. Once you push the profile, `dota install` can put the copies on every machine.
+
+[source,bash]
+----
+# lists what it would copy
+dota local gather -n
+# copies it into the profile
+dota local gather
+----
+
+Of two versions of one skill it takes the newer. When two different skills have the same name, it asks which one to keep. It then offers to commit the copies, unless a file looks like it holds a secret. That check can miss one, so look through the copies yourself before you push them.
+
+=== Purge
+
+`dota local purge` removes the skills and plugins `dota` did not install, from `~/.agents` and from every agent in your configuration.
+
+WARNING: Without `--backup` it deletes them for good. `dota` cannot bring them back.
+
+[source,bash]
+----
+# lists what would go, removes nothing
+dota local purge -n
+# moves it aside
+dota local purge --reset-my-environment --backup
+# installs what your configuration lists
+dota install
+----
+
+It does nothing without `--reset-my-environment`. With it, it lists what it found for each agent and asks, and the default answer is No. Nothing goes before you have answered every question, and Ctrl-C, Ctrl-D or a closed terminal at a question cancels the whole purge.
+
+Run `dota local gather` first, then commit and push. Read what it says it did not take, because `dota local purge` may delete that too. `dota local gather` does not save:
+
+* plugins from a marketplace, and plugins written for Amp, opencode or Pi alone;
+* the older of two versions, and the skill you did not choose;
+* a skill that differs from one of the same name in your profile;
+* a skill with a link that leads out of it;
+* the git history of a skill you cloned;
+* files your profile's `.gitignore` covers, such as `.env`: it copies them, but git does not commit them.
+
+`--backup` puts a copy of what it deletes in `~/.local/share/dot-agent/purge-backup`, and prints the command that restores it. Of a marketplace plugin it keeps only the command to install it again, not its files, so what you changed inside one is lost.
+
 == Leaving
 
-`dota local remove` removes what dota installed, its links and the local profile. It lists everything and asks first, and keeps every file you edited.
+`dota local remove` removes what dota installed, its links, its hooks and the local profile. It lists everything and asks first, and keeps every file you edited.
+
+It refuses while the profile holds anything your private repository does not, and says what. The repository, the coding agents and the executables stay.
 
 ## Further Reading
 
 Read more at https://github.com/kigster/dot-agent[the project page].
+
+To keep a copy of this document, run `dota concept explain --pdf -o dota.pdf`, or `--markdown -o dota.md` for Markdown.
