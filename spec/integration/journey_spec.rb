@@ -31,6 +31,18 @@ RSpec.describe Integration::Journey do
     it { expect { journey.call }.to raise_error(failure, "a step: the sky is green") }
   end
 
+  context "when a step gives its check a block" do
+    let(:steps) { [step { room.expect("all are so", [false].all?) { it } }] }
+
+    it { expect { journey.call }.to raise_error(failure, /a step: ArgumentError: .*block/) }
+  end
+
+  context "when a step reads what is not there" do
+    let(:steps) { [step { desk.snapshot("nowhere") }] }
+
+    it { expect { journey.call }.to raise_error(failure, /a step: Errno::ENOENT: .*nowhere/) }
+  end
+
   context "when a command exits with another status than the step names" do
     let(:steps) { [step { desk.run("sh", "-c", "exit 3", status: 78) }] }
 
@@ -51,7 +63,7 @@ RSpec.describe Integration::Journey do
       end]
     end
 
-    it { expect { journey.call }.to raise_error(failure, /a step: laptop: mine\.md is gone/) }
+    it { expect { journey.call }.to raise_error(failure, /a step: .*: laptop: mine\.md is gone/) }
   end
 
   describe ".steps" do

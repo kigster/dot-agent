@@ -34,6 +34,9 @@ module Integration
     #   activates, the one the `dota` binstub would load
     ACTIVATED = 'spec = Gem::Specification.find_by_name("dot-agent"); print spec.version, "\t", spec.gem_dir'
 
+    # @return [Array<String>] the executables the gem ships
+    COMMANDS = %w[dota pr-review-labels].freeze
+
     # Runs a whole test: opens a room, hands it over, removes everything, and
     # exits 1 when a step failed.
     #
@@ -80,6 +83,7 @@ module Integration
       out.puts("\n# install it into a scratch GEM_HOME")
       run(RbConfig.ruby, File.join(ruby_bindir, "gem"), "install", "--local", "--no-document", artifact)
       check_activation
+      check_commands
     end
 
     # @param label [String]
@@ -109,7 +113,7 @@ module Integration
     def environment(overrides = {})
       real_gems = gem_path.reject { it.start_with?(scratch) }
       {
-        "PATH" => [path("stubs"), path("gems/bin"), ruby_bindir, File.dirname(which("git")), "/usr/bin", "/bin"].uniq.join(File::PATH_SEPARATOR),
+        "PATH" => search_path.join(File::PATH_SEPARATOR),
         "HOME" => path("home"), "TMPDIR" => path("tmp"),
         "GEM_HOME" => path("gems"), "GEM_PATH" => [path("gems"), *real_gems].join(File::PATH_SEPARATOR),
         "LANG" => "en_US.UTF-8", "NO_COLOR" => "1", "TERM" => "dumb", **IDENTITY, **overrides
@@ -122,7 +126,7 @@ module Integration
     # @param words [Array<String>] the command
     # @param env [Hash{String => String}] overrides of {#environment}
     # @param chdir [String]
-    # @param status [Integer] the exit status it must have
+    # @param status [Integer] the exit status it must have; one other than 0 counts as a check
     # @param show [Integer, nil] how many lines of output to print, all when nil
     # @return [String] the whole output, both streams
     # @raise [Failure] on any other exit status
@@ -130,18 +134,24 @@ module Integration
       out.puts("\n$ #{shorten(words.join(" "))}")
       output, exited = Open3.capture2e(environment(env), *words, unsetenv_others: true, chdir:)
       print_output(output, exited.exitstatus == status ? show : nil)
+      out.puts("  #{exited.exitstatus == status ? "ok" : "FAILED"}  #{shorten(words.join(" "))} exits #{status}") unless status.zero?
       return output if exited.exitstatus == status
 
       raise Failure, "#{shorten(words.first(3).join(" "))} exited #{exited.exitstatus || "on signal #{exited.termsig}"}, not #{status}"
     end
 
-    # @param description [String]
+    # @param description [String] the same in every run, so that a check can be named
     # @param condition [Boolean]
+    # @param because [String, nil] what is wrong, when the condition is false
     # @return [void]
     # @raise [Failure] when the condition is false
-    def expect(description, condition)
+    # @raise [ArgumentError] when given a block: `expect "x", list.all? do ... end` hands the
+    #   block to this method, and `all?` without one is nearly always true
+    def expect(description, condition, because: nil)
+      raise ArgumentError, "expect #{description.inspect} takes no block; put its arguments in parentheses" if block_given?
+
       out.puts("  #{condition ? "ok" : "FAILED"}  #{description}")
-      raise Failure, description unless condition
+      raise Failure, [description, because].compact.join(": ") unless condition
     end
 
     private
@@ -158,6 +168,9 @@ module Integration
     # @return [String] where the real Ruby lives, for `ruby` and `gem`
     def ruby_bindir = RbConfig::CONFIG["bindir"]
 
+    # @return [Array<String>] where the clean environment looks for commands, in order
+    def search_path = [path("stubs"), path("gems/bin"), ruby_bindir, File.dirname(which("git")), "/usr/bin", "/bin"].uniq
+
     # @param text [String]
     # @return [String] the text without the scratch directory's long name
     def shorten(text) = text.gsub(scratch, "$SCRATCH")
@@ -173,12 +186,16 @@ module Integration
     end
 
     # @param program [String]
-    # @return [String] the first executable of that name on PATH
+    # @return [String] the first executable of that name on the PATH this script was started with
     # @raise [Failure] when there is none
     def which(program)
-      found = ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).map { File.join(it, program) }.find { File.executable?(it) }
-      found || raise(Failure, "#{program} is not on PATH")
+      find(program, ENV.fetch("PATH", "").split(File::PATH_SEPARATOR)) || raise(Failure, "#{program} is not on PATH")
     end
+
+    # @param program [String]
+    # @param directories [Array<String>]
+    # @return [String, nil] the first executable file of that name in them
+    def find(program, directories) = directories.map { File.join(it, program) }.find { File.file?(it) && File.executable?(it) }
 
     # Takes the gem it was given, or builds one.
     #
@@ -218,6 +235,20 @@ module Integration
 
       raise Failure, "dot-agent #{loaded} in #{File.dirname(directory, 2)} shadows the scratch install of #{version}: dota would load it instead. " \
                      "Uninstall it (gem uninstall dot-agent -v #{loaded}) and run again"
+    end
+
+    # {#check_activation} asks about the library. The commands are looked up on
+    # PATH, where the real Ruby's directory comes after the scratch one: without
+    # this, a gem that lost an executable would be tested through the `dota` of
+    # another dot-agent on the machine.
+    #
+    # @return [void]
+    # @raise [Failure] naming the command that is missing or another's
+    def check_commands
+      COMMANDS.each do |command|
+        found = find(command, search_path)
+        expect("#{command} is the one this gem installed", found == path("gems/bin/#{command}"), because: "PATH finds #{found || "none"}")
+      end
     end
   end
 end

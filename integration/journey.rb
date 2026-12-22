@@ -53,16 +53,17 @@ module Integration
     end
 
     # @return [void]
-    # @raise [CleanRoom::Failure] naming the step that broke, and why; no step runs after it
+    # @raise [CleanRoom::Failure] naming the step that broke or could not run, and why; no step runs after it
     def call
       world = World.new(room:)
       steps.each.with_index(1) do |step, number|
         room.out.puts("\n# #{number}/#{steps.size} #{step.title}")
         world.instance_exec(&step.body)
-        lost = world.lost
-        world.expect(lost.empty? ? "every file the user made is as they left it" : lost.join(", "), lost.empty?)
+        world.expect("every file the user made is as they left it", world.lost.empty?, because: world.lost.join(", "))
       rescue CleanRoom::Failure => e
         raise CleanRoom::Failure, "#{step.title}: #{e.message}"
+      rescue StandardError => e
+        raise CleanRoom::Failure, "#{step.title}: #{e.class}: #{e.message} (#{e.backtrace&.first})"
       end
     end
 
