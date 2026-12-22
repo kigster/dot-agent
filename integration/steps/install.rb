@@ -1,0 +1,31 @@
+# frozen_string_literal: true
+
+Integration::Journey.step "install puts everything the configuration names in place" do
+  mine = desk.read(".claude/CLAUDE.md")
+
+  desk.dota("install")
+
+  saved = Dir.children(desk.path(".claude")).grep(/\ACLAUDE\.md\.backup\.on\./)
+  expect "the instructions that were there are saved beside the link, once", saved.map { desk.read(".claude/#{it}") } == [mine]
+  desk.moved(".claude/CLAUDE.md", ".claude/#{saved.first}")
+
+  skills = Dir.children(desk.path(".agents/skills")).sort
+  expect "~/.agents/skills holds the four skills and the older one", skills == %w[bombe colossus enigma older-than-dota pr-review-cycle]
+  expect "the upstream skill came whole",
+         desk.snapshot(".agents/skills/bombe").transform_values(&:last) ==
+         { "SKILL.md" => Digest::SHA256.hexdigest(skill("bombe", "First edition.")), "notes.md" => Digest::SHA256.hexdigest("Kept beside the skill.\n") }
+  expect "the gem's skill is the one it ships",
+         desk.read(".agents/skills/pr-review-cycle/SKILL.md") == File.binread(File.join(room.installed, "resources/skills/pr-review-cycle/SKILL.md"))
+  expect("the profile's skill, plugin and context are copies of the profile's",
+         { "skills/enigma/SKILL.md" => "src/skills/enigma/SKILL.md", "context/about-me.md" => "context/about-me.md",
+           "plugins/hut-eight/commands/decode.md" => "src/plugins/hut-eight/commands/decode.md" }
+           .all? { |installed, original| desk.read(".agents/#{installed}") == desk.read(desk.profile(original)) })
+  expect("~/.agents holds real files, no links", desk.snapshot(".agents").values.none? { |(type, *)| type == "link" })
+
+  expect("Claude finds every skill", skills.all? { desk.read(".claude/skills/#{it}/SKILL.md") == desk.read(".agents/skills/#{it}/SKILL.md") })
+  expect "every agent reads the one AGENTS.md",
+         %w[AGENTS.md .claude/CLAUDE.md .codex/AGENTS.md .config/opencode/AGENTS.md .config/agents/AGENTS.md].all? do |link|
+           File.identical?(desk.path(link), desk.path(".agents/AGENTS.md"))
+         end
+  expect("the agent and the executable are installed", %w[fake-agent fake-tool].all? { File.executable?(desk.path("bin/#{it}")) })
+end

@@ -34,6 +34,7 @@ just test-coverage                # rspec with SimpleCov; open coverage/index.ht
 just lint                         # rubocop, reports only
 just format                       # rubocop -a, then mdformat on every *.md
 just ci                           # lint + test-coverage, what CI runs
+just integration                  # the built gem through every command, in throwaway homes
 just lefthook                     # every pre-commit hook against the whole tree
 
 exe/dota --help                 # the CLI from the checkout
@@ -111,6 +112,7 @@ Zeitwerk loads `lib/dot/agent/**`, so a file's path must match its constant, and
 | `resources/concept/`                  | Mermaid flowcharts for `concept show` and `concept mermaid`, and the page of the latter                            |
 | `resources/configuration.topics.yml`  | What `configure` says about each configuration and block, and each agent's `exists` and `installer` lines          |
 | `spec/`                               | RSpec; `spec/support/aruba.rb` runs the CLI in-process                                                             |
+| `integration/`                        | The integration test: `clean_room.rb` (shared with `bin/smoke-gem`), and the steps in the order `journey.rb` lists |
 | `docs/`                               | Decisions, plans and notes for people; only `dota-explanation.adoc`, which `concept explain` prints, ships         |
 | `vendor/merbmaid/`                    | A copy of the gem that draws the flowcharts; its README says how to update it                                      |
 
@@ -119,6 +121,7 @@ Zeitwerk loads `lib/dot/agent/**`, so a file's path must match its constant, and
 - **Every change ends green, and ends in a pull request.** Run `just lint` and `just test` before calling a change done, and fix what they report. Then open a pull request and verify it exists: `gh pr list` printing nothing means the work is not submitted, whatever `git push` said.
 - **Specs run the CLI in-process.** Use Aruba with `run_command_and_stop(..., fail_on_error: false)` and `have_exit_status`. Never spawn `exe/dota` from a spec. Build real directories in temp dirs; never mock the filesystem. `spec_helper` loads `rspec-its`; follow `/ruby-rspec-conventions` (`subject` first, `let`, no local or instance variables, one-line `it { is_expected... }`).
 - **Specs run git only through `HermeticGit`** (`spec/support/hermetic_git.rb`): it ignores the developer's global configuration, signs nothing, runs no hooks and raises on failure. `spec/hermetic_git_spec.rb` parses every spec with Prism (`spec/support/git_guard.rb`) and fails when one runs git any other way. `spec_helper.rb` also points `GIT_CONFIG_GLOBAL` at the null device and sets `GIT_CONFIG_NOSYSTEM` for the whole suite.
+- **A new command gets a step in the integration test**: write `integration/steps/<name>.rb`, name it in `STEPS` in `integration/journey.rb`, and assert on the files on disk. It is the one place that runs the built gem as a separate process, besides `bin/smoke-gem`.
 - **Coverage floor is 95%**, and `bundle exec yard stats --list-undoc` must stay at 100%: YARD on every class, method and attribute.
 - **`Data.define` for value objects**; private `attr_reader`s rather than `@ivar` outside `initialize`. `exe/pr-review-labels` is the exception: Struct, Ruby 2.6.
 - **The configuration has two validators that must agree.** `resources/configuration.schema.json` (JSON Schema 2020-12, read by editors and `config validate`) and `Sources` in Ruby (the messages a person reads). `spec/dot/agent/sources/check_spec.rb` feeds the same bad configurations to both. Add a key to one and the spec tells you about the other. The schema uses 2020-12 for `unevaluatedProperties`, the only way to reject a misspelled key while admitting the keys a `oneOf` branch validated.

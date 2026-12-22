@@ -125,6 +125,13 @@
 - `bundle exec rspec` and `bundle exec rubocop` both run from the root.
 - RuboCop uses the skill template (relaxed.ruby.style, `rubocop-rake`, `rubocop-rspec`, new cops on) and a generated `.rubocop_todo.yml` for what autocorrect cannot fix.
 
+## Integration test
+
+- `bin/integration-test` (`just integration`) takes the built gem, not the checkout, through a user's whole life with dota, on two scratch home directories. CI runs it on Linux and macOS in a job of its own, with no secret. It writes only to a temporary directory.
+- Nothing inside dota is stubbed. The sources are local git repositories, the profile is pushed to a local bare repository, and the agent and the executable are scripts the fixture configuration installs.
+- Each step checks files on disk, their contents and exit statuses. After every step, each file the user made must still be there, byte for byte; a command that saves one elsewhere has its step say where.
+- `integration/clean_room.rb` builds and installs the gem for both this and `bin/smoke-gem`, which stays the quick check a release runs.
+
 ## Releasing
 
 - A published version is immutable. Nothing in the repository moves, replaces or deletes a tag on a remote, a GitHub release or a pushed gem. The only tag it deletes is the local one `bin/release-guard tag` has just made, when origin rejected it and, read again, does not hold it.

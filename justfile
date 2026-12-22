@@ -92,6 +92,10 @@ lefthook:
 smoke-gem *gem:
     bin/smoke-gem {{ gem }}
 
+# Take a built gem (default: build one) through a user's whole life with dota in throwaway homes; removes what it made
+integration *gem:
+    {{ bundle }} bin/integration-test {{ gem }}
+
 # Every check a release needs, then the gem build and a smoke test of that very file. The second
 # guard run catches a tree that `just ci` left dirty (a refreshed coverage badge, say).
 _release-checks:

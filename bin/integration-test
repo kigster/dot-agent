@@ -1,0 +1,24 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Takes the gem as built through a user's whole life with dota, in throwaway
+# homes: create a profile, configure, install, commit, push, clone it on a
+# second machine, and so on. It checks the files on disk after each step.
+#
+#   bin/integration-test [GEM]
+#
+# With GEM it tests that very file; without it, it builds one. It writes only to
+# a temporary directory, which it removes, and needs no network and no secret.
+# The steps are in integration/steps, their order in integration/journey.rb.
+#
+# Standard library only.
+
+require_relative "../integration/journey"
+
+if $PROGRAM_NAME == __FILE__
+  Integration::CleanRoom.open("integration-test", gem_file: ARGV.first) do |room|
+    room.install_gem
+    Integration::Journey.new(room:).call
+    room.out.puts("\nintegration-test: every step passed for dot-agent #{room.version}")
+  end
+end
