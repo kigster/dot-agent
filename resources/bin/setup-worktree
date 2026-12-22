@@ -113,9 +113,13 @@ git -C "$DEST" rev-parse --git-dir >/dev/null 2>&1 || die "not a git checkout: $
 # The main worktree is the first entry `git worktree list` prints. Asking git
 # beats deriving it from --git-common-dir, which lands on the .git directory
 # and needs a parent-of guess that is wrong for a bare or relocated repo.
+#
+# The list is read whole. A pipe into `awk '{ print; exit }'` would, once there
+# are many worktrees, end this script with a SIGPIPE (141) and no message.
 if [[ -z "$SOURCE" ]]; then
-  SOURCE="$(git -C "$DEST" worktree list --porcelain 2>/dev/null |
-    awk '/^worktree /{print substr($0, 10); exit}')"
+  SOURCE="$(git -C "$DEST" worktree list --porcelain 2>/dev/null || true)"
+  SOURCE="${SOURCE%%$'\n'*}"
+  SOURCE="${SOURCE#worktree }"
 fi
 
 [[ -n "$SOURCE" && -d "$SOURCE" ]] || die "could not find the main checkout for $DEST"

@@ -219,6 +219,35 @@ module Integration
          'Dot::Agent::Concept.show(paths:, out:, reporter:).then { File.write(File.join(paths.home, "drawn"), "") }']
       ]
     },
+    "hooks" => {
+      "Claude Code runs the profile's script, beside what the user set" => [
+        ["lib/dot/agent/hooks/target.rb", 'File.join(paths.claude, "settings.json")', 'File.join(paths.claude, "hooks.json")'],
+        ["lib/dot/agent/hooks/settings_file.rb", "document = Document.parse(before, label)", "document = Document.parse(nil, label)"],
+        ["lib/dot/agent/hooks/scripts.rb", 'File.join(profile, handler["script"])', 'handler["script"]']
+      ],
+      "the settings that were there are saved beside them, once" => [
+        ["lib/dot/agent/hooks/settings_file.rb", "SafePath.write_atomically(BackupName.free(path), before, mode:) if before", ""]
+      ],
+      "Codex runs it" => [["lib/dot/agent/hooks/target.rb", 'File.join(paths.codex, "hooks.json")', 'File.join(paths.codex, "settings.json")']],
+      "Grok gets no copy, since it reads Claude Code's settings" => [
+        ["lib/dot/agent/hooks/neighbour.rb", "settled ? theirs.values.compact :", "settled ? [] :"]
+      ],
+      "Amp, opencode and Pi each get a plugin that runs it" => [
+        ["lib/dot/agent/hooks/target.rb", '".config", "amp", "plugins"', '".config", "amp", "plugin"'],
+        ["lib/dot/agent/hooks/target.rb", '"opencode", "plugins"', '"opencode", "plugin"'],
+        ["lib/dot/agent/hooks/target.rb", '"extensions"', '"extension"']
+      ],
+      "dota did not run it" => [
+        ["lib/dot/agent/hooks/scripts.rb", "entries.map { it.handler.key?", 'system(File.join(profile, "src/hooks/guard.sh")); entries.map { it.handler.key?']
+      ],
+      "a second run changes nothing" => [
+        ["lib/dot/agent/hooks/settings_file.rb", "return if document == Document.parse(before, label)", "return if document == Document.parse(before, label) && !claim"]
+      ],
+      "dropped from the configuration, it is gone from every agent" => [
+        ["lib/dot/agent/hooks/settings_file.rb", "document.remove(entry)\n", "\n"],
+        ["lib/dot/agent/hooks/plugin_file.rb", "text ? replace(before, text) : delete(before)", "replace(before, text) if text"]
+      ]
+    },
     "remove" => {
       INVARIANT => [
         ["lib/dot/agent/removal.rb", "Eraser.new(plan:, paths:, reporter:).call", "Eraser.new(plan:, paths:, reporter:).call; FileUtils.rm_rf(paths.agents)"]
