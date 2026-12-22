@@ -1,1 +1,2 @@
 config/file-manifest.csv merge=union
+config/source-commits.csv merge=union

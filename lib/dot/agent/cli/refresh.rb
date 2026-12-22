@@ -3,11 +3,11 @@
 module Dot
   module Agent
     module CLI
-      # Brings an installed environment up to date: pulls every source, copies
+      # Brings an installed environment up to date: moves every source to its newest commit, copies
       # the skills and plugins that changed over the ones in ~/.agents, and
       # relinks. Runs no installer, so nothing new lands on PATH.
       class Refresh < Command
-        desc "Pull every source, update skills and plugins in ~/.agents, and relink; runs no installers"
+        desc "Move every source to its newest commit, update skills and plugins in ~/.agents, and relink; runs no installers"
 
         option :dry_run, type: :boolean, default: false, aliases: ["-n"], desc: "Say what would happen, change nothing"
 

@@ -70,22 +70,18 @@ module Dot
         @shortfall = Shortfall.new
       end
 
-      # Installs the agents and executables that are missing, then clones or
-      # updates every source and links what it carries.
+      # Installs the agents and executables that are missing, then brings
+      # every repository to the commit the profile records and links what each
+      # source carries. A repository with no commit recorded gets one.
       #
       # @param dry_run [Boolean] say what would happen, write nothing
       # @param refetch [Boolean] fetch every source again into scratch, each replacing its
-      #   checkout only once complete, and reinstall tools already present
+      #   checkout only once complete, and reinstall tools already present; the recorded commits stay
       # @param executables [Boolean] false runs no installer: no agents, executables or commands
       # @return [Assembly] what the work directory holds now
       # @raise [ConfigError] when there is no valid profile, or the configuration
       #   says something the installer will not guess past
-      def install(dry_run: false, refetch: false, executables: true)
-        configuration = file.load
-        previous = Assembly.owners_in(manifest)
-        reconciled = Installation.new(paths: resolved, reporter:, runner:, configuration:, dry_run:, refetch:, executables:, shortfall:).call
-        assembly(configuration, previous:, reconciled:)
-      end
+      def install(dry_run: false, refetch: false, executables: true) = assemble(dry_run:, refetch:, executables:)
 
       # Runs the steps that follow, the copy and the links, and fails at the
       # end when the run could not do all it was asked for. A step that raises
@@ -117,20 +113,20 @@ module Dot
         missing.map { File.join(File.basename(File.dirname(it)), File.basename(it)) }
       end
 
-      # `git pull` every source and relink, running no agent, executable or
-      # command installer.
+      # Moves every repository to its newest commit, records that and relinks,
+      # running no agent, executable or command installer.
       #
       # @param dry_run [Boolean]
       # @return [Assembly] as {#install}
       # @raise [ConfigError]
-      def refresh(dry_run: false) = install(dry_run:, executables: false)
+      def refresh(dry_run: false) = assemble(dry_run:, executables: false, newest: true)
 
       # @return [String] what is configured and what is installed
       # @raise [ConfigError] when there is no valid profile
       def list
         work = resolved
-        Listing.new(reporter:, runner:, staging: work.staging)
-               .render(file.load.sources, Manifest.load(File.join(work.staging, "manifest.json")), config_label: file.label)
+        Listing.new(reporter:, runner:, staging: work.staging, behind: Behind.new(paths: work, manifest:))
+               .render(file.load.sources, manifest, commits: Commits.load(work.profile), config_label: file.label)
       end
 
       # Everything `install` would refuse about the profile, refused without
@@ -216,6 +212,15 @@ module Dot
       # @param run [String]
       # @return [String]
       def incomplete(run) = "the #{run} is incomplete: #{shortfall}. See the ✗ lines above, then run it again"
+
+      # @param options [Hash] of {Installation}
+      # @return [Assembly]
+      def assemble(refetch: false, **)
+        configuration = file.load
+        previous = Assembly.owners_in(manifest)
+        reconciled = Installation.new(paths: resolved, reporter:, runner:, configuration:, refetch:, shortfall:, **).call
+        assembly(configuration, previous:, reconciled:)
+      end
 
       # @return [Paths]
       attr_reader :paths

@@ -4,7 +4,7 @@ require "json"
 require_relative "../../../support/killed_at"
 require_relative "sandbox"
 
-# `kill -9` at each step of replacing a plugin, then another install: once
+# `kill -9` at each step of replacing a plugin, then another refresh: once
 # normally, and once when the source cannot be fetched. Each time the plugin
 # is there whole, the old one or the new one.
 RSpec.describe Dot::Agent::Sources, "#install, killed" do
@@ -27,8 +27,8 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
 
   # @param step [Symbol]
   # @return [Process::Status]
-  def killed_at(step, **)
-    Process.wait2(fork { KilledAt.arm(step, paths.plugins) && sources.install(**) }).last
+  def killed_at(step, **options)
+    Process.wait2(fork { KilledAt.arm(step, paths.plugins) && (options[:refetch] ? sources.install(**options) : sources.refresh) }).last
   end
 
   # @return [Array<String>] everything in the work directory's output folders, hidden names included
@@ -38,13 +38,13 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
     describe "while it replaced a plugin, at: #{step}" do
       before do
         release(1)
-        sources.install
+        sources.refresh
         release(2)
         raise "not killed at #{step}" unless killed_at(step).termsig == 9
       end
 
       describe "then run normally" do
-        before { sources.install }
+        before { sources.refresh }
 
         it { expect(version).to eq(2) }
         it { expect(installed_skills).to eq(%w[one-skill]) }
@@ -52,10 +52,18 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
         it { expect(output).not_to include("already exists") }
       end
 
+      # The killed run had not recorded the release it was bringing.
+      describe "then run at the recorded commit" do
+        before { sources.install }
+
+        it { expect(version).to eq(1) }
+        it { expect(leftovers).to be_empty }
+      end
+
       describe "then run with a newer release" do
         before do
           release(3)
-          sources.install
+          sources.refresh
         end
 
         it { expect(version).to eq(3) }
@@ -65,7 +73,7 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
       describe "then run when the source cannot be fetched" do
         before do
           File.rename(market, "#{market}-gone")
-          sources.install
+          sources.refresh
         end
 
         it { expect(version).to eq(%i[copying set_aside].include?(step) ? 1 : 2) }
@@ -83,12 +91,12 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
 
     it("leaves no plugin when the next fetch fails") do
       File.rename(market, "#{market}-gone")
-      sources.install
+      sources.refresh
       expect(children(paths.plugins)).to be_empty
     end
 
     it("installs it on the next run") do
-      sources.install
+      sources.refresh
       expect(version).to eq(1)
     end
   end
@@ -96,11 +104,11 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
   describe "while --refetch replaced a clone" do
     before do
       release(1)
-      sources.install
+      sources.refresh
       raise "not killed" unless killed_at(:refetch_set_aside, refetch: true).termsig == 9
 
       File.rename(market, "#{market}-gone")
-      sources.install
+      sources.refresh
     end
 
     it("puts the clone back") { expect(File).to exist(File.join(paths.staging, "market", "plugins", "one", "plugin.json")) }
@@ -110,11 +118,11 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
   describe "while it removed a plugin its source no longer has" do
     before do
       release(1)
-      sources.install
+      sources.refresh
       write_yaml(local_config, { "sources" => [] })
       raise "not killed" unless killed_at(:deleting).termsig == 9
 
-      sources.install
+      sources.refresh
     end
 
     it { expect(Dir.children(paths.plugins)).to be_empty }
@@ -131,7 +139,7 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
     #
     # @return [void]
     def install_and_copy
-      sources.install
+      sources.refresh
       Dot::Agent::Copier.new(paths: paths.with(resources: Dot::Agent::Paths.default.resources), reporter:, update: true, held: sources.held).call
     end
 

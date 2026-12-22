@@ -62,6 +62,21 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
     HermeticGit.commit_all(upstream, "Publish #{name}")
   end
 
+  # Changes a skill upstream and has the profile record that commit, as if
+  # another machine had refreshed and this one had pulled.
+  #
+  # @return [void]
+  def receive(...)
+    publish(...)
+    record_newest
+  end
+
+  # @return [void]
+  def record_newest
+    commit = HermeticGit.git(upstream, "rev-parse", "HEAD").chomp
+    File.write(File.join(profile, "config/source-commits.csv"), "source,repo,commit,recorded_at\nup,#{upstream},#{commit},2026-01-01T00:00:00Z\n")
+  end
+
   # @param arguments [String]
   # @return [String] what it said
   def dota(arguments)
@@ -113,7 +128,7 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
   describe "a skill the manifest does not list" do
     before do
       dota("install")
-      publish("fresh")
+      receive("fresh")
     end
 
     it "is installed and listed, with one warning that names its source", :aggregate_failures do
@@ -141,7 +156,7 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
   describe "an installed skill whose source moved on" do
     before do
       dota("install")
-      publish("tidy", "second")
+      receive("tidy", "second")
     end
 
     it "is left as it is by install, and so is its row", :aggregate_failures do
@@ -174,7 +189,7 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
       end
 
       it "is said to differ, once, with what to do" do
-        expect(dota("install").scan(%r{not what the file manifest lists: skills/tidy\. `dota refresh`.*`dota install --overwrite`}).size).to eq(1)
+        expect(dota("install").scan(%r{not what the file manifest lists: skills/tidy\. `dota install --overwrite`}).size).to eq(1)
       end
 
       it "never reaches the shared manifest" do
@@ -416,14 +431,9 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
           turns
           FileUtils.rm_rf(File.join(upstream, "skills/dropped"))
           HermeticGit.commit_all(upstream, "Drop it")
-          turn(home)
-          unreachable(second) if flags == "-y"
-        end
-
-        # @param root [String] the machine whose copy of the source can no longer be pulled
-        # @return [void]
-        def unreachable(root)
-          HermeticGit.git(File.join(root, "work/.sources/up"), "remote", "set-url", "origin", File.join(root, "nowhere"))
+          use(home)
+          ["local pull", "refresh", "local commit", "local push"].each { dota(it) }
+          FileUtils.mv(upstream, "#{upstream}-gone")
         end
 
         it "never lists it again", :aggregate_failures do
@@ -482,8 +492,8 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
       FileUtils.cp_r(profile, File.join(second, ".config/dot-agent/profile"))
       publish("tidy", "second")
       use(second)
-      dota("install")
-      FileUtils.cp(File.join(second, ".config/dot-agent/profile/config/file-manifest.csv"), manifest)
+      dota("refresh")
+      %w[file-manifest source-commits].each { FileUtils.cp(File.join(second, ".config/dot-agent/profile/config/#{it}.csv"), File.join(profile, "config")) }
       use(home)
     end
 
@@ -491,7 +501,7 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
 
     it "tells the first that it is behind, and leaves the manifest alone", :aggregate_failures do
       expect { dota("install") }.not_to(change { File.read(manifest) })
-      expect(last_command_started.stderr).to include("not what the file manifest lists: skills/tidy")
+      expect(last_command_started.stderr).to include("1 installed skill or plugin is behind the recorded commits")
     end
 
     it "is over once the first refreshes", :aggregate_failures do
@@ -529,7 +539,7 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
 
     it "are both kept by a run that cannot reach the source" do
       HermeticGit.git(File.join(home, "work/.sources/up"), "remote", "set-url", "origin", "/nowhere")
-      expect { dota("install") }.not_to(change { tidy_rows })
+      expect { dota("refresh") }.not_to(change { tidy_rows })
     end
 
     it "do not make a copy of one of them differ from the manifest" do
@@ -594,6 +604,7 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
 
     %w[install refresh].each do |command|
       it "keeps its rows, and what it installed, on #{command}", :aggregate_failures do
+        record_newest
         expect { dota(command) }.not_to(change { File.read(manifest) })
         expect(last_command_started).to have_exit_status(1)
         expect(last_command_started.stderr).to include("the #{command} is incomplete: sources: up")
@@ -654,21 +665,31 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
       end
 
       it "stays as it is while the old one cannot be read", :aggregate_failures do
-        HermeticGit.git(File.join(home, "work/.sources/up"), "remote", "set-url", "origin", "/nowhere")
+        File.delete(File.join(home, "work/.sources/up/.git/HEAD"))
         dota("install")
         expect([installed("tidy"), sources_listed]).to eq(["first", %w[up]])
       end
     end
   end
 
+  # A command has no recorded commit: what its next run brings waits for `refresh`.
   describe "what install says about updates" do
-    before { dota("install") }
+    let(:edition) { expand_path("edition") }
+    let(:script) { "mkdir -p .agents/skills/made && cp #{edition} .agents/skills/made/SKILL.md" }
+    let(:configuration) do
+      "#{super()}#{YAML.dump([{ "name" => "made", "type" => "command", "install" => "sh -c #{script.shellescape}" }]).delete_prefix("---\n").gsub(/^/, "  ")}"
+    end
+
+    before do
+      File.write(edition, "first\n")
+      dota("install")
+      File.write(edition, "second\n")
+    end
 
     it("is nothing when there are none") { expect(dota("install")).not_to include("waiting") }
 
     it "is their number, and the command", :aggregate_failures do
-      publish("tidy", "second")
-      expect(dota("install").scan("1 installed skill or plugin has an update waiting: run `dota refresh`").size).to eq(1)
+      expect(dota("install --refetch").scan("1 installed skill or plugin has an update waiting: run `dota refresh`").size).to eq(1)
       expect(dota("refresh")).not_to include("waiting")
       expect(dota("install")).not_to include("waiting")
     end
@@ -709,7 +730,7 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
     before do
       dota("install")
       File.write(File.join(profile, "context/about.md"), "changed\n")
-      publish("fresh")
+      receive("fresh")
     end
 
     it "changes only their rows", :aggregate_failures do
@@ -723,7 +744,7 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
     before do
       dota("install")
       File.delete(manifest)
-      publish("tidy", "second")
+      receive("tidy", "second")
     end
 
     it "are listed as they were installed" do

@@ -115,6 +115,8 @@ RSpec.describe Dot::Agent::Sources, "#check" do
     "a name starting with a dot" => [{ "name" => ".hidden" }, false],
     "the manifest's own name" => [{ "name" => "manifest.json" }, false],
     "the manifest's own name, in capitals" => [{ "name" => "Manifest.JSON" }, false],
+    "the name of the copy step's own file" => [{ "name" => "copying.json" }, false],
+    "the name of the copy step's own file, in capitals" => [{ "name" => "Copying.JSON" }, false],
     "a name with dots and dashes" => [{ "name" => "google-cloud.data_1" }, true],
     "a name with a newline in it" => [{ "name" => "up\nok" }, false],
     "an escaping path hidden behind a newline" => [{ "path" => "../x\nok" }, false],

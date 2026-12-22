@@ -11,7 +11,7 @@ class ConfigurationSamples
   VALUES = [
     nil, true, false, 0, -1, 1, 5.0, 1.5, 86_401, 1e30, Float::NAN, Float::INFINITY,
     "", " ", "\n", "\u00a0", "\u2028", "\ufeff", "\u0000", "\xFF".b, "é".b, "a".b, "a", " a ", "a b", "a\n", "a\nb", "a\u0000", "a\u0085", "a\u007f", "é", "A",
-    "a/b", "../a", ".", "a/..", "src/a", "src/../a", "src/a\n", "src/hooks/a", "/a", "a\\b", "manifest.json", "Manifest.JSON",
+    "a/b", "../a", ".", "a/..", "src/a", "src/../a", "src/a\n", "src/hooks/a", "/a", "a\\b", "manifest.json", "Manifest.JSON", "copying.json",
     "/a/", "/a/i", "/a/q", "//", "(", "/(/", "\\p{Nope}", "*", "a|*", "\\Aa", "Bash|Edit", "Edit, Write", "^(?!a)",
     "skills", "plugin", "plugins", "command", "framework", "http", "mcp_tool", "prompt", "agent", "bash", "powershell", "block", "continue",
     [], [nil], [1], [true], [Float::NAN], [""], [" a"], ["a b"], ["a"], %w[a a], %w[a A], ["skills"], %w[skills plugins], %w[skills skills], [["a"]], [{}], ["\xFF".b],

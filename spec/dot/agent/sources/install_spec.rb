@@ -208,7 +208,7 @@ RSpec.describe Dot::Agent::Sources, "#install" do
       sources.install
       File.rename(File.join(repo, "skills"), File.join(repo, "elsewhere"))
       HermeticGit.commit_all(repo)
-      sources.install
+      sources.refresh
     end
 
     it { expect(output).to include("up: .sources/up/skills does not exist") }
@@ -228,7 +228,7 @@ RSpec.describe Dot::Agent::Sources, "#install" do
       FileUtils.rm_rf(File.join(repo, "skills", "alpha"))
       write_skill(File.join(repo, "skills", "more", "beta"))
       HermeticGit.commit_all(repo)
-      sources.install
+      sources.refresh
     end
 
     it("removes nothing, since it failed") { expect(installed_skills).to include("alpha") }
@@ -316,7 +316,7 @@ RSpec.describe Dot::Agent::Sources, "#install" do
   describe "a second run" do
     before { 2.times { sources.install } }
 
-    it("pulls rather than clones") { expect(output).to include("up: updating .sources/up") }
+    it("clones once") { expect(output.scan("up: cloning").size).to eq(1) }
     it { expect(installed_skills).to eq(%w[alpha beta gamma]) }
   end
 

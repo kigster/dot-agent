@@ -121,9 +121,10 @@ RSpec.describe Dot::Agent::Sources, "#install from a profile" do
     it { expect(manifest.fetch("checkouts")).to eq({}) }
   end
 
-  describe "a refetch that brings a new skill" do
+  describe "a refetch that brings a new skill, of a source with no commit recorded" do
     before do
       sources.install
+      File.delete(File.join(paths.profile, "config", "source-commits.csv"))
       write_skill(File.join(repo, "skills", "gamma"))
       commit(repo)
       sources.install(refetch: true)

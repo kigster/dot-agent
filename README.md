@@ -16,7 +16,7 @@
 dota local generate # create your profile, a private repository, and publish it
 dota configure      # choose what it installs, from a small configuration or part by part
 dota install        # install it on this machine
-dota refresh        # later: pull every source and update what is installed
+dota refresh        # later: move every source to its newest commit, update what is installed
 ```
 
 ## Latest Release: Backwards Compatibility
@@ -36,7 +36,8 @@ dota refresh        # later: pull every source and update what is installed
 > - `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` must be absolute paths. A relative one exits 64, and an empty one counts as unset.
 > - `dota local clone` refuses an address with white space in it, unless it is a path, and a repository whose `config` folder is a symbolic link. `--profile` refuses a URL.
 > - `dota install` and `dota refresh` exit 1 when an installer or a source failed, after installing everything else. They used to exit 0. Two skills with one name, a source that holds no skill or plugin, and a filter that takes longer than a second count as failures.
-> - `dota install` no longer updates an installed skill or plugin that comes from another repository, a command or the gem; run `dota refresh`. It still installs what is new, and what your profile holds itself (`AGENTS.md`, `context/`, `local:` sources) still follows on every `install`.
+> - `dota install` no longer updates an installed skill or plugin that comes from another repository, a command or the gem; run `dota refresh`. It still installs what is not there yet, and what your profile holds itself (`AGENTS.md`, `context/`, `local:` sources) still follows on every `install`.
+> - `dota install` and `dota install --refetch` no longer bring new commits of your `repo:` sources, new skills included. They use the commits in the profile's new `config/source-commits.csv`; the first run records the ones you have. `dota refresh` moves them.
 >
 > Installed files: `~/.agents/.dot-agent-installed.csv` replaces `~/.agents/.dot-agent-copies.json`, and nothing is migrated. The first `dota install` records every copy that still matches its source and leaves any other as it is; `dota install --overwrite` replaces those and saves the old ones under `~/.agents/.backups`.
 >
@@ -111,7 +112,7 @@ dota configure          # asks about each block of the shipped configuration,
 
 dota install --dry-run  # see what it would do
 dota install            # do it, then offer to commit and push the profile
-dota refresh            # later: pull every source and update what is installed
+dota refresh            # later: move every source to its newest commit, update what is installed
 ```
 
 The command is `dota`. The gem also puts `pr-review-labels` on your `PATH`, a standalone helper that sets review-verdict labels on a pull request.
@@ -146,8 +147,8 @@ We strongly recommend that you run `dota concept mermaid` or `dota concept show`
 | `dota local purge [OPTIONS]`             | Remove the skills and plugins `dota` did not install, agent by agent, after asking |
 | `dota local remove`                      | Remove what `dota` installed on this machine, its links, its hooks and the local profile. Alias `r` |
 | `dota install`                           | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
-| `dota refresh`                           | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers |
-| `dota list`                              | Show every source, how it is narrowed, and what it installed |
+| `dota refresh`                           | Move every source to its newest commit, update the skills and plugins in `~/.agents`, relink. Runs no installers |
+| `dota list`                              | Show every source, its commit, how it is narrowed, and what it installed |
 | `dota agents [VERB] [NAME…]`             | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line |
 | `dota executables [VERB] […]`            | The same, for the `executables:` block                       |
 | `dota hooks [AGENT…]`                    | Install the hooks the configuration declares into each coding agent |
@@ -295,7 +296,7 @@ dota local pull                    # on another machine: bring the profile up to
 - `commit` runs the `config validate` checks before it touches git, and refuses until they pass. It also refuses while a merge conflict is unresolved, and when a directory in the profile is a git repository of its own (a skill you cloned into `src/skills/`), because git would commit an empty link instead of its files. The message is `Update my dot-agent profile` unless `-m` gives another. git needs a `user.name` and `user.email`.
 - `push` sends commits only, and says so when there are changes you have not committed.
 - `pull` fast-forwards, and never rebases, whatever your git configuration says. It stops when the profile has changes of yours that are not committed, untracked files included, when `origin` adds a file that is ignored here (such as `.env`), or when both sides have commits and yours change a file of yours; then it prints the command to run.
-- The files `dota` itself writes there do not stop a `pull`: `config/file-manifest.csv`, and its rule in `.gitattributes`. When only they changed here, `pull` keeps what both sides added. When you committed them and `origin` has new commits too, it merges the two and says so; `dota local push` shares the merge.
+- The files `dota` itself writes there do not stop a `pull`: `config/file-manifest.csv`, `config/source-commits.csv`, and their rules in `.gitattributes`. When only they changed here, `pull` keeps what both sides added. When you committed them and `origin` has new commits too, it merges the two and says so; `dota local push` shares the merge.
 - `commit` and `push` name each file and line that looks like a secret, never the value, and go on; `push` also reads the older versions in commits `origin` does not have. When `install` or `gather` finds one, it does not offer to commit or push, and `-y` does not change that: take the secret out, or run these two yourself.
 - Each works on the profile's own repository only: it refuses when git would use another one, and ignores `GIT_DIR` and the like.
 - Each takes `-n`, which reaches no network and changes nothing. A refusal, or a git failure, exits 78 and names the command to run.
@@ -358,6 +359,7 @@ A profile holds:
 | `config/configuration.yml`         | What `install` installs; [CONFIGURATION.md](CONFIGURATION.md) documents every key       |
 | `config/configuration.schema.json` | The gem's schema, for your editor; git-ignored, and refreshed by every `install`        |
 | `config/file-manifest.csv`         | Every file `install` installed, for every machine; written by `dota`, see below         |
+| `config/source-commits.csv`        | The commit of each repository `install` uses, moved by `refresh`; written by `dota`     |
 | `config/AGENTS.md`                 | Your own instructions, appended to the gem's generic ones                               |
 | `context/`                         | Files every agent may read, installed at `~/.agents/context`                            |
 | `src/skills`, `src/plugins`        | Skills and plugin bundles you write yourself, installed with `local:` sources           |
@@ -365,7 +367,7 @@ A profile holds:
 | `src/vendor/`                      | Skills and plugins `dota local gather` copied from your agents' folders                 |
 | `README.md`, `.gitignore`          | A short guide to the profile, and the ignore rules that keep keys and `.env*` out of it |
 
-Machines stay in step by pulling the profile (`dota local pull`) and running `install`, which brings what is new and what changed in the profile itself; `refresh` updates the skills other repositories hold; `dota` keeps no other shared state. `install` warns when `config/configuration.yml` has uncommitted changes, and installs the working copy. After a successful run that left the profile with changes, or with commits `origin` does not have, it lists the changed files and offers to commit them (`Update my dot-agent profile`) and push; `-y` accepts, and `-n` or a run with nobody at a terminal prints the two commands instead.
+Machines stay in step by pulling the profile (`dota local pull`) and running `install`, which brings what is not there yet and what changed in the profile itself. After a `dota refresh` on another machine, run `dota install --overwrite` instead: it brings the installed skills to the commits that machine recorded. Do not run `dota refresh` to catch up, since that moves the recorded commits for every machine. `dota` keeps no other shared state. `install` warns when `config/configuration.yml` has uncommitted changes, and installs the working copy. After a successful run that left the profile with changes, or with commits `origin` does not have, it lists the changed files and offers to commit them (`Update my dot-agent profile`) and push; `-y` accepts, and `-n` or a run with nobody at a terminal prints the two commands instead.
 
 ### Agents and executables
 
@@ -436,7 +438,7 @@ A source is narrowed with `include_skills`, `exclude_skills`, `include_plugins` 
 ## What install does
 
 1. **Installs** every missing entry under `agents:` and `executables:`.
-1. **Assembles** every source into `~/.local/share/dot-agent`: clones or pulls it into `.sources/<name>` (or runs its command there), then builds `skills/` and `plugins/`, applying each source's filters. A `bundled` or `local` source is read in place, from the gem or the profile. A fetch runs in a scratch directory and replaces the previous checkout only once it succeeds.
+1. **Assembles** every source into `~/.local/share/dot-agent`: clones it into `.sources/<name>` at the commit the profile records (or runs its command there), then builds `skills/` and `plugins/`, applying each source's filters. A `bundled` or `local` source is read in place, from the gem or the profile. A fetch runs in a scratch directory and replaces the previous checkout only once it succeeds.
 1. **Copies** that into `~/.agents`, with `AGENTS.md` (the gem's generic text, then the profile's), the profile's context files, and helper scripts in `~/.agents/bin`. Every symlink is resolved, so `~/.agents` holds real files and depends on nothing else. A skill or plugin from a fetched source or from the gem is left as it is once it is there; `dota refresh` updates the ones `dota` copied and nobody edited. What your profile holds itself (`AGENTS.md`, `context/`, and the skills and plugins of `local:` sources) and the scripts are brought up to date by every `install`, unless you edited the installed copy. One that was there first and is the same as its source is saved under `~/.agents/.backups/` before `dota` replaces or removes it. What you edited or made by hand is never replaced; `--overwrite` saves it there too (as `skills/<name>.backup.on.<YYYY-MM-DD>`, say) and installs the source's copy. The exception is an edited `AGENTS.md`, which is saved beside itself as `~/.agents/AGENTS.md.backup.on.<YYYY-MM-DD>`.
 1. **Links** every agent's global instructions file to `~/.agents/AGENTS.md` (see [Instructions](#instructions)), and each folder of `~/.agents` (`bin`, `context`, `plugins`, `skills`) into `~/.claude`. A real file where a folder link would go is never replaced; it is reported as a conflict and skipped. A real `skills`, `commands`, `agents` or `plugins` directory in `~/.claude` gets one link per entry instead, and any other real directory is skipped. A link that already points elsewhere is repointed only under `--overwrite`. Instruction files are handled differently: a real one is moved aside first, as the next section describes.
 
@@ -447,11 +449,31 @@ Every file it copies and every link it makes is recorded in `~/.agents/.dot-agen
 `install` and `refresh` also write `config/file-manifest.csv` in the profile: each file's path, SHA-256 and source, the same list for every machine. Commit it with the profile; `install` offers to. It blocks nothing, since the configuration alone decides what is installed. It tells you two things:
 
 - A skill or plugin that is not in it gets a bold yellow warning, is installed, and is added. That is how something new upstream comes to your notice.
-- An installed skill that is not what it lists is named at the end of `install`: another machine refreshed and this one has not, or you edited it here. `install` also says how many updates are waiting for `dota refresh`.
+- An installed skill that is not what it lists is named at the end of `install`: this machine differs from the others, or you edited it here. `install` also says how many are behind the recorded commits (see below), and how many updates of command sources and of the gem's own skills are waiting for `dota refresh`.
 
 Machines may differ, in the version of the gem for one. So each changes only the rows of what it installed or updated in that run. Files the profile's git ignores are not listed.
 
 Two machines may both change it. The profile's `.gitattributes` gives it git's `union` merge, which keeps the lines of both, and the next `install` that reads the source writes one row per file again.
+
+### The recorded commits
+
+`config/source-commits.csv` in the profile holds the commit of each repository your sources come from. Commit it with the profile, and it says for every machine which files to install:
+
+- `dota install` uses the recorded commits, however far upstream has moved. A source without one gets the commit it is at.
+- `dota refresh` moves every repository to its newest commit and records it.
+- `dota install --overwrite` brings what is already installed to the recorded commits. A plain `install` leaves it as it is, and says how many skills and plugins are behind.
+- `dota list` shows the commit of each source, and what to run when something is behind. It does not ask the network.
+
+So after a `dota refresh` on one machine, commit and push its profile, then run on the others:
+
+```bash
+dota local pull
+dota install --overwrite      # the same files; edited copies are saved under ~/.agents/.backups first
+```
+
+A recorded commit that is gone upstream, after a force push, fails its source with a `✗`; `dota refresh` moves on to the newest one. When two machines refreshed to different commits, the one recorded last counts on both. A source whose `repo:` changes starts again without a record.
+
+Sources that run a command, agents and executables are not covered: `dota` cannot name the version their installers fetch.
 
 Add `~/.agents/bin` to your `PATH`; `install` reminds you when it is missing. It holds:
 

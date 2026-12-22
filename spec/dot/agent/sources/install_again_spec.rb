@@ -155,8 +155,7 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
       sources.install
       forget("plugins/one", "skills/one-skill", "skills/alpha")
       File.delete(File.join(paths.skills, "one-skill"))
-      upstream_changes
-      sources.install
+      upstream_changes ? sources.refresh : sources.install
     end
 
     it { expect(installed_skills).to eq(all_skills) }

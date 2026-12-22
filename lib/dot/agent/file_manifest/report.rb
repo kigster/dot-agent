@@ -29,8 +29,11 @@ module Dot
         def call(rows, outcomes)
           wanted = rows.group_by(&:item)
           unlisted(outcomes.select { |key, _| wanted.key?(key) })
-          waiting(outcomes.values.count(:outdated))
-          different(outcomes.select { |key, outcome| LEFT.include?(outcome) && wanted.key?(key) && differs?(key, wanted[key]) })
+          recorded, others = outcomes.select { |_, outcome| outcome == :outdated }.keys.partition { recorded?(it) }
+          behind(recorded.size)
+          waiting(others.size)
+          left = outcomes.except(*recorded).select { |key, outcome| LEFT.include?(outcome) && wanted.key?(key) }
+          different(left.select { |key, _| differs?(key, wanted[key]) })
         end
 
         private
@@ -66,7 +69,18 @@ module Dot
           end
         end
 
-        # @param count [Integer]
+        # Not a case for `refresh`: that moves the recorded commit on, for every machine.
+        #
+        # @param count [Integer] the skills and plugins of repositories that are not at the recorded commit
+        # @return [void]
+        def behind(count)
+          return if count.zero?
+
+          reporter.warn("#{count} installed #{count == 1 ? "skill or plugin is" : "skills and plugins are"} behind the recorded commits: " \
+                        "`dota install --overwrite` installs those, and saves an edited copy under ~/.agents/.backups first")
+        end
+
+        # @param count [Integer] the others that are not what their source has
         # @return [void]
         def waiting(count)
           return if count.zero?
@@ -78,14 +92,24 @@ module Dot
         # @return [void]
         def different(outcomes)
           own, skills = outcomes.partition { |key, outcome| outcome == :same && !fetched?(key) }.map { |pairs| pairs.map(&:first) }
-          if skills.any?
-            reporter.warn("already installed, and not what the file manifest lists: #{skills.join(", ")}. `dota refresh` updates what nobody " \
-                          "edited; `dota install --overwrite` replaces the rest too, saving it first")
-          end
+          recorded, others = skills.partition { recorded?(it) }
+          name("`dota install --overwrite` installs the recorded commits, saving what was edited first", recorded)
+          name("`dota refresh` updates what nobody edited; `dota install --overwrite` replaces the rest too, saving it first", others)
           return if own.empty?
 
           reporter.note("not what the file manifest lists: #{own.join(", ")}. Another machine has another version of dot-agent or of your profile, or ran a source's command on another day; nothing to do here")
         end
+
+        # @param remedy [String]
+        # @param keys [Array<String>]
+        # @return [void]
+        def name(remedy, keys)
+          reporter.warn("already installed, and not what the file manifest lists: #{keys.join(", ")}. #{remedy}") if keys.any?
+        end
+
+        # @param key [String]
+        # @return [Boolean] whether the profile records the commit it comes from
+        def recorded?(key) = !assembly.source_of(key)&.repo.nil?
 
         # @param key [String]
         # @return [Boolean] whether it comes from a repository or the profile's `src/`, which are the same for

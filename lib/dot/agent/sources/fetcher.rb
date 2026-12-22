@@ -6,8 +6,8 @@ require "tmpdir"
 module Dot
   module Agent
     class Sources
-      # Gets a source's contents into the staging directory: a clone or a
-      # `git pull` for a repository, one run of its command for a command or
+      # Gets a source's contents into the staging directory: a clone at the
+      # recorded commit for a repository, or at the newest one, and one run of its command for a command or
       # framework source.
       class Fetcher
         # @param reporter [Reporter]
@@ -16,7 +16,11 @@ module Dot
         # @param dry_run [Boolean]
         # @param executables [Boolean] false under --no-executables: install what an
         #   earlier run left behind, but run nothing to produce more
-        def initialize(reporter:, runner:, labels:, dry_run:, executables:)
+        # @param commits [Commits] where each repository is to be
+        # @param newest [Boolean] bring each repository to its newest commit instead
+        def initialize(reporter:, runner:, labels:, dry_run:, executables:, commits:, newest:)
+          @commits = commits
+          @newest = newest
           @reporter = reporter
           @runner = runner
           @labels = labels
@@ -24,9 +28,9 @@ module Dot
           @executables = executables
         end
 
-        # A clone already in staging is updated in place with `git pull`, and
+        # A clone already in staging is moved to its commit in place, and
         # a command that has run is left alone. Everything else that runs, a
-        # new clone, a command that has not run yet, and everything under
+        # new clone, one of another address, a command that has not run yet, and everything under
         # `--refetch`, runs in a scratch directory beside staging and is moved
         # into place only once it succeeds. So a clone or command that fails
         # halfway leaves no partial output that a later run would read as
@@ -58,17 +62,21 @@ module Dot
         # @param refetch [Boolean]
         # @return [Boolean] whether the source can be fetched where it is:
         #   nothing will run (a dry run, a command under --no-executables, a
-        #   command that has already run), or it is a clone to pull
+        #   command that has already run), or it is a clone of the right address
         def in_place?(checkout, refetch)
           return true if dry_run || (checkout.source.runs? && !executables)
           return false if refetch || !File.directory?(checkout.dir)
 
-          !checkout.source.runs? || checkout.ran?
+          checkout.source.runs? ? checkout.ran? : clone(checkout).current_address?
         end
 
         # @param checkout [Checkout]
         # @return [Boolean]
-        def retrieve(checkout) = checkout.source.runs? ? run_command(checkout) : current_clone?(checkout)
+        def retrieve(checkout) = checkout.source.runs? ? run_command(checkout) : clone(checkout).at?(commit: commits.of(checkout.source), newest:)
+
+        # @param checkout [Checkout]
+        # @return [Clone]
+        def clone(checkout) = Clone.new(checkout, runner:, reporter:, labels:, dry_run:)
 
         # Moves a complete fetch into place. The checkout it replaces is moved
         # aside first and removed only once the new one is there; if the move
@@ -103,55 +111,11 @@ module Dot
         # @return [Boolean]
         attr_reader :executables
 
-        # @param checkout [Checkout]
-        # @return [Boolean] whether the clone is present and current
-        def current_clone?(checkout)
-          name = checkout.source.name
-          if checkout.repo?
-            return false unless own_repository?(checkout)
+        # @return [Commits]
+        attr_reader :commits
 
-            reporter.note("#{name}: updating #{labels.short(checkout.dir)}")
-            return true if dry_run
-
-            git_succeeds?("-C", checkout.dir, "pull", "--ff-only", "--quiet", source: checkout.source, verb: "pull")
-          else
-            reporter.note("#{name}: cloning #{Agent::Checkout.mask(checkout.source.repo)}")
-            return true if dry_run
-
-            FileUtils.mkdir_p(File.dirname(checkout.dir))
-            git_succeeds?("clone", "--quiet", "--", checkout.source.repo, checkout.dir, source: checkout.source, verb: "clone")
-          end
-        end
-
-        # Asked before a pull, a dry run's included: the checkout sits under
-        # the home directory, which may be in git itself.
-        #
-        # @param checkout [Checkout]
-        # @return [Boolean] whether git would pull this checkout, and not a repository around it
-        def own_repository?(checkout)
-          OwnRepository.verify!(checkout.dir, runner:, remedy: "`dota install --refetch` clones it again")
-          true
-        rescue ConfigError => e
-          reporter.bad("#{checkout.source.name}: #{e.message}")
-          false
-        end
-
-        # Takes argv after `git` as its positional arguments.
-        #
-        # @param source [Source] named in the failure message, its address masked
-        # @param verb [String] "pull", "clone" or "init", for the failure message
         # @return [Boolean]
-        def git_succeeds?(*, source:, verb:)
-          _out, err, status = runner.capture("git", *)
-          return true if status.success?
-
-          said = Agent::Checkout.redact(err.lines.first.to_s.strip, address: source.repo)
-          reporter.bad("#{source.name}: git #{verb} failed: #{said}")
-          false
-        rescue Errno::ENOENT
-          reporter.bad("#{source.name}: git is not on PATH")
-          false
-        end
+        attr_reader :newest
 
         # A command or framework source is fetched by running its command
         # rather than by cloning.
@@ -212,7 +176,14 @@ module Dot
         # @return [Boolean]
         def contained?(checkout)
           FileUtils.mkdir_p(checkout.dir)
-          checkout.repo? || git_succeeds?("init", "-q", checkout.dir, source: checkout.source, verb: "init")
+          return true if checkout.repo?
+
+          _out, err, status = runner.capture("git", "init", "-q", checkout.dir)
+          reporter.bad("#{checkout.source.name}: git init failed: #{err.lines.first.to_s.strip}") unless status.success?
+          status.success?
+        rescue Errno::ENOENT
+          reporter.bad("#{checkout.source.name}: git is not on PATH")
+          false
         end
 
         # The last thing a failed command said, whichever stream it said it on.

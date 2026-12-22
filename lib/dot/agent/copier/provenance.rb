@@ -19,7 +19,7 @@ module Dot
         # @return [Provenance] this machine's record
         # @raise [ConfigError] when the record is not one dota wrote
         def self.load(paths)
-          new(agents: paths.agents, record: InstallRecord.load(paths), pending: Pending.new(File.join(paths.staging, "copying.json")))
+          new(agents: paths.agents, record: InstallRecord.load(paths), pending: Pending.new(Pending.path(paths)))
         end
 
         # @param agents [String] the ~/.agents directory
@@ -31,6 +31,9 @@ module Dot
           @pending = pending
           adopt_finished
         end
+
+        # @return [InstallRecord] what is recorded, and what a killed run had finished copying
+        attr_reader :store
 
         # Noted before the copy is made, so that it is known as dota's even if
         # the run is killed before {#record}.
@@ -82,9 +85,6 @@ module Dot
 
         # @return [String]
         attr_reader :agents
-
-        # @return [InstallRecord]
-        attr_reader :store
 
         # @return [Pending]
         attr_reader :pending

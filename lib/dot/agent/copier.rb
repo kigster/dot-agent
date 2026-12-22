@@ -61,6 +61,17 @@ module Dot
       end
 
       # @param paths [Paths]
+      # @return [InstallRecord] what is installed, with the copies a killed run had finished and not recorded
+      # @raise [ConfigError] when the record is not one dota wrote
+      def self.installed(paths) = Provenance.load(paths).store
+
+      # Forgets what a killed run was copying, once that is removed.
+      #
+      # @param paths [Paths]
+      # @return [void]
+      def self.forget_unfinished(paths) = Pending.new(Pending.path(paths)).clear
+
+      # @param paths [Paths]
       # @param reporter [Reporter]
       # @param dry_run [Boolean] say what would be copied, write nothing
       # @param overwrite [Boolean] replace what is already installed

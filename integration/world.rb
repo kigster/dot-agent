@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "forwardable"
+require_relative "clock"
 require_relative "home"
 require_relative "upstream"
 
@@ -30,8 +31,9 @@ module Integration
     # @param room [CleanRoom]
     def initialize(room:)
       @room = room
-      @desk = Home.new(room:, name: "desk")
-      @laptop = Home.new(room:, name: "laptop")
+      clock = Clock.new
+      @desk = Home.new(room:, name: "desk", clock:)
+      @laptop = Home.new(room:, name: "laptop", clock:)
       @upstream = Upstream.new(room:)
     end
 

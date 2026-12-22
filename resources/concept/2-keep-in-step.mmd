@@ -12,6 +12,7 @@ flowchart TD
   there --> resumed[ back to work ]:::note
 
   upstream[ sources change upstream ]:::note --> refresh[ dota refresh ]:::dota
-  refresh --> back[ back to work ]:::note
+  refresh --> record[ dota local commit ]:::git
+  record --> share[ dota local push ]:::git
 
   leaving[ you stop using dota ]:::note --> remove[ dota local remove ]:::destructive

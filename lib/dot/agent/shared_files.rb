@@ -9,7 +9,10 @@ module Dot
     # This is the one list of them. A new file is a line in {TABLES}.
     module SharedFiles
       # @return [Hash{String => Array<String>}] each CSV => its header
-      TABLES = { FileManifest::PATH => FileManifest::Table::COLUMNS }.freeze
+      TABLES = {
+        FileManifest::PATH => FileManifest::Table::COLUMNS,
+        Sources::Commits::PATH => Sources::Commits::Table::COLUMNS
+      }.freeze
 
       # @return [String] where git is told to merge the tables by keeping the lines of both sides
       ATTRIBUTES = ".gitattributes"
