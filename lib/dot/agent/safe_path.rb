@@ -214,14 +214,13 @@ module Dot
       # file's bytes or a link's target under it does.
       #
       # @param path [String]
-      # @param skip [Array<String>] names to leave out, at every depth
       # @return [String, nil] nil when nothing is there
-      def fingerprint(path, skip: [])
+      def fingerprint(path)
         return "link:#{File.readlink(path)}" if File.symlink?(path)
         return "file:#{Digest::SHA256.file(path).hexdigest}" if File.file?(path)
         return unless File.directory?(path)
 
-        entries = (Dir.children(path) - skip).sort.map { [it, fingerprint(File.join(path, it), skip:)] }
+        entries = Dir.children(path).sort.map { [it, fingerprint(File.join(path, it))] }
         "dir:#{Digest::SHA256.hexdigest(JSON.generate(entries))}"
       end
 

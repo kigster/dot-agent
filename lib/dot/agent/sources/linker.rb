@@ -142,18 +142,17 @@ module Dot
         def leads_to?(dest, source) = File.symlink?(dest) && File.readlink(dest) == source
 
         # The same for a bundle: exactly the copy this run would make, or the
-        # one an earlier version made, with its links as they were. That one
-        # also took a whole repository's `.git`, which changes with every pull,
-        # so it is not compared; a `.git` the source has not got is somebody's.
+        # one an earlier version made, with its links as they were. A
+        # `.git` counts: with one, the same files may be somebody's own clone,
+        # with work in it that is nowhere else.
         #
         # @param dest [String]
         # @param source [String]
         # @return [Boolean]
         def copy_of?(dest, source)
           return false if File.symlink?(dest) || !File.directory?(dest)
-          return false if File.exist?(File.join(dest, ".git")) && !File.exist?(File.join(source, ".git"))
 
-          [SafePath.fingerprint(source, skip: [".git"]), SafePath.content_fingerprint(source)].include?(SafePath.fingerprint(dest, skip: [".git"]))
+          [SafePath.fingerprint(source), SafePath.content_fingerprint(source)].include?(SafePath.fingerprint(dest))
         end
 
         # @param dest [String]

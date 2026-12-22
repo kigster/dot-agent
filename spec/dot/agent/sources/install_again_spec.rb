@@ -191,34 +191,49 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
     it { expect(output).not_to include("skills/alpha comes from no source") }
   end
 
-  # An earlier version copied the `.git` of a plugin that is a whole repository.
-  describe "when the record lost a plugin that holds a .git" do
+  # Its files match the source, so only `.git` says that it is not dota's.
+  describe "when a plugin's place holds a repository with work nobody pushed" do
     let(:plugin) { File.join(paths.plugins, "whole") }
     let(:whole) { upstream(%w[inner], name: "whole") }
     let(:source) { { "name" => "whole", "type" => "plugin", "repo" => whole } }
+    let(:branches) { git(plugin, "branch", "--list", "mine") }
 
-    before do
-      sources.install
-      FileUtils.rm_rf(plugin)
-      FileUtils.cp_r(whole, plugin)
-      forget("plugins/whole")
-      sources.install
+    # @return [void]
+    def commit_elsewhere
+      git(plugin, "checkout", "-q", "-b", "mine")
+      File.write(File.join(plugin, "work.md"), "mine")
+      HermeticGit.commit_all(plugin)
+      git(plugin, "checkout", "-q", "-")
     end
 
-    it { expect(output).not_to include("already exists") }
-    it { expect(children(plugin)).to eq(%w[skills]) }
-  end
+    describe "which is a clone of their own" do
+      before do
+        FileUtils.mkdir_p(paths.plugins)
+        git(tmp, "clone", "-q", whole, plugin)
+        commit_elsewhere
+        sources.install
+      end
 
-  describe "when somebody made a repository of a copy the record lost" do
-    before do
-      sources.install
-      git(File.join(paths.plugins, "one"), "init", "-q")
-      forget("plugins/one")
-      sources.install
+      it("keeps the work") { expect(branches).to include("mine") }
+      it { expect(output).to include("whole already exists and was not put there by dota") }
     end
 
-    it("leaves it alone") { expect(File).to exist(File.join(paths.plugins, "one", ".git")) }
-    it { expect(output).to include("one already exists and was not put there by dota") }
+    { "intact" => [[], "already exists and was changed after dota installed it"],
+      "lost" => [["plugins/whole"], "already exists and was not put there by dota"] }.each do |record, (lost, reason)|
+      describe "which they made in dota's copy, with the record #{record}" do
+        before do
+          sources.install
+          git(plugin, "init", "-q")
+          HermeticGit.commit_all(plugin)
+          commit_elsewhere
+          forget(*lost)
+          sources.install
+        end
+
+        it("keeps the work") { expect(branches).to include("mine") }
+        it { expect(output).to include("whole #{reason}") }
+      end
+    end
   end
 
   # The work directory was a link when the record was made, and is a real directory now.
