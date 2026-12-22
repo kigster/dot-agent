@@ -7,9 +7,12 @@ module Dot
     class Removal
       # The local profile: whether it may be deleted, and deleting it.
       #
-      # It is renamed to a hidden name beside itself first, so a run stopped
-      # while deleting never leaves half a profile where every command looks;
-      # the next removal finds the hidden one and finishes.
+      # It is renamed twice, to hidden names beside itself. First it is set
+      # aside and compared once more there, where nothing that knows the profile
+      # by its path can still change it; a run stopped then leaves a whole
+      # profile, which the next removal puts back. Then it is named for
+      # deletion, so a run stopped while deleting never leaves half a profile
+      # where every command looks; the next removal finishes that one.
       class Profile
         # @param paths [Paths]
         # @param reporter [Reporter]
@@ -27,20 +30,39 @@ module Dot
         def checkout = (File.realpath(path) if File.symlink?(path))
 
         # @param offline [Boolean] do not contact the remote
-        # @return [Array<String>] the old configurations that go with it, which nothing else holds; none
-        #   when the profile is a link, since its checkout stays
+        # @return [SavedWork::Found] what goes with it; no old configurations when the profile is a link,
+        #   since its checkout stays
         # @raise [ConfigError] when there is no profile, it is no profile, something else lives in it, or
         #   it holds work its remote does not
         def check!(offline: false)
           raise ConfigError, "#{path} holds #{resident}, so it is not removed" if resident
 
           Sources.new(paths:, reporter:, runner:).profile!
-          backups = SavedWork.new(directory: path, runner:).check!(offline:)
-          checkout ? [] : backups.map { File.join(path, it) }
+          found = inspect_at(path, offline:)
+          checkout ? found.with(backups: []) : found
         end
 
         # @return [Boolean] whether an earlier run was stopped while it deleted the profile
         def half_removed? = !File.exist?(path) && !File.symlink?(path) && File.directory?(doomed) && !File.symlink?(doomed)
+
+        # @return [Boolean] whether an earlier run was stopped between setting the profile aside and deleting it
+        # @raise [ConfigError] when there is another profile in its place by now
+        def set_aside?
+          return false unless File.directory?(aside) && !File.symlink?(aside)
+          return true unless File.exist?(path) || File.symlink?(path)
+
+          raise ConfigError, "#{aside} is a profile that a stopped run set aside, and there is another at #{path}. " \
+                             "Look at the first, then move or delete it"
+        end
+
+        # @param dry_run [Boolean]
+        # @return [void]
+        def put_back(dry_run:)
+          return reporter.note("dry run: an earlier run was stopped and left the profile as #{aside}; without -n it is put back first") if dry_run
+
+          File.rename(aside, path)
+          reporter.note("put the profile back, which an earlier run had set aside")
+        end
 
         # @param dry_run [Boolean]
         # @return [void]
@@ -51,17 +73,34 @@ module Dot
           reporter.ok("finished removing the profile")
         end
 
+        # Deletes it after the block, or puts it back when it changed, or the block failed.
+        #
+        # @param seen [SavedWork::Found] what the person was shown, and origin was asked about
+        # @yield removes everything else
         # @return [void]
+        # @raise [ConfigError] when it changed; nothing was removed then
         # @raise [Error] when it cannot be deleted
-        def delete
-          return unlink if File.symlink?(path)
+        def delete(seen, &)
+          return unlink(&) if File.symlink?(path)
 
           erase if File.exist?(doomed) || File.symlink?(doomed)
-          File.rename(path, doomed)
+          while_aside do
+            unchanged!(seen, inspect_at(aside, offline: true))
+            yield
+          end
           erase
           reporter.ok("removed the profile #{path}")
         rescue SystemCallError => e
           raise Error, "could not remove the profile: #{e.message}. Fix that and run it again"
+        end
+
+        # @param seen [SavedWork::Found]
+        # @param now [SavedWork::Found]
+        # @return [void]
+        # @raise [ConfigError] when there is something the person was not shown, or origin was not asked about
+        def unchanged!(seen, now)
+          fresh = (now.backups - seen.backups) + (now.tags - seen.tags).map { it.split("\t").last }
+          raise ConfigError, "nothing was removed: #{fresh.join(", ")} was made since the list was shown; run it again" if fresh.any?
         end
 
         private
@@ -74,6 +113,29 @@ module Dot
 
         # @return [Sources::Runner]
         attr_reader :runner
+
+        # @return [String] what the profile is called while it is compared for the last time
+        def aside = File.join(File.dirname(path), ".#{File.basename(path)}.dot-agent-checking")
+
+        # @param directory [String] the profile, or where it is set aside
+        # @param offline [Boolean]
+        # @return [SavedWork::Found]
+        # @raise [ConfigError] naming the profile by its usual path
+        def inspect_at(directory, offline:)
+          SavedWork.new(directory:, scratch: SafePath.scratch_beside(path), runner:).check!(offline:)
+        rescue ConfigError => e
+          raise ConfigError, e.message.gsub(directory, path)
+        end
+
+        # @yield with the profile set aside; it is named for deletion after that, and put back on anything raised
+        # @return [void]
+        def while_aside
+          File.rename(path, aside)
+          yield
+          File.rename(aside, doomed)
+        ensure
+          File.rename(aside, path) if File.directory?(aside) && !File.exist?(path)
+        end
 
         # @return [String] what the profile is called while it is being deleted
         def doomed = File.join(File.dirname(path), ".#{File.basename(path)}.dot-agent-removing")
@@ -91,9 +153,11 @@ module Dot
           end
         end
 
+        # @yield removes everything else
         # @return [void]
         def unlink
           kept = checkout
+          yield
           File.delete(path)
           reporter.ok("removed the link #{path}; #{kept} is kept")
         end

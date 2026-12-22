@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "shellwords"
-require "tmpdir"
 
 module Dot
   module Agent
@@ -9,8 +8,8 @@ module Dot
       # Whether `origin` can give back everything in the profile, so that
       # deleting it loses nothing. Anything git cannot answer counts as no.
       #
-      # It asks origin which commits it has, then checks out HEAD in a scratch
-      # directory and compares every file with it ({Strays}). `git status`
+      # It asks origin which commits and tags it has, then compares every file
+      # with what a new clone would hold ({Strays}, {FreshClone}). `git status`
       # alone will not do: git calls a file clean when a filter, an ignore rule
       # or a flag in its index hides what is in it.
       class SavedWork
@@ -29,27 +28,43 @@ module Dot
                          "run `git worktree remove` on each, or `git worktree prune` when they are gone"
         }.freeze
 
+        # @return [String] the first git that has `fetch --no-write-fetch-head`
+        GIT = "2.29"
+
+        # What was found in a profile that may be deleted.
+        #
+        # @!attribute [r] backups
+        #   @return [Array<String>] the configurations moved aside, relative to the profile: the one thing here
+        #     that nothing else holds
+        # @!attribute [r] tags
+        #   @return [Array<String>] as {ProfileGit#tags}
+        Found = Data.define(:backups, :tags)
+
         # @return [Integer] how many paths a refusal names
         SHOWN = 10
 
         # @param directory [String] the profile
+        # @param scratch [String] a path that is free, for a repository that is gone when the check is over
         # @param runner [Sources::Runner]
-        def initialize(directory:, runner:)
+        def initialize(directory:, scratch:, runner:)
           @directory = directory
+          @scratch = scratch
+          @runner = runner
           @git = ProfileGit.new(directory:, runner:)
         end
 
         # @param offline [Boolean] trust what git last saw at origin, instead of asking it
-        # @return [Array<String>] the configurations moved aside, relative to the profile: the one thing
-        #   here that nothing else holds
+        # @return [Found]
         # @raise [ConfigError] naming what would be lost, and what to do about it
         def check!(offline: false)
+          git.require_version!(GIT)
           committed!
           alone!
           elsewhere!
           git.fetch unless offline
           pushed!
-          given_back!
+          tagged! unless offline
+          Found.new(backups: given_back!, tags: git.tags)
         rescue ConfigError => e
           raise ConfigError, "nothing was removed: #{e.message}"
         end
@@ -58,6 +73,12 @@ module Dot
 
         # @return [String]
         attr_reader :directory
+
+        # @return [String]
+        attr_reader :scratch
+
+        # @return [Sources::Runner]
+        attr_reader :runner
 
         # @return [ProfileGit]
         attr_reader :git
@@ -70,7 +91,10 @@ module Dot
 
         # @return [void]
         def alone!
-          INSIDE.each { |folder, reason| refuse(reason) if Dir.glob("*", base: File.join(directory, ".git", folder)).any? }
+          INSIDE.each do |folder, reason|
+            place = File.join(directory, ".git", folder)
+            refuse(reason) if File.directory?(place) && Dir.children(place).any?
+          end
         end
 
         # @return [void]
@@ -93,16 +117,23 @@ module Dot
                  "`git -C #{directory.shellescape} log --all --not --remotes=origin` shows it")
         end
 
+        # A tag may carry a message of its own, on a commit origin has.
+        #
+        # @return [void]
+        def tagged!
+          missing = git.unpushed_tags
+          return if missing.empty?
+
+          refuse("has tags that origin does not: #{list(missing)}. Run `git -C #{directory.shellescape} push origin --tags`, or delete them")
+        end
+
         # @param revision [String]
         # @return [Boolean] whether origin has every commit it reaches
         def pushed?(revision) = git.read("rev-list", "--count", revision, "--not", "--remotes=origin").strip == "0"
 
         # @return [Array<String>] the files that are only {BACKUP}s
         def given_back!
-          strays = Dir.mktmpdir("dot-agent-") do |scratch|
-            git.check_out(git.head, into: scratch)
-            Strays.new(directory:, checkout: scratch).call
-          end
+          strays = FreshClone.open(directory:, commit: git.head, scratch:, runner:) { Strays.new(directory:, clone: it).call }
           backups, precious = strays.grep_v(DISPOSABLE).partition { it.match?(BACKUP) }
           return backups if precious.empty?
 

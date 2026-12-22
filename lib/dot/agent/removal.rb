@@ -41,13 +41,17 @@ module Dot
         return profile.finish(dry_run:) if profile.half_removed?
         raise UsageError, "nobody is at a terminal to confirm; pass -y to remove without asking, or -n to only look" unless yes || dry_run || prompt
 
-        backups = profile.check!(offline: dry_run)
-        plan = Plan.new(record: InstallRecord.load(paths), backups:, paths:, reporter:)
+        if profile.set_aside?
+          profile.put_back(dry_run:)
+          return if dry_run
+        end
+        seen = profile.check!(offline: dry_run)
+        plan = Plan.new(record: InstallRecord.load(paths), backups: seen.backups.map { File.join(profile.path, it) }, paths:, reporter:)
         plan.show(profile)
-        return reporter.note("dry run: nothing was removed, and origin was not asked whether it still has your commits") if dry_run
+        return reporter.note("dry run: nothing was removed, and origin was not asked whether it has your commits and tags") if dry_run
         return reporter.note("nothing was removed") unless yes || confirmed?
 
-        remove(plan)
+        remove(plan, seen)
       end
 
       private
@@ -67,13 +71,12 @@ module Dot
       # The profile is checked again: the question may have waited for hours.
       #
       # @param plan [Plan]
+      # @param seen [SavedWork::Found]
       # @return [void]
-      def remove(plan)
-        unseen = profile.check! - plan.backups
-        raise ConfigError, "nothing was removed: #{unseen.join(", ")} was made since the list was shown; run it again" if unseen.any?
-
-        Eraser.new(plan:, paths:, reporter:).call
-        profile.delete
+      def remove(plan, seen)
+        now = profile.check!
+        profile.unchanged!(seen.with(tags: now.tags), now)
+        profile.delete(now) { Eraser.new(plan:, paths:, reporter:).call }
         reporter.note("#{paths.work} holds the fetched sources and is left; nothing needs it any more") if File.directory?(paths.work)
       end
 

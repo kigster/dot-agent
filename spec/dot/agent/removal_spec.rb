@@ -8,7 +8,7 @@ require_relative "checkout/profile_repository"
 # Taking everything dota installed off a machine, on a real home made by the
 # real copy and link steps, with the profile pushed to a bare repository on disk.
 RSpec.describe Dot::Agent::Removal do
-  subject(:removal) { described_class.new(paths:, reporter:, prompt:).call(yes:, dry_run:) }
+  subject(:removal) { described_class.new(paths:, reporter:, prompt:, runner:).call(yes:, dry_run:) }
 
   include_context "with a hermetic git"
 
@@ -23,6 +23,7 @@ RSpec.describe Dot::Agent::Removal do
   let(:reporter) { Dot::Agent::Reporter.new(err:, color: false) }
   let(:quiet) { Dot::Agent::Reporter.new(err: StringIO.new, color: false) }
   let(:prompt) { nil }
+  let(:runner) { Dot::Agent::Sources::Runner.new }
   let(:yes) { true }
   let(:dry_run) { false }
 
@@ -281,6 +282,13 @@ RSpec.describe Dot::Agent::Removal do
       "a submodule's commits after the submodule is gone" => [lambda { |dir|
         embed(File.join(dir, ".git/modules/cloned"))
       }, %r{\.git/modules}],
+      "one whose folder is hidden" => [->(dir) { embed(File.join(dir, ".git/modules/.hidden")) }, %r{\.git/modules}],
+      "a tag with a message" => [->(dir) { HermeticGit.git(dir, "tag", "-a", "v1", "-m", "only here") }, /tags that origin does not: v1\. .*push origin --tags/],
+      "a tag origin has with another message" => [lambda { |dir|
+        HermeticGit.git(dir, "tag", "-a", "v1", "-m", "first")
+        HermeticGit.git(dir, "push", "--quiet", "origin", "v1")
+        HermeticGit.git(dir, "tag", "-f", "-a", "v1", "-m", "second")
+      }, /tags that origin does not: v1/],
       "another worktree" => [->(dir) { HermeticGit.git(dir, "worktree", "add", "--quiet", "--detach", File.join(root, "tree")) }, /git worktree list/],
       "text a clean filter keeps out of the commit" => [lambda { |dir|
         HermeticGit.git(dir, "config", "filter.strip.clean", "sed s/token=.*/token=REDACTED/")
@@ -356,6 +364,76 @@ RSpec.describe Dot::Agent::Removal do
     end
   end
 
+  # The flags the check needs came with 2.29. Only the version is made up here.
+  describe "git" do
+    let(:runner) do
+      Class.new(Dot::Agent::Sources::Runner) do
+        define_method(:version) { @version }
+        define_method(:says) { |version| tap { @version = version } }
+        define_method(:capture) { |*argv, **options| argv == %w[git version] ? [version, "", nil] : super(*argv, **options) }
+      end.new.says(version)
+    end
+
+    ["git version 2.28.1", "git version 1.9", "git version 2.9.5 (Apple Git-81)", "something else"].each do |text|
+      describe "that says #{text}" do
+        let(:version) { text }
+
+        it { expect { removal }.to raise_error(Dot::Agent::ConfigError, /nothing was removed: git 2\.29 or newer is needed/) }
+        it { expect { attempt }.not_to(change { tree }) }
+      end
+    end
+
+    ["git version 2.29.0", "git version 2.39.5 (Apple Git-154)", "git version 3.0"].each do |text|
+      describe "that says #{text}" do
+        let(:version) { text }
+
+        it { expect { removal }.to change { File.exist?(profile) }.to(false) }
+      end
+    end
+  end
+
+  # As git-crypt and its like do: the commit is unreadable, the disk is not.
+  describe "a file a filter of the person's own configuration decrypts" do
+    let(:copies) { [] }
+    let(:runner) do
+      seen = copies
+      beside = File.dirname(profile)
+      Class.new(Dot::Agent::Sources::Runner) do
+        define_method(:capture) do |*argv, **options|
+          super(*argv, **options).tap do
+            scratch = Dir.glob(File.join(beside, ".profile.dot-agent-#{Process.pid}"))
+            seen.concat(scratch.map { |dir| [File.stat(dir).mode & 0o777, Dir.glob("**/*", File::FNM_DOTMATCH, base: dir).grep_v(/\A\.(git|\z)/)] })
+          end
+        end
+      end.new
+    end
+
+    before do
+      write(File.join(root, "gitconfig"), "[filter \"rot\"]\n\tclean = tr a-z n-za-m\n\tsmudge = tr a-z n-za-m\n")
+      ENV["GIT_CONFIG_GLOBAL"] = File.join(root, "gitconfig")
+      write(File.join(profile, ".gitattributes"), "context/about.md filter=rot\n")
+      write(File.join(profile, "context/about.md"), "secret\n")
+      HermeticGit.git(profile, "add", "--all", env: { "GIT_CONFIG_GLOBAL" => File.join(root, "gitconfig") })
+      HermeticGit.git(profile, "commit", "--quiet", "-m", "Encrypt")
+      HermeticGit.git(profile, "push", "--quiet", "origin", "HEAD")
+    end
+
+    it("is committed encrypted") { expect(HermeticGit.git(profile, "show", "HEAD:context/about.md")).to eq("frperg\n") }
+    it("does not stop the removal") { expect { removal }.to change { File.exist?(profile) }.to(false) }
+
+    it "is never written to the scratch repository, which is private", :aggregate_failures do
+      removal
+      expect(copies).not_to be_empty
+      expect(copies.uniq).to eq([[0o700, []]])
+    end
+
+    it "stops it when the disk has other text" do
+      HermeticGit.git(profile, "update-index", "--skip-worktree", "context/about.md")
+      write(File.join(profile, "context/about.md"), "other\n")
+      expect { removal }.to raise_error(Dot::Agent::ConfigError, %r{context/about\.md})
+    end
+  end
+
   # What differs on disk, and holds nothing that would be lost.
   describe "a profile with" do
     {
@@ -374,6 +452,10 @@ RSpec.describe Dot::Agent::Removal do
         FileUtils.mkdir_p(File.join(dir, "src/skills/lost"))
         HermeticGit.git(dir, "commit", "--quiet", "-m", "Link")
         HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
+      },
+      "a tag origin has" => lambda { |dir|
+        HermeticGit.git(dir, "tag", "-a", "v1", "-m", "first")
+        HermeticGit.git(dir, "push", "--quiet", "origin", "v1")
       },
       "a link in it" => lambda { |dir|
         File.symlink("about.md", File.join(dir, "context/me.md"))
@@ -557,6 +639,79 @@ RSpec.describe Dot::Agent::Removal do
       again
       expect(tree).to eq(%w[.claude/settings.json])
     end
+  end
+
+  # Everything after the last question to origin happens with the profile set aside.
+  describe "a profile that changes when it has been checked for the second time" do
+    let(:change) { -> { write(File.join(profile, "context/late.md"), "late\n") } }
+    let(:runner) do
+      act = change
+      Class.new(Dot::Agent::Sources::Runner) do
+        define_method(:capture) do |*argv, **options|
+          super(*argv, **options).tap do
+            @listings = @listings.to_i + 1 if argv.include?("ls-tree")
+            act.call if @listings == 2 && argv.include?("for-each-ref")
+          end
+        end
+      end.new
+    end
+
+    it { expect { removal }.to raise_error(Dot::Agent::ConfigError, %r{\.config/dot-agent/profile has changes that are not committed: context/late\.md}) }
+
+    it "is put back, and nothing else is gone", :aggregate_failures do
+      attempt
+      expect(tree).to include(".config/dot-agent/profile/context/late.md", ".agents/AGENTS.md", ".claude/CLAUDE.md")
+      expect(Dir.children(File.dirname(profile))).to eq(%w[profile])
+    end
+
+    describe "by a tag" do
+      let(:change) { -> { HermeticGit.git(profile, "tag", "-a", "late", "-m", "late") } }
+
+      it { expect { removal }.to raise_error(Dot::Agent::ConfigError, %r{refs/tags/late was made since}) }
+    end
+  end
+
+  describe "a run killed while the profile was set aside" do
+    let(:aside) { File.join(File.dirname(profile), ".profile.dot-agent-checking") }
+
+    before { File.rename(profile, aside) }
+
+    it "puts it back, and starts again", :aggregate_failures do
+      write(File.join(aside, "context/late.md"), "late\n")
+      expect { removal }.to raise_error(Dot::Agent::ConfigError, %r{context/late\.md})
+      expect(File.read(File.join(profile, "context/late.md"))).to eq("late\n")
+    end
+
+    it("removes it when nothing is wrong") { expect { removal }.to change { [profile, aside].any? { File.exist?(it) } }.to(false) }
+
+    describe "as a dry run" do
+      let(:dry_run) { true }
+
+      it { expect { removal }.not_to(change { tree }) }
+
+      it "says where it is" do
+        removal
+        expect(output).to include("left the profile as #{aside}")
+      end
+    end
+
+    describe "when there is another by now" do
+      before { FileUtils.mkdir_p(profile) }
+
+      it { expect { removal }.to raise_error(Dot::Agent::ConfigError, /a stopped run set aside, and there is another/) }
+      it { expect { attempt }.not_to(change { tree }) }
+    end
+  end
+
+  describe "a scratch repository a killed run left" do
+    let(:leftover) { File.join(File.dirname(profile), ".profile.dot-agent-999999999") }
+
+    before do
+      write(File.join(leftover, ".git/HEAD"), "ref: refs/heads/main\n")
+      removal
+    end
+
+    it("goes with the next run") { expect(Dir.exist?(File.dirname(profile)) ? Dir.children(File.dirname(profile)) : []).to eq([]) }
   end
 
   # The profile is renamed before it is deleted, so a run stopped in the

@@ -173,17 +173,31 @@ module Dot
                 "reach the origin of", retry_with: "git -C #{directory.shellescape} fetch origin")
       end
 
-      # Checks a commit out as a new clone would, with none of what this
-      # repository's own configuration and index say.
+      # Asks `origin` itself which tags it has.
       #
-      # @param commit [String]
-      # @param into [String] an empty directory
+      # @return [Array<String>] the tags here that origin does not have, or has with another commit or message
+      # @raise [ConfigError] when origin cannot be reached
+      def unpushed_tags
+        return [] if tags.empty?
+
+        (tags - read("ls-remote", "--tags", "origin", what: "reach the origin of").lines(chomp: true)).map { it.split("\trefs/tags/", 2).last }
+      end
+
+      # @return [Array<String>] a line per tag: the object it names, a tab, its full name
+      # @raise [ConfigError] when git cannot tell
+      def tags = read("for-each-ref", "--format=%(objectname)%09%(refname)", "refs/tags").lines(chomp: true)
+
+      # @param minimum [String] such as `2.29`
       # @return [void]
-      # @raise [ConfigError] when git cannot
-      def check_out(commit, into:)
-        read("clone", "--quiet", "--shared", "--no-checkout", "--template=", "-c", "core.hooksPath=#{File::NULL}",
-             "-c", "submodule.recurse=false", File.realpath(directory), into, what: "copy")
-        read("-C", into, "checkout", "--quiet", "--detach", commit, what: "check out a copy of")
+      # @raise [ConfigError] when git is older, or does not say what it is
+      def require_version!(minimum)
+        out, = runner.capture("git", "version")
+        version = out[/\d+(\.\d+)+/]
+        return if version && Gem::Version.new(version) >= Gem::Version.new(minimum)
+
+        raise ConfigError, "git #{minimum} or newer is needed, and this is #{version ? "git #{version}" : "one that does not say its version"}"
+      rescue Errno::ENOENT
+        raise ConfigError, "git #{minimum} or newer is needed, and git is not on PATH"
       end
 
       # @param step [Symbol] :commit, :push or :pull

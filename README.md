@@ -247,6 +247,7 @@ dota local remove -y   # without asking
 ```
 
 - It removes the files `dota` copied into `~/.agents` and the links it made, then the local profile. A file you edited or added is kept and reported.
+- It needs git 2.29 or newer.
 - It refuses, with exit status 78, unless your remote can give back everything in the profile. It contacts `origin` for the commits, and compares every file with a fresh checkout, so a file git ignores or a token a git filter redacts stops it too. `-n` does not use the network. Old configurations `dota configure` moved aside are the exception: the list names them, and they go with the profile.
 - It never touches the repository on GitHub, the coding agents, the executables, or the backups in `~/.agents/.backups`. It leaves the fetched sources in `~/.local/share/dot-agent` and says so.
 
