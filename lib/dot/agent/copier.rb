@@ -56,6 +56,7 @@ module Dot
         preflight.release_link!
         provenance = Provenance.load(paths)
         FileUtils.mkdir_p(paths.agents) unless dry_run
+        [paths.agents, *self.class.labels(paths).map { File.join(paths.agents, it) }].each { SafePath.sweep(it) } unless dry_run
         placer = Placer.new(agents: paths.agents, reporter:, dry_run:, overwrite:, provenance:)
         # Saved after every row, so a run killed outright forgets one row at most.
         summary = Table.for(paths).select { selection.include?(it.part) }.sum(Summary.zero) do |entry|

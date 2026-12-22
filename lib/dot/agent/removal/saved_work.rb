@@ -17,6 +17,12 @@ module Dot
         # @return [Regexp] ignored files nobody would miss: the gem's schema, which every install rewrites, and Finder's
         DISPOSABLE = %r{\A(config/configuration\.schema\.json|(.*/)?\.DS_Store)\z}
 
+        # @return [String] the way out of a repository inside the profile
+        NESTED = "Move them out of the profile, or delete their .git, then commit and push their files"
+
+        # @return [String] the way out of a file git does not look at
+        HIDDEN = "Run `git update-index --no-skip-worktree` and `--no-assume-unchanged` on them, then look at `git status`"
+
         # @return [Integer] how many paths a refusal names
         SHOWN = 10
 
@@ -31,6 +37,7 @@ module Dot
         # @raise [ConfigError] naming what would be lost, and the command that saves it
         def check!
           repository!
+          vouched!
           committed!
           pushed!
         end
@@ -54,13 +61,35 @@ module Dot
           refuse("is not a git repository, so nothing else holds a copy of it")
         end
 
+        # What git would call clean and origin does not have: of a repository
+        # inside the profile git keeps only a commit's name, and it does not
+        # look at a file marked skip-worktree or assume-unchanged.
+        #
+        # @return [void]
+        def vouched!
+          staged = entries("ls-files", "--stage", "-z")
+          tagged = entries("ls-files", "-v", "-z")
+          refuse("could not be checked for changes") unless staged && tagged
+
+          nested = (staged.grep(/\A160000 /).map { it.split("\t", 2).last } + repositories).uniq.sort
+          refuse("holds other git repositories, and origin has none of their work: #{list(nested)}. #{NESTED}") if nested.any?
+
+          hidden = tagged.grep(/\A[Sa-z] /).map { it[2..] }
+          refuse("has files git was told not to look at: #{list(hidden)}. #{HIDDEN}") if hidden.any?
+        end
+
+        # @return [Array<String>] every folder in the profile with a `.git` of its own, added or not
+        def repositories
+          Dir.glob("**/.git", File::FNM_DOTMATCH, base: directory).map { File.dirname(it) } - ["."]
+        end
+
         # @return [void]
         def committed!
-          listed = git("--no-optional-locks", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all",
-                       "--ignored=matching", "--ignore-submodules=none")
+          listed = entries("--no-optional-locks", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all",
+                           "--ignored=matching", "--ignore-submodules=none")
           refuse("could not be checked for changes") unless listed
 
-          ignored, changed = listed.split("\0").partition { it.start_with?("!! ") }.map { |lines| lines.map { it[3..] } }
+          ignored, changed = listed.partition { it.start_with?("!! ") }.map { |lines| lines.map { it[3..] } }
           refuse("has changes that are not committed: #{list(changed)}. Run `dota local commit`, then `dota local push`") if changed.any?
 
           precious = ignored.grep_v(DISPOSABLE)
@@ -84,6 +113,11 @@ module Dot
         # @param paths [Array<String>]
         # @return [String]
         def list(paths) = paths.first(SHOWN).join(", ") + (paths.size > SHOWN ? " and #{paths.size - SHOWN} more" : "")
+
+        # @overload entries(*arguments)
+        #   @param arguments [Array<String>] a command that ends each entry with a NUL
+        # @return [Array<String>, nil] nil when git failed
+        def entries(*) = git(*)&.split("\0")
 
         # @overload git(*arguments)
         #   @param arguments [Array<String>]

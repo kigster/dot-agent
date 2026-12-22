@@ -407,11 +407,34 @@ RSpec.describe Dot::Agent::Copier do
   # with that run's pid; the next copy of the same item sweeps it away.
   describe "a scratch copy an earlier run left behind" do
     before do
-      write(paths.agents, "skills/.create-plan.dot-agent-1/SKILL.md", "half\n")
+      write(paths.agents, "skills/.create-plan.dot-agent-999999999/SKILL.md", "half\n")
       summary
     end
 
     it { expect(Dir.children(agents_file("skills"))).to eq(%w[create-plan]) }
+  end
+
+  # Killed after the new copy was in place, a run leaves the old one, and the
+  # next run finds the skill current.
+  describe "what runs that stopped left behind" do
+    let(:left) { %w[.create-plan.dot-agent-999999999-replaced .gone.dot-agent-999999999] }
+    let(:running) { ".other.dot-agent-#{Process.ppid}" }
+
+    before do
+      first_install
+      [*left, running, ".mine.dot-agent-notes"].each { write(paths.agents, "skills/#{it}/SKILL.md", "old\n") }
+    end
+
+    it "is cleared away, but not what a live run is using, or anything else" do
+      summary
+      expect(Dir.children(agents_file("skills"))).to contain_exactly("create-plan", running, ".mine.dot-agent-notes")
+    end
+
+    describe "in a dry run" do
+      let(:dry_run) { true }
+
+      it { expect { summary }.not_to(change { installed }) }
+    end
   end
 
   # A link where a folder goes may be the only way back to what it named:
@@ -595,7 +618,7 @@ RSpec.describe Dot::Agent::Copier do
         FileUtils.ln_s(File.join(sources, "spare"), File.join(paths.skills, "spare"))
         first_install
         FileUtils.rm(File.join(paths.skills, "spare"))
-        FileUtils.mv(agents_file("skills/spare"), agents_file("skills/.spare.dot-agent-1"))
+        FileUtils.mv(agents_file("skills/spare"), agents_file("skills/.spare.dot-agent-999999999"))
         summary
       end
 

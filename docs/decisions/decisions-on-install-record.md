@@ -9,7 +9,7 @@
 - A row for every file the copy step writes and every link the link step makes. An identical copy or a correct link that was already there is recorded too.
 - `path` is relative to the home directory. What `AGENTS_DIR`, `CLAUDE_DIR`, `CODEX_HOME` or `XDG_CONFIG_HOME` puts outside it is recorded by its absolute path. An absolute path inside the home directory is refused, so every file has one spelling.
 - `--dry-run` writes nothing. A run narrowed by `--skills` and the like changes only the rows of the parts it covers. The record is saved after each part, and after an error.
-- A folder is erased or replaced by renaming it aside first, so a run killed in the middle leaves no half skill that would pass for an edited one.
+- A folder is erased or replaced by renaming it aside first, so a run killed in the middle leaves no half skill that would pass for an edited one. What it leaves is hidden and carries its process id; the next run clears it away once that process is gone.
 
 ## What it is trusted for
 
@@ -20,9 +20,9 @@
 
 ## Removing an installation
 
-- It refuses while the profile holds anything `origin` does not: uncommitted or untracked files, unpushed commits on any branch, a stash, a file git ignores (other than the schema copy and `.DS_Store`), no `origin`, or no repository. Anything git cannot answer counts as no. It does not contact the remote.
+- It refuses while the profile holds anything `origin` does not: uncommitted or untracked files, unpushed commits on any branch, a stash, a git repository of its own inside the profile (origin has only its commit's name), a file marked `skip-worktree` or `assume-unchanged`, a file git ignores (other than the schema copy and `.DS_Store`), no `origin`, or no repository. Anything git cannot answer counts as no. It does not contact the remote.
 - It lists everything it will remove, then asks once, with No as the default. `-y` skips the question; no terminal without `-y` or `-n` is a usage error (64).
 - It works file by file. Each file and link is compared with its row again right before it is deleted. What was edited or added, what is reached through a symbolic link, and what the list did not show stays; so does the folder it is in.
-- The folders recorded files were in are removed when they are empty, deepest first, then `~/.agents`. An empty folder somebody made, backups, the work directory, the remote repository, the coding agents and the executables stay. So do folders outside `~/.agents` that the link step had to create.
+- The folders recorded files were in are removed when they are empty, deepest first, with the top folders the copy step makes, then `~/.agents`. An empty folder somebody made, backups, the work directory, the remote repository, the coding agents and the executables stay. So do folders outside `~/.agents` that the link step had to create.
 - The record keeps the rows of what was kept, and goes when there are none.
 - The profile goes last, renamed aside before it is deleted, so a run that stops can be repeated. A profile that is a link to a checkout loses the link and keeps the checkout.

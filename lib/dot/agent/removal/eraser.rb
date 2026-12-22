@@ -14,6 +14,7 @@ module Dot
         def initialize(plan:, paths:, reporter:)
           @plan = plan
           @agents = File.expand_path(paths.agents)
+          @labels = Copier.labels(paths)
           @reporter = reporter
         end
 
@@ -25,9 +26,9 @@ module Dot
         # @raise [Error] at the first thing that cannot be deleted
         def call
           links, files = plan.removable.partition(&:link?).map { |rows| rows.select { erased?(it) } }
-          folders.each { remove_if_empty(it) }
+          folders.each { clear(it) }
           close_record(plan.gone + links + files)
-          remove_if_empty(agents)
+          clear(agents)
           reporter.ok("removed #{files.size} files and #{links.size} links")
           reporter.note("#{agents} still holds files that were kept, or that dota did not install") if File.directory?(agents)
         rescue SystemCallError => e
@@ -41,6 +42,9 @@ module Dot
 
         # @return [String] the ~/.agents directory
         attr_reader :agents
+
+        # @return [Array<String>] what the copy step puts in ~/.agents
+        attr_reader :labels
 
         # @return [Reporter]
         attr_reader :reporter
@@ -70,13 +74,16 @@ module Dot
         end
 
         # The folders dota made, which are those a recorded file was in: also
-        # one already gone, which an interrupted run may have deleted. An
-        # empty folder somebody added is none of them.
+        # one already gone, which an interrupted run may have deleted. The copy
+        # step also makes its own top folders, such as plugins/, and may put
+        # nothing in them. An empty folder somebody added is none of these.
         #
         # @return [Array<String>] deepest first, ~/.agents itself left out
         def folders
           files = (plan.removable + plan.gone).reject(&:link?)
-          found = files.flat_map { parents(record.path_of(it)) }.uniq - [agents]
+          return [] if files.empty?
+
+          found = (files.flat_map { parents(record.path_of(it)) } + labels.map { File.join(agents, it) }).uniq - [agents]
           found.reject { linked?(it) }.sort_by { -it.length }
         end
 
@@ -90,9 +97,12 @@ module Dot
         # @return [Boolean] whether it is, or is reached through, a symbolic link
         def linked?(folder) = [folder, *parents(folder)].any? { File.symlink?(it) }
 
+        # Removes a folder that holds nothing but what a killed run left.
+        #
         # @param folder [String]
         # @return [void]
-        def remove_if_empty(folder)
+        def clear(folder)
+          SafePath.sweep(folder)
           Dir.rmdir(folder) if !File.symlink?(folder) && File.directory?(folder) && Dir.empty?(folder)
         end
       end

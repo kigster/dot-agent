@@ -56,6 +56,14 @@ RSpec.describe Dot::Agent::Removal do
     File.write(path, body)
   end
 
+  # @param dir [String] becomes a git repository with one committed skill
+  # @return [void]
+  def embed(dir)
+    write(File.join(dir, "SKILL.md"), "cloned\n")
+    HermeticGit.git(dir, "init", "--quiet")
+    HermeticGit.commit_all(dir, "Start")
+  end
+
   # @return [void]
   def install
     Dot::Agent::Copier.new(paths:, reporter: quiet).call
@@ -214,6 +222,18 @@ RSpec.describe Dot::Agent::Removal do
     end
   end
 
+  # A skills-only install makes ~/.agents/plugins too, and puts nothing in it.
+  describe "what the install made besides files" do
+    before do
+      FileUtils.mkdir_p(at(".agents/plugins"))
+      FileUtils.mkdir_p(at(".agents/skills/.tidy.dot-agent-999999999-replaced"))
+      removal
+    end
+
+    it("goes too") { expect(File).not_to exist(paths.agents) }
+    it { expect(output).not_to include("still holds") }
+  end
+
   # The profile may be the only copy of what it holds.
   describe "a profile that holds work its remote does not" do
     # name => [what makes it so, what the refusal says]
@@ -235,12 +255,32 @@ RSpec.describe Dot::Agent::Removal do
         HermeticGit.git(dir, "stash", "--quiet")
       }, /stash/],
       "an ignored file" => [->(dir) { File.write(File.join(dir, ".env"), "TOKEN=x\n") }, /\.env/],
+      "a skill that is a repository of its own" => [lambda { |dir|
+        embed(File.join(dir, "src/skills/cloned"))
+        HermeticGit.commit_all(dir, "Add a skill")
+        HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
+      }, %r{other git repositories.*src/skills/cloned}],
+      "a repository that is not added" => [->(dir) { embed(File.join(dir, "src/skills/cloned")) }, %r{other git repositories.*src/skills/cloned}],
+      "a history of its own around files the profile has" => [lambda { |dir|
+        write(File.join(dir, "src/skills/kept/SKILL.md"), "kept\n")
+        HermeticGit.commit_all(dir, "Add a skill")
+        HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
+        HermeticGit.git(File.join(dir, "src/skills/kept"), "init", "--quiet")
+      }, %r{other git repositories.*src/skills/kept}],
+      "an edited file marked skip-worktree" => [lambda { |dir|
+        HermeticGit.git(dir, "update-index", "--skip-worktree", "context/about.md")
+        File.write(File.join(dir, "context/about.md"), "new\n")
+      }, %r{told not to look at.*context/about\.md}],
+      "an edited file marked assume-unchanged" => [lambda { |dir|
+        HermeticGit.git(dir, "update-index", "--assume-unchanged", "context/about.md")
+        File.write(File.join(dir, "context/about.md"), "new\n")
+      }, %r{told not to look at.*context/about\.md}],
       "no remote" => [->(dir) { HermeticGit.git(dir, "remote", "remove", "origin") }, /no origin/],
       "no repository" => [->(dir) { FileUtils.rm_rf(File.join(dir, ".git")) }, /not a git repository/],
       "a broken repository" => [->(dir) { File.delete(File.join(dir, ".git/HEAD")) }, /not a git repository/]
     }.each do |what, (change, message)|
       describe "for #{what}" do
-        before { change.call(profile) }
+        before { instance_exec(profile, &change) }
 
         it { expect { removal }.to raise_error(Dot::Agent::ConfigError, message) }
         it { expect { attempt }.not_to(change { tree }) }
