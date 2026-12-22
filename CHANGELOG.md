@@ -35,6 +35,7 @@
 - `dota install` and `dota refresh` exit 1 when an installer or a source failed, after installing everything else, and name what failed. They used to exit 0.
 - Fix source fetching: a command source does not run when `git init` fails, a missing git fails each source instead of the whole run, a filter that takes over a second fails its source instead of hanging, and a plugin's symlinks are installed as the files they lead to. `.git` is no longer copied into `plugins/`.
 - A run killed while it placed a source no longer leaves links or half-copied plugins that later runs refuse to touch.
+- Fix every agent and executable with `exists: command -v NAME` reading as missing on Linux, so each `dota install` ran its installer again: `exists:`, `installer:` and `update:` now always run through `/bin/sh`.
 
 ## [1.0.1] - 2026-12-20
 

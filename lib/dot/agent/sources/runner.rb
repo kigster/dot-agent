@@ -37,7 +37,7 @@ module Dot
         # @param quiet [Boolean] discard everything it prints
         # @return [Process::Status]
         def shell(command, quiet: false)
-          system(GitEnvironment::UNSET, command, **redirect(quiet))
+          system(GitEnvironment::UNSET, "/bin/sh", "-c", command, **redirect(quiet))
           $CHILD_STATUS
         end
 
