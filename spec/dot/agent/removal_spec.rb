@@ -98,7 +98,7 @@ RSpec.describe Dot::Agent::Removal do
     it("leaves no empty ~/.agents") { expect(File).not_to exist(paths.agents) }
     it("leaves the remote repository") { expect(HermeticGit.git(File.join(root, "profile.git"), "log", "--format=%s", "main")).to eq("seed\n") }
     it("leaves the work directory, and says so") { expect([File.directory?(paths.work), output]).to match([true, include(paths.work)]) }
-    it("says what it removed") { expect(output).to include("removed 5 files and 9 links") }
+    it("says what it removed") { expect(output).to include("removed 5 files and 10 links") }
     it { expect(output).to include("removed the profile") }
 
     it "lists all of it first", :aggregate_failures do
@@ -134,6 +134,21 @@ RSpec.describe Dot::Agent::Removal do
     end
 
     it("still removes the profile") { expect(File).not_to exist(profile) }
+  end
+
+  describe "a file that a link took the place of" do
+    before do
+      File.delete(at(".gemini/AGENTS.md"))
+      File.write(at(".gemini/AGENTS.md"), "mine\n")
+      install
+      publish
+      removal
+    end
+
+    let(:backup) { Dir.glob(at(".gemini/AGENTS.md.backup.on.*")).first }
+
+    it("loses the link") { expect(File).not_to be_symlink(at(".gemini/AGENTS.md")) }
+    it("stays under its dated name, and is named") { expect([File.read(backup), output]).to match(["mine\n", include("#{backup} is a file of yours")]) }
   end
 
   describe "a dry run" do

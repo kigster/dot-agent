@@ -25,6 +25,15 @@ module Dot
                   .map { it == 1 ? base : "#{base}-#{it}" }
                   .find { !File.exist?(it) && !File.symlink?(it) }
       end
+
+      # @param target [String]
+      # @return [Array<String>] the backups of it that are there, sorted by name
+      def taken(target)
+        folder, name = File.split(target)
+        return [] unless File.directory?(folder)
+
+        Dir.children(folder).grep(/\A#{Regexp.escape(name)}\.backup\.on\.\d{4}-\d\d-\d\d(-\d+)?\z/).sort.map { File.join(folder, it) }
+      end
     end
   end
 end

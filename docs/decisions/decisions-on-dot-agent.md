@@ -99,6 +99,7 @@
   - `~/AGENTS.md`, `~/.claude/CLAUDE.md`
   - `$CODEX_HOME/AGENTS.md` (default `~/.codex`)
   - `~/.config/AGENTS.md` (Amp, which reads `$HOME/.config` and ignores `XDG_CONFIG_HOME`)
+  - `~/.gemini/AGENTS.md` ([Antigravity](https://antigravity.google/docs/rules/), whose CLI, app and IDE read it, with any `GEMINI.md` beside it; it cuts off a rule file after 24,000 bytes)
   - `$XDG_CONFIG_HOME/opencode/AGENTS.md`, `$XDG_CONFIG_HOME/agents/AGENTS.md` (default `~/.config`); an empty or relative value counts as unset, per the XDG spec
 - Missing parent directories are created. A real file where a link goes is moved aside as `<name>.backup.on.<YYYY-MM-DD>`, never on top of an earlier backup. Earlier backups are never touched.
 - `--overwrite` saves an installed `~/.agents/AGENTS.md` that differs from the shipped one aside, dated, before replacing it. Copier and linker share one backup naming, `BackupName`.

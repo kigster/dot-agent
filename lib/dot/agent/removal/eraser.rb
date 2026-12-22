@@ -32,6 +32,7 @@ module Dot
           close_record(plan.gone + links + files + moved)
           clear(agents)
           reporter.ok("removed #{files.size} files and #{links.size} links")
+          links.flat_map { BackupName.taken(record.path_of(it)) }.each { reporter.note("#{it} is a file of yours that a link took the place of") }
           reporter.note("#{agents} still holds files that were kept, or that dota did not install") if File.directory?(agents)
         rescue SystemCallError => e
           raise Error, "could not remove everything: #{e.message}. The profile is still there; fix that and run it again"

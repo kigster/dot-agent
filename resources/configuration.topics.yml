@@ -31,7 +31,7 @@ configurations:
   gemini-neon:
     title: Gemini Neon
     purpose: Google's Antigravity CLI (agy), which runs Gemini 4 Neon, with a skill for the Gemini API
-    note: agy starts on Gemini Neon when your plan includes it (Free and Plus do not); /model inside agy changes the model. It reads ~/.agents/skills, but not ~/.agents/AGENTS.md
+    note: agy starts on Gemini Neon when your plan includes it (Free and Plus do not); /model inside agy changes the model. It reads ~/.agents/skills, and ~/.gemini/AGENTS.md, which install links
   minimal:
     title: Minimal
     purpose: no agents, executables or skills; add what you want later
@@ -91,6 +91,6 @@ agents:
     exists: command -v opencode
     installer: curl -fsSL https://opencode.ai/v2/install | bash # https://opencode.ai/docs
   antigravity:
-    purpose: Antigravity CLI (agy), Google's coding agent; it reads ~/.agents/skills but not ~/.agents/AGENTS.md
+    purpose: Antigravity CLI (agy), Google's coding agent; it reads ~/.agents/skills and ~/.gemini/AGENTS.md
     exists: command -v agy
     installer: curl -fsSL https://antigravity.google/cli/install.sh | bash # https://antigravity.google/docs/getting-started/

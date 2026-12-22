@@ -9,8 +9,8 @@
 # remembers it, `agy models` lists the names `agy --model` takes.
 # https://antigravity.google/docs/models/
 #
-# `agy` reads ~/.agents/skills, but not ~/.agents/AGENTS.md; its own global
-# instructions are ~/.gemini/AGENTS.md. https://antigravity.google/docs/rules/
+# `agy` reads ~/.agents/skills, and its own global instructions,
+# ~/.gemini/AGENTS.md, which `dota install` links. https://antigravity.google/docs/rules/
 
 agents:
   # https://antigravity.google/docs/getting-started/
