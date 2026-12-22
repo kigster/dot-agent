@@ -145,7 +145,7 @@ dota local generate my-dot-agent-config -n               # say what it would cre
 - A REPO name is `name` or `owner/name`: letters, digits, `.`, `_` and `-`, at most 100 characters (39 for the owner). A name ending in `.git` is refused: it is a path typed without `./`. It is checked, together with `gh`, git's identity and the repository's absence, before anything is written: a repository that already exists is refused with a pointer to `dota local clone`.
 - git must have a `user.name` and `user.email` configured; `generate` never sets one and never lets git guess `login@hostname`. Without them it stops before writing and says how to set them. If the commit itself is refused (a hook, signing), the generated profile is removed again, so the same command can be run once git is fixed.
 - If creating or pushing fails after the commit, the profile and its commit stay where they are, the one command to retry is printed (when `gh` already created the repository, it pushes to it instead of creating it again), and it exits 78. A signal (Ctrl-C, `kill`) stops `gh` or git, prints how to finish by hand and exits 130.
-- DIRECTORY and `--profile` name the same thing; passing both exits 64.
+- DIRECTORY and `--profile` name the same thing; passing both exits 64. Here and in every other command, an address in their place (anything with `://`, or with a password before an `@`) exits 64 too, and is not printed.
 
 ### Configuring it
 

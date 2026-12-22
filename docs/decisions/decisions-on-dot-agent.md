@@ -80,7 +80,7 @@
 - It never writes over anything: a non-empty directory, a file or a symlink at the destination is refused. An empty directory is reused.
 - The directory is private to the user, mode 0700.
 - A clone that is not a profile (no `.dot-agent.yml`, or no `config/configuration.yml`) leaves nothing behind and exits 78.
-- It never touches credentials. An address that may hold a password or token is refused without being printed, a mistyped URL (`https:/token@host`) included. `Launcher` gives out only a `MaskedStream`, for STDOUT and STDERR, so everything dota prints has the passwords in its URLs masked, dry-cli's own errors included.
+- It never touches credentials. An address that may hold a password or token is refused without being printed, a mistyped URL (`https:/token@host`) included. `Launcher` gives out only a `MaskedStream`, for STDOUT and STDERR, so everything dota prints has the passwords in its URLs masked, dry-cli's own errors included. An address given as `--profile` or DIRECTORY is refused without being printed, because a URL made into a path is no longer recognised as one.
 - A symbolic link in place of the marker, the configuration or the `config` folder is refused.
 - STDOUT stays empty.
 - `configure --edit` opens the profile's `config/configuration.yml`; `configure` without it writes the file from one of the shipped configurations, offers the editor, then opens the context files and commits the ones the person wrote in.

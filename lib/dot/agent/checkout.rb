@@ -48,6 +48,15 @@ module Dot
       # @return [String] address, safe to print
       def mask(address) = Credentials.mask(address)
 
+      # Whether text, given where a directory belongs, reads as an address
+      # instead: a URL of any kind, or anything that may carry a password.
+      # Made absolute like a path, it would no longer be recognised, and
+      # masked, when it is printed.
+      #
+      # @param text [String]
+      # @return [Boolean]
+      def address?(text) = text.include?("://") || Credentials.present?(text)
+
       # @param argv [Array<String>] a command line
       # @return [Array<String>] the addresses in it that carry what may be a secret
       def secrets_in(argv) = Credentials.in_arguments(argv)
