@@ -27,6 +27,6 @@
 
 ## Two machines
 
-- git merges the file with its `union` driver, by a rule in the profile's `.gitattributes`, so both rows of a source stay. The one recorded last counts, on every machine, and the next run writes one row. The commit breaks a tie.
+- `dota local pull` does not stop for the file (`SharedFiles`), committed or not, and git merges it with its `union` driver, by a rule in the profile's `.gitattributes`. Either way both rows of a source stay. The one recorded last counts, on every machine, and the next run writes one row. The commit breaks a tie.
 - "Recorded last" and not "the newer commit", because after a force push the right commit may be the older one.
 - A new row is always later than the one it replaces, whatever the clock says. So a row from a machine whose clock runs ahead wins only until the next `refresh` that moves the source.

@@ -144,30 +144,55 @@ RSpec.describe "dota install, dota refresh and the recorded commits", type: :aru
     end
   end
 
-  # Each moved the source while the other was not looking; git merges the two.
-  describe "when both refreshed, to different commits" do
-    let!(:commits) { [] }
+  # Each moved the source while the other was not looking.
+  { "has not committed that" => [], "has committed that" => ["local commit"] }.each do |state, before_the_pull|
+    describe "when both refreshed, to different commits, and the laptop #{state}" do
+      let!(:commits) { [] }
+      let!(:said) { take_turns(before_the_pull) }
 
-    before do
-      on(laptop, "local clone #{remote}")
-      on(laptop, "install")
-      [desk, laptop].each do |root|
-        commits << publish("from #{File.basename(root)}")
-        on(root, "refresh")
-        sleep 1.1
+      # @param words [Array<String>] what the laptop runs before it pulls
+      # @return [String] what the pull said
+      def take_turns(words)
+        ["local clone #{remote}", "install"].each { on(laptop, it) }
+        [desk, laptop].each do |root|
+          commits << publish("from #{File.basename(root)}")
+          on(root, "refresh")
+          sleep 1.1
+        end
+        ["local commit", "local push"].each { on(desk, it) }
+        words.each { on(laptop, it) }
+        on(laptop, "local pull")
       end
-      on(desk, "install -y")
-      HermeticGit.commit_all(profile(laptop))
-      HermeticGit.git(profile(laptop), "pull", "--quiet", "--rebase", "origin", "main")
+
+      it "is no obstacle to the pull, which keeps both rows", :aggregate_failures do
+        expect(said).to include("updated your profile from origin")
+        expect(last_command_started).to have_exit_status(0)
+        expect(recorded(laptop)).to match_array(commits)
+      end
+
+      it "settles in one round on the one recorded last", :aggregate_failures do
+        on(laptop, "install -y")
+        on(desk, "local pull")
+        on(desk, "install --overwrite")
+        [desk, laptop].each { expect([recorded(it), installed(it), status(it)]).to eq([[commits.last], "from laptop", ""]) }
+      end
     end
+  end
 
-    it("keeps both rows, without a conflict") { expect(recorded(laptop)).to match_array(commits) }
+  it "stops a pull for a line somebody wrote in the file" do
+    File.write(File.join(profile(desk), "config/source-commits.csv"), "# keep up at this one\n", mode: "a")
+    expect(on(desk, "local pull")).to include("changes that are not committed: config/source-commits.csv")
+  end
 
-    it "settles in one round on the one recorded last", :aggregate_failures do
-      on(laptop, "install -y")
-      on(desk, "local pull")
-      on(desk, "install --overwrite")
-      [desk, laptop].each { expect([recorded(it), installed(it), status(it)]).to eq([[commits.last], "from laptop", ""]) }
+  # A name with "token" or "auth" in it, beside something that looks random.
+  describe "with a repository whose name sounds like a secret" do
+    let(:upstream) { expand_path("auth-token-tools") }
+
+    it "commits the file without a word about secrets", :aggregate_failures do
+      publish("second")
+      on(desk, "refresh")
+      expect(on(desk, "local commit")).not_to match(/secret|API|key/i)
+      expect(last_command_started).to have_exit_status(0)
     end
   end
 end
