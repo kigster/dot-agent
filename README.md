@@ -333,7 +333,7 @@ dota local purge --reset-my-environment            # 3. or delete it for good, w
 - It lists everything for one agent, asks, and goes on to the next. The default is No and there is no `-y`. Nothing is removed until every question is answered.
 - `--backup` copies everything to `~/.local/share/dot-agent/purge-backup/<time>/` and compares the copy before it deletes anything; when that fails, nothing is deleted. To put everything back, run `sh RESTORE.txt` in that folder. It writes over nothing: when `dota install` has put a skill of the same name there since, it names it, and you move that away first.
 - Marketplace plugins are removed by the agent's own command (`claude plugin uninstall`, `codex plugin remove`, `grok plugin uninstall`, `pi remove`), and a backup holds the commands to install them again. The data they saved is kept where the agent can keep it (Claude Code and Grok). Packages Amp and opencode installed themselves are left to you.
-- A link is removed as a link. Folders the agents keep for themselves, anything that is not recognisably a skill or a plugin, and anything reached through a linked folder stay, and are named. So do an agent's marketplace plugins when its folder, or its settings file, is a link: removing them would write there.
+- A link is removed as a link. Folders that are not recognisably a skill or a plugin, links that lead nowhere, and anything reached through a linked folder stay, and are named. What the agents keep for themselves, hidden files and loose files stay too, without a word. An agent's marketplace plugins stay, and are named, when its folder or its settings file is a link: removing them would write there.
 
 ### Leaving
 
