@@ -343,6 +343,26 @@ RSpec.describe Dot::Agent::Hooks do
       expect(json(grok_file)["hooks"].keys).to eq(["Stop"])
     end
 
+    it "gets the ones its user deleted from Claude Code's file" do
+      install("claude")
+      write(settings, "{}")
+      install("grok")
+      expect(json(grok_file)["hooks"]).to eq("PreToolUse" => [guard_group])
+    end
+
+    it "needs none that its user edited in Claude Code's file" do
+      install("claude")
+      write(settings, JSON.generate("hooks" => { "PreToolUse" => [guard_group.merge("hooks" => [guard.merge("timeout" => 9)])] }))
+      install("grok")
+      expect(File.exist?(grok_file)).to be(false)
+    end
+
+    it "gets its own when Claude Code's file cannot be read" do
+      write(settings, "{ // mine\n}")
+      install("grok")
+      expect(json(grok_file)["hooks"]).to eq("PreToolUse" => [guard_group])
+    end
+
     it "gets the ones Claude Code cannot run" do
       install(configuration: configured(section: section.merge("SessionStart" => [{ "hooks" => [{ "type" => "http", "url" => "https://example.com" }] }])))
       expect(json(grok_file)["hooks"].keys).to eq(["SessionStart"])
@@ -361,6 +381,13 @@ RSpec.describe Dot::Agent::Hooks do
     end
 
     it("says that a folder must be trusted") { expect { install }.to change(err, :string).to(include("/hooks-trust")) }
+  end
+
+  describe "Antigravity" do
+    it "is told apart, since a guard would block nothing there" do
+      install(configuration: configured(agents: %w[antigravity]))
+      expect(err.string).to include("antigravity: its hooks have a protocol of their own, in which exit code 2 blocks nothing")
+    end
   end
 
   describe "the plugin for Amp" do

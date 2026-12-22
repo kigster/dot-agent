@@ -19,12 +19,13 @@ flowchart LR
 ```
 
 - Native targets are Claude Code and Codex. dota never writes Codex's trust; it points at `/hooks`.
-- Grok reads `~/.claude/settings.json` by itself, so its own file holds only the hooks that one does not. What Grok will not run there is reported like everything else an agent lacks.
+- Grok reads `~/.claude/settings.json` by itself, so its own file holds only the hooks that one does not. The file decides that, not the record. What Grok will not run there is reported like everything else an agent lacks.
 - Amp, opencode and Pi run plugins, so they need `--typescript`, which generates one self-contained file each. Only events with a documented equivalent are mapped. opencode 1 is not supported.
 - A guard that is missing, or that lets a call through, is never a surprise: where `onFailure: block` does nothing, the hook stays and the report says what happens when it fails.
 - Codex reads `onFailure`, by its source; its documentation is silent. dota writes it, except where Codex would skip the hook for it.
 - A generated plugin sides with the hook that said no, whatever happened to that hook afterwards.
 - The Amp plugin listens to tool calls only when there is a `PreToolUse` hook, because its API makes it answer each one.
+- Antigravity gets no hooks. It ignores exit code 2 and has its own input, output and tool names, so a guard would let everything through; it would need a translating wrapper around every script.
 - A setting an agent lacks is dropped and reported. A hook that would mean something else without it (`if`, `args`, `headers`) is left out whole.
 - Existing files are merged into, never replaced. Every file is planned before the first is written, so one that cannot be read stops the run with nothing changed. Links are not followed.
 - A plugin file is dota's only while its content is what dota wrote.

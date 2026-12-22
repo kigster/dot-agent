@@ -9,7 +9,12 @@ module Dot
       class Installation
         # @return [String] what a PreToolUse hook changes for every tool call in Amp
         AMP_ANSWERS = "amp: a plugin with a PreToolUse hook has to answer every tool call, so a call no hook blocks is answered `allow`; " \
-                      "Amp does not say whether that skips a question it would have asked you"
+                      "if you have a policy plugin of your own, try both together, since Amp does not document whose answer wins"
+
+        # @return [Hash{String => String}] agents whose hooks are not the ones a configuration declares
+        FOREIGN = {
+          "antigravity" => "its hooks have a protocol of their own, in which exit code 2 blocks nothing, so dota gives it none"
+        }.freeze
 
         # @param paths [Paths]
         # @param reporter [Reporter]
@@ -80,7 +85,7 @@ module Dot
         # @return [Change, nil] nil when nothing is done for that agent
         def change(name, entries, chosen)
           target = targets[name]
-          return skip("#{name}: dota knows no way to give it hooks") unless target
+          return skip("#{name}: #{FOREIGN.fetch(name, "dota knows no way to give it hooks")}") unless target
           return skip(without_typescript(target)) if target.plugin? && !typescript
 
           entries = beyond_claude(target.dialect, entries, chosen) if name == "grok"
@@ -114,25 +119,14 @@ module Dot
         # @param chosen [Array<String>]
         # @return [Array<Entry>] the ones Grok needs in its own file
         def beyond_claude(dialect, entries, chosen)
-          read, own = entries.partition { with_claude?(it, chosen) }
+          claude = targets["claude"]
+          read, own = Neighbour.new(target: claude, claim: record.claim(claude.path), home: paths.home)
+                               .split(entries, settled: chosen.include?("claude"))
           return entries if read.empty?
 
           reporter.note("grok: it reads the hooks in Claude Code's settings.json by itself, so it needs no copy of them")
           dialect.overheard(read).each { reporter.warn("grok: #{it}") }
           own
-        end
-
-        # @param entry [Entry]
-        # @param chosen [Array<String>]
-        # @return [Boolean] whether it is in the file Grok reads, or this run puts it there
-        def with_claude?(entry, chosen)
-          claude = targets["claude"]
-          return false unless claude.path == File.join(paths.home, ".claude", "settings.json")
-
-          theirs = claude.dialect.translate([entry]).first.first
-          return false if theirs.nil?
-
-          chosen.include?("claude") || record.claim(claude.path)&.entries.to_a.include?(theirs)
         end
 
         # @param target [Target]
