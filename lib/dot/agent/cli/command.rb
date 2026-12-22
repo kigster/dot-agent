@@ -4,7 +4,7 @@ module Dot
   module Agent
     module CLI
       # What every command inherits: the ui helpers, the shared flags, and the
-      # objects a command hands to the library (paths, reporter).
+      # objects a command hands to the library (paths, reporter, prompt).
       class Command < Dry::CLI::Command
         include Dry::CLI::UI
 
@@ -37,6 +37,9 @@ module Dot
 
           base.with(profile: File.expand_path(profile))
         end
+
+        # @return [TerminalPrompt, nil] a prompt when a person is at the terminal
+        def prompt = ($stdin.tty? ? TerminalPrompt.new(input: $stdin, output: err) : nil)
 
         # @return [Reporter] progress lines on this command's error stream
         def reporter = Reporter.new(err:)

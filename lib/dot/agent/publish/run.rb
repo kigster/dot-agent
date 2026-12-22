@@ -46,25 +46,25 @@ module Dot
         # @return [String, nil] the repository to create, nil when pushing to a remote
         def prepare
           slug = Preconditions.new(plan:, github_cli:, committer:).check!
-          existed = File.exist?(directory)
+          destination = NewDirectory.new(directory)
           yield
-          commit_or_undo(existed)
+          commit_or_undo(destination)
           slug
         end
 
         # A profile that cannot be committed is taken back, so the same
         # command can be run again instead of being refused as "already exists".
         #
-        # @param existed [Boolean] whether the profile directory was there, empty, before the run
+        # @param destination [NewDirectory] the profile directory as it was before the run
         # @return [void]
         # @raise [ConfigError] saying the profile was removed
-        def commit_or_undo(existed)
+        def commit_or_undo(destination)
           committer.commit(directory)
         rescue ConfigError => e
-          Rollback.new(directory:, existed:).call
+          destination.remove
           raise ConfigError, "#{e.message}\nnothing was published, and the generated profile was removed so the same command can be run again"
         rescue SignalException
-          Rollback.new(directory:, existed:).call
+          destination.remove
           raise
         end
 
@@ -115,7 +115,7 @@ module Dot
         def directory = paths.profile
 
         # @return [String] the profile as the owner knows it, `~/…` under $HOME
-        def label = Sources::Labels.new(work: paths.work, home: paths.home).tilde(directory)
+        def label = Sources.label(paths)
 
         # @yield creates the profile as a dry run
         # @return [void]

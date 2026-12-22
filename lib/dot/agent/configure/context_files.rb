@@ -82,12 +82,16 @@ module Dot
         def names = files.map(&:path).join(", ")
 
         # @return [Boolean] the person's answer; yes is the default while a file is still to be written
+        #   and no when the input ends
         # @raise [Interrupt] when the person cancels
         def wanted?
           reporter.note("context files tell every agent about you and how you work: #{names}")
           prompt.yes?("Open them one by one in your editor?", default: files.reject(&:obstacle).any?(&:unwritten?))
-        rescue ::TTY::Reader::InputInterrupt, EOFError
+        rescue ::TTY::Reader::InputInterrupt
           raise Interrupt
+        rescue EOFError
+          reporter.warn("the input ended before you answered, so no context file was opened")
+          false
         end
 
         # @return [Array<ContextFile>] the files an editor may open, once it said why not the others

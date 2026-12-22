@@ -171,14 +171,17 @@ module Dot
 
         # @yield the question
         # @return [Object] the answer
-        # @raise [UsageError] when there is nobody to ask
+        # @raise [UsageError] when there is nobody to ask, or the input ends
         # @raise [Interrupt] when the person cancels
         def asking
           raise UsageError, "nobody at a terminal to answer: pass --flow (any but manual), --answers FILE, or -y" unless prompt
 
           yield
-        rescue ::TTY::Reader::InputInterrupt, EOFError
+        rescue ::TTY::Reader::InputInterrupt
           raise Interrupt
+        rescue EOFError
+          raise UsageError, "the input ended before every question was answered, so nothing was written; " \
+                            "pass --flow (any but manual), --answers FILE, or -y"
         end
       end
     end

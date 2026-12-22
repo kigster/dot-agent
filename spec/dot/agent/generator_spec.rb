@@ -43,19 +43,11 @@ RSpec.describe Dot::Agent::Generator do
     end
   end
 
-  # A failure after the profile directory was made removes it. The empty
-  # parents `mkdir_p` made on the way stay, as they would after any `mkdir -p`,
-  # so this compares what holds data: files and links.
-  #
-  # @param root [String]
-  # @return [Hash{String => Array}] the snapshot without its directories
-  def files_only(root = scratch) = snapshot(root).reject { |_, (type, *)| type == "directory" }
-
   # @return [Exception, nil] what the run raised, so an example can then look at what it left
   def attempt
     run
     nil
-  rescue StandardError => e
+  rescue StandardError, SignalException => e
     e
   end
 
@@ -208,6 +200,52 @@ RSpec.describe Dot::Agent::Generator do
     it("writes nothing") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /git --version failed/) }
   end
 
+  describe "with a git that cannot be started" do
+    let(:runner) { instance_double(Dot::Agent::Sources::Runner).tap { allow(it).to receive(:capture).and_raise(Errno::EACCES, "git") } }
+    let(:generator) { described_class.new(paths:, reporter:, runner:) }
+
+    it { expect { run }.to raise_error(Dot::Agent::ConfigError, /cannot run git: Permission denied.*generate needs git/) }
+    it("does not blame PATH") { expect(attempt.message).not_to include("PATH") }
+  end
+
+  # `git init` copies the template's configuration into the new repository.
+  describe "with a git template that sets core.worktree" do
+    let(:elsewhere) { File.join(scratch, "elsewhere") }
+    let(:template) { File.join(scratch, "template") }
+
+    before do
+      FileUtils.mkdir_p([elsewhere, template])
+      File.write(File.join(elsewhere, "secret.txt"), "s3cret\n")
+      File.write(File.join(template, "config"), "[core]\n\tworktree = #{elsewhere}\n")
+      install_git("[ \"$1\" = init ] || exec #{real_git} \"$@\"\nshift\nexec #{real_git} init --template=#{template} \"$@\"\n")
+    end
+
+    it("refuses, and writes nothing") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /git would use the one at .*elsewhere.*init\.templateDir/) }
+  end
+
+  describe "where the profile cannot be created" do
+    before do
+      FileUtils.mkdir_p(File.join(home, ".config"))
+      File.write(File.join(home, ".config", "dot-agent"), "a file in the way")
+    end
+
+    it("says why, and writes nothing") { expect_refusal_to_change_nothing(Dot::Agent::ConfigError, %r{cannot create ~/\.config/dot-agent/profile: }) }
+  end
+
+  # git signals its parent, which is this process, as `kill` would. RSpec
+  # handles INT itself; generate_signal_spec sends that one to a real dota.
+  %w[TERM HUP].each do |signal|
+    describe "when #{signal} arrives during git init" do
+      before { install_git("[ \"$1\" = init ] || exec #{real_git} \"$@\"\n#{real_git} \"$@\"\nkill -#{signal} $PPID\nsleep 0.2\n") }
+
+      it "raises it, and leaves the disk as it was", :aggregate_failures do
+        before = snapshot
+        expect(attempt).to be_a(SignalException)
+        expect(snapshot).to eq(before)
+      end
+    end
+  end
+
   # The profile is a git repository or it is nothing: no half-made directory
   # stays behind to make the retry refuse.
   describe "when git init fails" do
@@ -216,18 +254,18 @@ RSpec.describe Dot::Agent::Generator do
     it { expect { run }.to raise_error(Dot::Agent::ConfigError, /git init .* failed: init refused/) }
 
     it("removes what it made") do
-      before = files_only
+      before = snapshot
       attempt
       expect(File).not_to exist(profile)
-      expect(files_only).to eq(before)
+      expect(snapshot).to eq(before)
     end
 
     describe "into an empty directory that was there already" do
       before { FileUtils.mkdir_p(profile) }
 
-      it("keeps the directory, empty") do
-        expect { run }.to raise_error(Dot::Agent::ConfigError)
-        expect(Dir.children(profile)).to be_empty
+      it("keeps the directory, empty, with the mode it had") do
+        File.chmod(0o755, profile)
+        expect_refusal_to_change_nothing(Dot::Agent::ConfigError, /git init/)
       end
     end
   end
@@ -243,20 +281,20 @@ RSpec.describe Dot::Agent::Generator do
       install_git("#{real_git} \"$@\" || exit $?\n[ \"$1\" = init ] && rm -f #{resources}/configuration.schema.json\nexit 0\n")
     end
 
-    it { expect { run }.to raise_error(SystemCallError, /configuration\.schema\.json/) }
+    it { expect { run }.to raise_error(Dot::Agent::ConfigError, %r{cannot create ~/\.config/dot-agent/profile: .*configuration\.schema\.json}) }
 
     it "leaves nothing behind" do
-      before = files_only(home)
+      before = snapshot(home)
       attempt
       expect(File).not_to exist(profile)
-      expect(files_only(home)).to eq(before)
+      expect(snapshot(home)).to eq(before)
     end
 
     describe "into an empty directory that was there already" do
       before { FileUtils.mkdir_p(profile) }
 
       it "keeps the directory, empty" do
-        expect { run }.to raise_error(SystemCallError)
+        expect { run }.to raise_error(Dot::Agent::ConfigError)
         expect(Dir.children(profile)).to be_empty
       end
     end

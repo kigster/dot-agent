@@ -19,7 +19,7 @@ module Dot
       # @param paths [Paths] `profile` is where the profile goes
       # @param reporter [Reporter]
       # @param runner [Sources::Runner] runs `git init`
-      def initialize(paths:, reporter:, runner: Sources::Runner.new)
+      def initialize(paths:, reporter:, runner: Sources.runner)
         @paths = paths
         @reporter = reporter
         @runner = runner
@@ -46,14 +46,12 @@ module Dot
       attr_reader :runner
 
       # @return [String] the profile directory, `~/…` when under $HOME
-      def label = Sources::Labels.new(work: paths.work, home: paths.home).tilde(paths.profile)
+      def label = Sources.label(paths)
 
       # @return [void]
       # @raise [ConfigError] when anything but an empty directory is there
       def free!
-        target = paths.profile
-        return unless File.exist?(target) || File.symlink?(target)
-        return if File.directory?(target) && !File.symlink?(target) && Dir.empty?(target)
+        return if NewDirectory.new(paths.profile).free?
 
         raise ConfigError, "#{label} already exists; generate never writes over it. " \
                            "Move it aside, or pass a DIRECTORY for a new one"
@@ -64,8 +62,10 @@ module Dot
       def git!
         _out, _err, status = runner.capture("git", "--version")
         raise ConfigError, "git --version failed; a profile is a git repository, so generate needs git" unless status.success?
-      rescue SystemCallError
+      rescue Errno::ENOENT
         raise ConfigError, "git is not on PATH; a profile is a git repository, so generate needs git"
+      rescue SystemCallError => e
+        raise ConfigError, "cannot run git: #{e.message}; a profile is a git repository, so generate needs git"
       end
 
       # @return [Array<String>] every file the profile starts with, relative to it
@@ -82,23 +82,38 @@ module Dot
         files.each { reporter.say("    #{it}") }
       end
 
-      # The profile is a git repository or nothing: when any step fails, the
-      # directory this made is removed, so a retry is not refused as taken.
+      # The profile is a git repository or nothing: when any step fails, or a
+      # signal ends the run, the disk is put back as it was, so a retry is not
+      # refused as taken.
       #
       # @return [void]
+      # @raise [ConfigError] when git or the disk refuses a step
+      # @raise [SignalException]
       def create
-        made = !File.exist?(paths.profile)
-        FileUtils.mkdir_p(paths.profile)
-        File.chmod(0o700, paths.profile)
+        destination = NewDirectory.new(paths.profile)
+        write(destination)
+        reporter.ok("created #{label}")
+      rescue StandardError, SignalException => e
+        destination&.remove
+        raise unless e.is_a?(SystemCallError)
+
+        raise ConfigError, "cannot create #{label}: #{e.message}"
+      end
+
+      # @param destination [NewDirectory]
+      # @return [void]
+      # @raise [ConfigError, SystemCallError]
+      def write(destination)
+        destination.create
         _out, err, status = runner.capture("git", "init", "--quiet", paths.profile)
         raise ConfigError, "git init #{label} failed: #{err.strip}" unless status.success?
 
+        # An `init.templateDir` may hold a configuration whose `core.worktree`
+        # names another directory: its files would be committed and published.
+        OwnRepository.verify!(paths.profile, runner:, remedy: "look for core.worktree in the template `git config init.templateDir` names")
+
         FileUtils.cp_r(File.join(paths.profile_template, "."), paths.profile)
         FileUtils.cp(paths.config_schema, File.dirname(paths.config_file))
-        reporter.ok("created #{label}")
-      rescue StandardError, SignalException
-        made ? FileUtils.rm_rf(paths.profile) : FileUtils.rm_rf(Dir.children(paths.profile).map { File.join(paths.profile, it) })
-        raise
       end
     end
   end

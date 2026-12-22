@@ -408,7 +408,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
 
       it { is_expected.to have_exit_status(0) }
       it { expect(log_of(bare)).to eq(["Add a note", "Seed the profile"]) }
-      it { expect(command.stderr).to include("pushed your profile to origin") }
+      it { expect(command.stderr).to include("pushed your profile to origin (#{bare})") }
       it { expect(command.stderr).not_to include("not committed") }
     end
 
@@ -420,6 +420,38 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
 
       it { is_expected.to have_exit_status(0) }
       it { expect(command.stderr).to include("not committed stay here; commit them with `dota local commit`") }
+    end
+
+    # A setting git takes from the environment, or from ~/.gitconfig.
+    describe "with a push address that is not origin's" do
+      let(:other_bare) { File.join(root, "other.git") }
+
+      before do
+        HermeticGit.git(root, "init", "--quiet", "--bare", other_bare)
+        { "GIT_CONFIG_COUNT" => "1", "GIT_CONFIG_KEY_0" => "remote.origin.pushurl", "GIT_CONFIG_VALUE_0" => other_bare }
+          .each { |name, value| set_environment_variable(name, value) }
+      end
+
+      it "says where the push went", :aggregate_failures do
+        local("push")
+        expect(log_of(other_bare).first).to eq("Add a note")
+        expect(command.stderr).to include("pushed your profile to origin (#{other_bare})")
+      end
+
+      it "says where it would go in a dry run" do
+        local("push -n")
+        expect(command.stderr).to include("push -u origin HEAD`, to #{other_bare}")
+      end
+    end
+
+    describe "with credentials in origin's address" do
+      before do
+        HermeticGit.git(profile, "remote", "set-url", "origin", "https://alan:s3cret@git.example.com/profile.git")
+        local("push -n")
+      end
+
+      it { expect(command.stderr).to include("git.example.com/profile.git") }
+      it { expect(command.stderr).not_to include("s3cret") }
     end
 
     describe "as a dry run" do

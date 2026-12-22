@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "tty-prompt"
-
 module Dot
   module Agent
     module CLI
@@ -60,9 +58,6 @@ module Dot
           sources.ready!
           Dot::Agent::Configure.edit(paths:, reporter:, with: options[:with], dry_run: options[:dry_run], installer_check: check)
         end
-
-        # @return [TTY::Prompt, nil] a prompt when a person is at the terminal
-        def prompt = ($stdin.tty? ? ::TTY::Prompt.new(input: $stdin, output: err, interrupt: :signal) : nil)
       end
     end
   end

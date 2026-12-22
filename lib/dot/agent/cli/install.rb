@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "tty-prompt"
-
 module Dot
   module Agent
     module CLI
@@ -90,9 +88,6 @@ module Dot
         # @return [Boolean] whether to fetch sources: only skills, plugins and
         #   the executables come from there, so AGENTS.md alone does not
         def assemble?(options, selection) = options[:sources] && selection.environment?
-
-        # @return [TTY::Prompt, nil] a prompt when a person is at the terminal
-        def prompt = ($stdin.tty? ? ::TTY::Prompt.new(input: $stdin, output: err, interrupt: :signal) : nil)
       end
     end
   end

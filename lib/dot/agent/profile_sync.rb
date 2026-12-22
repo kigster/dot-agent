@@ -16,7 +16,7 @@ module Dot
       # @param reporter [Reporter]
       # @param prompt [#yes?, nil] asks at a terminal; nil when there is none
       # @param runner [Sources::Runner] runs git
-      def initialize(paths:, reporter:, prompt:, runner: Sources::Runner.new)
+      def initialize(paths:, reporter:, prompt:, runner: Sources.runner)
         @git = ProfileGit.new(directory: paths.profile, runner:)
         @reporter = reporter
         @prompt = prompt
@@ -38,6 +38,7 @@ module Dot
         reporter.say
         reporter.note("your profile #{changes.any? ? "has changes that are not committed" : "has commits that are not pushed"}")
         show(changes)
+        reporter.note("origin is #{git.destination}") if steps.include?(:push)
         return print_commands(steps) if dry_run || !(yes || prompt)
         return print_commands(steps) unless yes || asked { prompt.yes?(question(steps), default: true) }
 
@@ -86,7 +87,7 @@ module Dot
         return unless steps.include?(:push)
 
         git.push
-        reporter.ok("pushed your profile to origin")
+        reporter.ok("pushed your profile to origin (#{git.destination})")
       rescue ConfigError => e
         raise ConfigError, "the install finished, but #{e.message}"
       end
@@ -105,12 +106,15 @@ module Dot
       end
 
       # @yield the question
-      # @return [Object] the answer
+      # @return [Boolean] the answer; no when the input ended, since nobody agreed
       # @raise [Interrupt] when the person cancels
       def asked
         yield
-      rescue ::TTY::Reader::InputInterrupt, EOFError
+      rescue ::TTY::Reader::InputInterrupt
         raise Interrupt
+      rescue EOFError
+        reporter.warn("the input ended before you answered")
+        false
       end
     end
   end

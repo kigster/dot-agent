@@ -45,7 +45,7 @@ RSpec.describe Dot::Agent::ProfileSync do
     before { sync }
 
     it { expect(log_of(bare)).to eq("Update my dot-agent profile\nStart my dot-agent profile\n") }
-    it { expect(err.string).to include("committed your profile as \"Update my dot-agent profile\"", "pushed your profile to origin") }
+    it { expect(err.string).to include("committed your profile as \"Update my dot-agent profile\"", "origin is #{bare}", "pushed your profile to origin (#{bare})") }
   end
 
   describe "with nobody at a terminal" do
@@ -100,6 +100,15 @@ RSpec.describe Dot::Agent::ProfileSync do
     let(:prompt) { instance_double(TTY::Prompt).tap { allow(it).to receive(:yes?).and_raise(TTY::Reader::InputInterrupt) } }
 
     it { expect { sync }.to raise_error(Interrupt) }
+  end
+
+  describe "at a terminal whose input ends" do
+    let(:prompt) { Dot::Agent::TerminalPrompt.new(input: File.open(File::NULL), output: StringIO.new) }
+
+    before { sync }
+
+    it("commits nothing") { expect(log_of(profile)).to eq("Start my dot-agent profile\n") }
+    it { expect(err.string).to include("the input ended before you answered", "to keep it, run:") }
   end
 
   describe "with commits that are not pushed, and nothing edited" do

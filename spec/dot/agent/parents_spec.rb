@@ -2,7 +2,7 @@
 
 require "tmpdir"
 
-RSpec.describe Dot::Agent::Checkout::Parents do
+RSpec.describe Dot::Agent::Parents do
   subject(:parents) { described_class.new(deep) }
 
   let(:root) { Dir.mktmpdir("dot-agent-parents") }
