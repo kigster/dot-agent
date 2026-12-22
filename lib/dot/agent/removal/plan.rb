@@ -58,7 +58,7 @@ module Dot
           reporter.say("    #{tilde(profile.path)} (the local profile#{"; #{profile.checkout} is kept" if profile.checkout})")
           backups.each { reporter.say("    #{tilde(it)} (an old configuration, saved nowhere else)") }
           report_kept
-          hooks.show_kept(profile.checkout ? nil : profile.path)
+          hooks.show_kept(profile.path)
         end
 
         # @param row [InstallRecord::Row]

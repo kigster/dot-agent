@@ -19,13 +19,15 @@ module Dot
         # @return [void]
         def show = removable.each { reporter.say("    #{it} (a hook)") }
 
-        # @param scripts [String, nil] the profile's directory, when it will be gone
+        # @param profile [String] what is deleted: the profile, or the link to it that hooks go through
         # @return [void]
-        def show_kept(scripts)
-          edited.each do |hook|
-            broken = "; it runs a script of the profile, which is removed, so change it or take it out" if scripts && hook.include?("#{scripts}/")
-            reporter.warn("#{hook} kept: changed since dota added it#{broken}")
+        def show_kept(profile)
+          broken = hooks.left_running(profile)
+          broken.each do |hook|
+            reporter.warn("#{hook} kept, but it runs something in the profile, which goes: delete this hook from that file, " \
+                          "or the agent may refuse what it guards")
           end
+          edited.reject { |hook| broken.any? { it.start_with?(hook) } }.each { reporter.warn("#{it} kept: changed since dota added it") }
         end
 
         # @return [void]

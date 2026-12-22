@@ -35,4 +35,5 @@ flowchart LR
 - What dota added to which file is recorded in `~/.local/share/dot-agent/hooks.json`, on the machine. It is never in the profile and never committed.
 - The record is saved before the file it is about, so an interrupted run leaves no hook that nobody owns.
 - Only an entry that is recorded and unchanged is ever removed. An identical one that was there first is not claimed, and an edited one becomes its user's. An edited one also stands for whatever the configuration makes of that hook later, so nothing runs twice.
-- `Hooks#remove` takes back everything and needs no profile. `dota local remove` lists the hooks with the rest and calls it first, because hooks run scripts of the profile, which goes last. A hook somebody edited stays, and the list says when its script goes.
+- `Hooks#remove` takes back everything and needs no profile. `dota local remove` lists the hooks with the rest and calls it first, because hooks run scripts of the profile, which goes last. A hook somebody edited stays. The list names every hook that stays and runs something in the profile, whoever wrote it and however the path is spelled, because an agent may refuse tool calls once the script is gone.
+- Taking a hook out rewrites the settings file as JSON indented by two spaces, with every value kept and a dated backup beside it.

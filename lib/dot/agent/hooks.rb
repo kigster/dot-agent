@@ -69,6 +69,15 @@ module Dot
       # @raise [ConfigError] when the record, or a file it names, cannot be read
       def edited = destinations.flat_map(&:edited)
 
+      # @param directory [String]
+      # @return [Array<String>] a line for each hook {#remove} leaves that runs something in the directory, dota's or not
+      # @raise [ConfigError] when the record cannot be read
+      def left_running(directory)
+        claims = Record.load(paths.hooks_record).files
+        leftovers = Leftovers.new(directory:, home: paths.home)
+        (claims.keys | Target.all(paths).values.map(&:path)).flat_map { leftovers.call(it, claims[it]) }
+      end
+
       private
 
       # @param record [Record]

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "English"
 require "stringio"
 require "tty-prompt"
 require_relative "../checkout/profile_repository"
@@ -63,9 +64,100 @@ RSpec.describe Dot::Agent::Removal::InstalledHooks do
 
     it("stays") { expect { removal }.not_to(change { File.read(settings) }) }
 
-    it "is named, with what becomes of its script" do
+    it "is named once, with what to do about it", :aggregate_failures do
       removal
-      expect(err.string).to include("#{script} kept: changed since dota added it; it runs a script of the profile, which is removed")
+      expect(err.string).to include("~/.claude/settings.json: PreToolUse(Bash) #{script} kept, but it runs something in the profile, which goes: " \
+                                    "delete this hook from that file")
+      expect(err.string).not_to include("changed since dota added it")
+    end
+  end
+
+  describe "what stays and runs something in the profile" do
+    # @param command [String] what the hook in Claude Code's settings becomes
+    # @return [void]
+    def change_command(command)
+      data = json(settings)
+      data["hooks"]["PreToolUse"].last["hooks"].first["command"] = command
+      write(settings, JSON.generate(data))
+    end
+
+    it "is named in an edited plugin, by its line", :aggregate_failures do
+      write(pi_file, "// mine\n#{File.read(pi_file)}")
+      number = File.readlines(pi_file).index { it.include?(script) } + 1
+      removal
+      expect(err.string).to include(%(~/.pi/agent/extensions/dota-hooks.ts: line #{number}: "command": "#{script}"), "delete this hook from that file")
+      expect(File).to exist(pi_file)
+    end
+
+    it "is not named in a plugin that goes" do
+      removal
+      expect(err.string).not_to include("kept")
+    end
+
+    ["env DEBUG=1 %s", "sh -c 'exec \"%s\"'", "~/.config/dot-agent/profile/src/hooks/guard.sh", "${HOME}/.config/dot-agent/profile/x",
+     "cd $HOME/.config/dot-agent/profile && ./x"].each do |form|
+      it "is named when its command is #{form}" do
+        change_command(format(form.gsub("%s", "%<script>s"), script:))
+        removal
+        expect(err.string).to include("#{format(form.gsub("%s", "%<script>s"), script:)} kept, but it runs something in the profile")
+      end
+    end
+
+    it "is not a hook that runs something beside the profile" do
+      change_command("#{paths.profile}-backup/guard.sh")
+      removal
+      expect(err.string).not_to include("in the profile, which goes")
+    end
+
+    it "is named in a file dota has no record of, even one it could not merge into" do
+      write(codex_file, "{ // mine\n  \"command\": \"#{script}\"\n}")
+      removal
+      expect(err.string).to include("~/.codex/hooks.json: line 2: \"command\": \"#{script}\" kept, but")
+    end
+
+    it "is named when the profile is a link, which its path goes through", :aggregate_failures do
+      File.symlink(File.join(home, "checkout").tap { File.rename(paths.profile, it) }, paths.profile)
+      change_command("env DEBUG=1 #{script}")
+      removal
+      expect(err.string).to include("env DEBUG=1 #{script} kept, but")
+      expect(File).to exist(File.join(home, "checkout/src/hooks/guard.sh"))
+    end
+  end
+
+  describe "a home whose path has a space" do
+    let(:home) { File.join(File.realpath(Dir.mktmpdir("hooks-")), "Alan Turing").tap { FileUtils.mkdir_p(it) } }
+
+    after { FileUtils.rm_rf(File.dirname(home)) }
+
+    it "names an edited hook and an edited plugin all the same", :aggregate_failures do
+      [settings, pi_file].each { |file| write(file, File.read(file).sub('guard.sh"', 'guard.sh", "timeout": 9')) }
+      removal
+      expect(err.string).to match(/settings\.json: PreToolUse\(Bash\) \S+Alan\\ Turing\S+ kept, but it runs something in the profile/)
+      expect(err.string).to match(/dota-hooks\.ts: line \d+: .*Alan\\\\ Turing.* kept, but it runs something in the profile/)
+    end
+  end
+
+  describe "a run killed between the hooks and the files" do
+    let(:killed) do
+      fork do
+        allow(Dot::Agent::Removal::Eraser).to receive(:new) { exit!(9) }
+        removal
+        exit!(1)
+      end
+    end
+
+    before { Process.wait(killed) }
+
+    it "has taken the hooks out and nothing else", :aggregate_failures do
+      expect($CHILD_STATUS.exitstatus).to eq(9)
+      expect(json(settings)).to eq(theirs)
+      expect(File).to exist(instructions)
+    end
+
+    it "is finished by the next one", :aggregate_failures do
+      removal
+      expect(json(settings)).to eq(theirs)
+      expect(there).to eq([false, false, false])
     end
   end
 
