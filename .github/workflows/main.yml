@@ -14,6 +14,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     name: Ruby ${{ matrix.ruby }}
+    timeout-minutes: 15
     strategy:
       # The preview may fail for reasons of its own; it must not cancel the
       # floor run, nor hide whether the floor run passed. It still gates the

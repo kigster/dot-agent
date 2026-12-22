@@ -96,16 +96,17 @@ smoke-gem *gem:
 integration *gem:
     {{ bundle }} bin/integration-test {{ gem }}
 
-# Every check a release needs, then the gem build and a smoke test of that very file. The second
+# Every check a release needs, then the gem build, and the smoke and integration tests of that very file. The second
 # guard run catches a tree that `just ci` left dirty (a refreshed coverage badge, say).
 _release-checks:
     bin/release-guard check {{ version }}
     {{ just_executable() }} ci
     bin/build-gem pkg
     bin/smoke-gem pkg/dot-agent-{{ version }}.gem
+    bin/integration-test pkg/dot-agent-{{ version }}.gem
     bin/release-guard check {{ version }}
 
-# Run this first: all release checks, the specs, the gem build and its smoke test. It fetches and writes pkg/ and coverage/; it never tags, pushes or creates a release
+# Run this first: all release checks, the specs, the gem build, its smoke test and its integration test. It fetches and writes pkg/ and coverage/; it never tags, pushes or creates a release
 release-check: _release-checks
     @echo ""
     @echo "release-check passed for {{ version }}. It fetched origin, wrote pkg/, coverage/ and docs/badges/coverage_badge.svg, and removed its scratch directories. It tagged, pushed and published nothing."
