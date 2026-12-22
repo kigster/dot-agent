@@ -9,6 +9,7 @@ module Dot
         # @return [Hash{Symbol => String}] why something recorded is left, by {InstallRecord#status}
         REASONS = {
           changed: "changed since dota installed it",
+          mixed: "dota did not write it, and something beside it changed since",
           through_link: "a folder on the way to it is a symbolic link",
           elsewhere: "not a place dota links from in this environment"
         }.freeze
@@ -27,7 +28,7 @@ module Dot
           @home = File.expand_path(paths.home)
           @agents = File.expand_path(paths.agents)
           @reporter = reporter
-          @statuses = record.rows.to_h { [it, record.status(it)] }
+          @statuses = record.rows.to_h { [it, status(it)] }
         end
 
         # @return [InstallRecord]
@@ -45,6 +46,22 @@ module Dot
         # @return [Array<InstallRecord::Row>] what is still as dota installed it, and nothing else
         def removable = with(:unchanged)
 
+        # What dota found here and did not write may be the only copy of
+        # somebody's work, so it is moved to ~/.agents/.backups, never deleted.
+        #
+        # @return [Hash{String => Array<InstallRecord::Row>}] the rows of each such skill, plugin or file, by its path
+        def found = items(with(:found))
+
+        # @param row [InstallRecord::Row]
+        # @return [Symbol] {InstallRecord#status}; for something unchanged that dota did not write `:found`,
+        #   or `:mixed` when the skill it is in is not as it was
+        def status(row)
+          seen = record.status(row)
+          return seen unless seen == :unchanged && row.adopted?
+
+          record.unchanged?(item_of(record.path_of(row))) ? :found : :mixed
+        end
+
         # @return [Array<InstallRecord::Row>] what is no longer there, perhaps because an earlier run was stopped
         def gone = with(:gone)
 
@@ -54,6 +71,7 @@ module Dot
           reporter.warn("there is no install record in #{tilde(agents)}, so no installed file or link is removed") if record.rows.empty?
           reporter.say(reporter.paint("To be removed", 1))
           items(removable).each { |path, rows| reporter.say("    #{tilde(path)}#{" (#{rows.size} files)" if rows.size > 1}") }
+          found.each_key { reporter.say("    #{tilde(it)} (moved to #{tilde(agents)}/.backups: dota did not write it)") }
           hooks.show
           reporter.say("    #{tilde(profile.path)} (the local profile#{"; #{profile.checkout} is kept" if profile.checkout})")
           backups.each { reporter.say("    #{tilde(it)} (an old configuration, saved nowhere else)") }
@@ -65,6 +83,10 @@ module Dot
         # @param status [Symbol]
         # @return [void]
         def report(row, status) = keep(record.path_of(row), REASONS.fetch(status))
+
+        # @param path [String] a copied file
+        # @return [String] ~/.agents/skills/tidy for a file in it, ~/.agents/AGENTS.md as it is
+        def item_of(path) = File.join(agents, *path.delete_prefix("#{agents}/").split("/").first(2))
 
         private
 
@@ -90,15 +112,11 @@ module Dot
         # @return [Hash{String => Array<InstallRecord::Row>}] them, by the item each belongs to
         def items(rows) = rows.group_by { it.link? ? record.path_of(it) : item_of(record.path_of(it)) }
 
-        # @param path [String] a copied file
-        # @return [String] ~/.agents/skills/tidy for a file in it, ~/.agents/AGENTS.md as it is
-        def item_of(path) = File.join(agents, *path.delete_prefix("#{agents}/").split("/").first(2))
-
         # @return [void]
         def report_kept
           statuses.each { |row, status| report(row, status) if REASONS.key?(status) }
           recorded = record.rows.map { record.path_of(it) }
-          copied = items((removable + with(:changed)).reject(&:link?)).keys.select { File.directory?(it) && !File.symlink?(it) }
+          copied = items((removable + with(:changed) + with(:mixed)).reject(&:link?)).keys.select { File.directory?(it) && !File.symlink?(it) }
           (copied.flat_map { files_in(it) } - recorded).each { keep(it, "dota did not install it") }
         end
 

@@ -152,8 +152,7 @@ module Dot
           name = File.basename(path)
           summary = Summary.zero
           if provenance.unchanged?(label, path)
-            erase(path) unless dry_run
-            reporter.ok("#{label}/#{name} #{dim("removed: the profile no longer installs it")}")
+            discard(label, path)
             summary = summary.with(removed: 1)
           elsif File.exist?(path) || File.symlink?(path)
             reporter.warn("#{label}/#{name} is no longer installed but was edited after dot-agent copied it, left alone")
@@ -164,6 +163,21 @@ module Dot
           provenance.forget(label, name)
           outcomes["#{label}/#{name}"] = :retired
           summary
+        end
+
+        # One that dota found there may be the only copy of somebody's work.
+        #
+        # @param label [String]
+        # @param path [String]
+        # @return [void]
+        def discard(label, path)
+          name = "#{label}/#{File.basename(path)}"
+          if provenance.adopted?(label, path)
+            reporter.warn("#{name}: the profile no longer installs it, and dota did not write this copy, so it is saved as #{set_aside(label, path)}")
+          else
+            erase(path) unless dry_run
+            reporter.ok("#{name} #{dim("removed: the profile no longer installs it")}")
+          end
         end
 
         # Renamed before it is deleted, so that a run killed in the middle
@@ -261,22 +275,23 @@ module Dot
         # @return [Boolean] whether dest is a real copy of exactly what item holds
         def same?(item, dest) = !File.symlink?(dest) && SafePath.content_fingerprint(item) == SafePath.content_fingerprint(dest)
 
-        # A copy identical to its source is dot-agent's: it is recorded, and
-        # from then on an update or a retirement may replace or remove it,
-        # even though this run did not write it. Only a plain one, though: a `.git` or a link inside is something the copy
+        # A copy identical to its source is recorded, so that it follows the
+        # source from then on. Unless dota wrote it, it is marked as found
+        # there, and saved aside before it is replaced or removed. Only a plain one, though: a `.git` or a link inside is something the copy
         # never writes and the comparison never sees, so the folder is the
         # user's, and an update or retirement would delete it unsaved.
         #
         # @return [Symbol]
         def same(entry, dest)
-          provenance.record(entry.label, dest) unless dry_run || !SafePath.plain_tree?(dest)
+          provenance.record(entry.label, dest, adopted: true) unless dry_run || provenance.unchanged?(entry.label, dest) || !SafePath.plain_tree?(dest)
           :same
         end
 
         # @return [Symbol]
         def bring_up_to_date(entry, item, dest, name)
+          saved = set_aside(entry.label, dest) if provenance.adopted?(entry.label, dest)
           copy_item(entry, item, dest) unless dry_run
-          reporter.ok("#{name} #{dim("updated")}")
+          reporter.ok("#{name} #{dim("updated#{"; dota did not write the old one, so it is saved as #{saved}" if saved}")}")
           :updated
         end
 
@@ -295,21 +310,12 @@ module Dot
           :replaced
         end
 
-        # Saved under ~/.agents/.backups rather than beside the item, where a
-        # dated copy of a skill would be linked into ~/.claude as one more skill.
+        # See {Copier.set_aside}.
         #
         # @param label [String]
         # @param path [String]
         # @return [String] where it went, relative to ~/.agents
-        def set_aside(label, path)
-          folder = File.join(agents, ".backups", label)
-          saved = BackupName.free(File.join(folder, File.basename(path)))
-          unless dry_run
-            FileUtils.mkdir_p(folder)
-            FileUtils.mv(path, saved)
-          end
-          saved.delete_prefix("#{agents}/")
-        end
+        def set_aside(label, path) = Copier.set_aside(agents, label, path, dry_run:)
 
         # @param label [String]
         # @param fresh [Integer]

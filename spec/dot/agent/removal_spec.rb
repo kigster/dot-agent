@@ -130,7 +130,7 @@ RSpec.describe Dot::Agent::Removal do
 
     it "is all the record still has" do
       expect(File.read(at(".agents/.dot-agent-installed.csv")))
-        .to eq("path,kind,sha256,target\n.agents/skills/tidy/SKILL.md,file,#{Digest::SHA256.hexdigest("tidy\n")},\n.codex/AGENTS.md,link,,../.agents/AGENTS.md\n")
+        .to eq("path,kind,sha256,target,written_by\n.agents/skills/tidy/SKILL.md,file,#{Digest::SHA256.hexdigest("tidy\n")},,dota\n.codex/AGENTS.md,link,,../.agents/AGENTS.md,\n")
     end
 
     it("still removes the profile") { expect(File).not_to exist(profile) }
@@ -606,7 +606,7 @@ RSpec.describe Dot::Agent::Removal do
 
     { "by a path that climbs" => ".agents/skills/../../.ssh/id", "by a file outside ~/.agents" => ".ssh/id" }.each do |how, path|
       describe how do
-        let(:rows) { "#{path},file,#{Digest::SHA256.hexdigest("key\n")},\n" }
+        let(:rows) { "#{path},file,#{Digest::SHA256.hexdigest("key\n")},,dota\n" }
 
         it { expect { removal }.to raise_error(Dot::Agent::ConfigError, /not an install record/) }
         it { expect { attempt }.not_to(change { tree }) }
@@ -614,7 +614,7 @@ RSpec.describe Dot::Agent::Removal do
     end
 
     describe "by links that are there, as recorded" do
-      let(:rows) { ".claude/theirs,link,,../real\n.codex/skills/theirs,link,,../../.agents/skills/tidy\n" }
+      let(:rows) { ".claude/theirs,link,,../real,\n.codex/skills/theirs,link,,../../.agents/skills/tidy,\n" }
 
       before { removal }
 

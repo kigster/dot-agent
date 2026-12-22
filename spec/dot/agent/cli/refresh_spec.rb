@@ -50,7 +50,7 @@ RSpec.describe Dot::Agent::CLI::Refresh, type: :aruba do
     end
 
     it { is_expected.to include(".agents/skills/tidy/SKILL.md,file,#{Digest::SHA256.file(source).hexdigest}") }
-    it { is_expected.to match(%r{^\.agents/AGENTS\.md,file,\h{64},$}) }
+    it { is_expected.to match(%r{^\.agents/AGENTS\.md,file,\h{64},,dota$}) }
   end
 
   describe "when a source cannot be fetched" do

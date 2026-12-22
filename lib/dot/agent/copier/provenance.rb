@@ -11,7 +11,8 @@ module Dot
       # the work directory, but ~/.agents holds copies, and a copy nobody
       # recorded may be somebody's own. So only an item this installer copied,
       # still exactly as it copied it, is removed when the work directory no
-      # longer has it. An edited one is reported and left, and an item that
+      # longer has it. One it found already as it would have copied it is moved
+      # to ~/.agents/.backups instead. An edited one is reported and left, and an item that
       # was there before dot-agent recorded anything is never touched.
       class Provenance
         # @param paths [Paths]
@@ -42,8 +43,9 @@ module Dot
 
         # @param label [String] "skills" or "plugins"
         # @param target [String] the copy just made under ~/.agents/label
+        # @param adopted [Boolean] whether it was found there instead, see {InstallRecord#adopted?}
         # @return [Array<InstallRecord::Row>, nil] nil when the record cannot hold it, see {InstallRecord#add}
-        def record(label, target) = store.add(place(label, target))
+        def record(label, target, adopted: false) = store.add(place(label, target), adopted:)
 
         # @param label [String]
         # @return [void]
@@ -59,6 +61,11 @@ module Dot
         # @return [Boolean] whether it is still exactly what this installer
         #   copied; never for an item it has no record of
         def unchanged?(label, target) = store.unchanged?(place(label, target))
+
+        # @param label [String]
+        # @param target [String] ~/.agents/label/name
+        # @return [Boolean] whether it was there before, so that it may be the only copy of somebody's work
+        def adopted?(label, target) = store.adopted?(place(label, target))
 
         # @param label [String]
         # @param name [String]

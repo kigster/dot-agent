@@ -213,7 +213,7 @@ module Integration
          "Copier.new(paths:, reporter:, dry_run:, overwrite: true,"]
       ],
       "--overwrite saves the edit under ~/.agents/.backups, once" => [
-        ["lib/dot/agent/copier/placer.rb", "FileUtils.mv(path, saved)", "FileUtils.rm_rf(path)"]
+        ["lib/dot/agent/copier.rb", "FileUtils.mv(path, saved)", "FileUtils.rm_rf(path)"]
       ],
       "and installs the third edition" => [
         ["lib/dot/agent/copier/placer.rb", "          saved = set_aside(entry.label, dest)\n          copy_item(entry, item, dest) unless dry_run\n",
