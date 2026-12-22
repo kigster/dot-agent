@@ -30,6 +30,8 @@ You can override these defaults using command-line flags and environment variabl
 
 On another machine, you run `dota local clone REPO` to fetch the profile. After that, `dota install` does the rest, and your two machines are in sync.
 
+The other machine needs `dota` first: `gem install dot-agent`, with Ruby 4.0 or newer.
+
 == The profile
 
 A profile is a private git repository. It holds:
@@ -62,7 +64,7 @@ An instructions file you already have is renamed with the date, not deleted.
 
 To replace the skills and plugins that are already there too, run `dota install --overwrite`. It first saves the ones you edited or made yourself under `~/.agents/.backups`.
 
-Every file it installs is listed in `config/file-manifest.csv`, with its checksum. When a source later brings a skill that is not on the list, `dota install` warns you, installs it all the same, and adds it. The list blocks nothing: the configuration alone decides what is installed.
+Every file it installs is listed in `config/file-manifest.csv`, with its checksum. When a source later brings a skill that is not on the list, `dota` warns you, installs it all the same, and adds it. The list blocks nothing: the configuration alone decides what is installed.
 
 At the end `dota install` offers to commit and push what changed in the profile. It makes no offer when a file there looks like it holds a secret, not even with `-y`.
 
@@ -84,7 +86,7 @@ dota hooks
 dota hooks --typescript
 ----
 
-`dota hooks` adds them beside the hooks you already have, and saves a dated copy of each settings file first. Codex runs a new hook only after you trust it: open `/hooks` in Codex. Amp, opencode and Pi run plugins instead of hooks, so `--typescript` generates one for each.
+`dota hooks` adds them beside the hooks you already have, and saves a dated copy of each settings file first. Codex runs a new hook only after you trust it: open `/hooks` in Codex. In an interactive session Grok runs your hooks only in a folder you trust: run `/hooks-trust` in Grok. Amp, opencode and Pi run plugins instead of hooks, so `--typescript` generates one for each.
 
 == Keeping your local profile in step
 
@@ -110,7 +112,7 @@ dota install
 
 `dota local commit` and `dota local push` name a file that looks like it holds a secret, but they do not stop for it.
 
-`dota local pull` stops when you have changes of your own that are not committed. The files `dota` writes itself do not stop it.
+`dota local pull` stops when you have changes of your own that are not committed. `config/file-manifest.csv` and `config/source-commits.csv`, which `dota` keeps up to date itself, do not stop it.
 
 If machine #1 ran `dota refresh`, a plain `dota install` on machine #2 leaves the older skills in place and says how many are behind. To get the same versions, run `dota local pull` and then `dota install --overwrite`.
 
@@ -155,6 +157,7 @@ Run `dota local gather` first, then commit and push. Read what it says it did no
 * plugins from a marketplace, and plugins written for Amp, opencode or Pi alone;
 * the older of two versions, and the skill you did not choose;
 * a skill that differs from one of the same name in your profile;
+* a skill with a link that leads out of it;
 * the git history of a skill you cloned;
 * files your profile's `.gitignore` covers, such as `.env`: it copies them, but git does not commit them.
 
