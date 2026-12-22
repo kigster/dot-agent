@@ -44,6 +44,23 @@ RSpec.describe Dot::Agent::Paths do
     its(:resources) { is_expected.to eq("/r") }
   end
 
+  { "DOT_AGENT_ROOT" => :work, "AGENTS_DIR" => :agents, "CLAUDE_DIR" => :claude, "DOT_AGENT_RESOURCES" => :resources }
+    .each do |variable, member|
+      describe "when #{variable} is empty" do
+        let(:env) { { variable => "" } }
+
+        its(member) { is_expected.to eq(described_class.default(env: {}, home:).public_send(member)) }
+      end
+
+      ["relative/dir", ".", "~/dir", " "].each do |value|
+        describe "when #{variable} is #{value.inspect}" do
+          let(:env) { { variable => value } }
+
+          it { expect { paths }.to raise_error(Dot::Agent::UsageError, /\A\$#{variable} is #{Regexp.escape(value.inspect)}.*absolute path/) }
+        end
+      end
+    end
+
   describe "when CODEX_HOME and XDG_CONFIG_HOME are set" do
     let(:env) { { "CODEX_HOME" => "/codex", "XDG_CONFIG_HOME" => "/xdg" } }
 
