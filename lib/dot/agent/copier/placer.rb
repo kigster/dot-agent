@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "fileutils"
 
 module Dot
@@ -19,7 +20,9 @@ module Dot
         # @param dry_run [Boolean]
         # @param overwrite [Boolean]
         # @param provenance [Provenance] what earlier runs copied
-        def initialize(agents:, reporter:, dry_run:, overwrite:, provenance:)
+        # @param held [Array<String>] items to keep though the work directory lacks them
+        def initialize(agents:, reporter:, dry_run:, overwrite:, provenance:, held: [])
+          @held = held
           @provenance = provenance
           @agents = agents
           @reporter = reporter
@@ -41,6 +44,9 @@ module Dot
 
         # @return [Provenance]
         attr_reader :provenance
+
+        # @return [Array<String>]
+        attr_reader :held
 
         # @return [String]
         attr_reader :agents
@@ -109,7 +115,9 @@ module Dot
           return Summary.zero unless entry.generated? && File.directory?(target) && !File.symlink?(target)
 
           wanted = entry.items.map { File.basename(it) }
-          provenance.retired(entry.label, wanted).sum(Summary.zero) { retire_item(entry.label, File.join(target, it)) }
+          kept, retired = provenance.retired(entry.label, wanted).partition { held.include?("#{entry.label}/#{it}") }
+          kept.each { gone("#{entry.label}/#{it}") }
+          retired.sum(Summary.zero) { retire_item(entry.label, File.join(target, it)) }
         end
 
         # @param label [String]
@@ -195,7 +203,7 @@ module Dot
         # @param name [String]
         # @return [Symbol]
         def gone(name)
-          reporter.warn("#{name}: its source no longer has it; what was installed before stays")
+          reporter.warn("#{name}: its source could not supply it in this run; what was installed before stays")
           :gone
         end
 
@@ -350,6 +358,7 @@ module Dot
         # @param target [String]
         # @return [void]
         def write_file(entry, target)
+          provenance.intend(entry.label, target, "file:#{Digest::SHA256.hexdigest(entry.text)}")
           SafePath.write_atomically(target, entry.text)
           provenance.record(entry.label, target)
         end
@@ -374,6 +383,7 @@ module Dot
         # @param dest [String]
         # @return [void]
         def copy_item(entry, item, dest)
+          provenance.intend(entry.label, dest, SafePath.content_fingerprint(item).to_s)
           Tree.copy(item, dest)
           return if provenance.record(entry.label, dest)
 

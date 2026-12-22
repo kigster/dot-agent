@@ -832,7 +832,7 @@ RSpec.describe Dot::Agent::Copier do
 
     it "copies the rest and says so" do
       summary
-      expect(output).to include("skills/gone: its source no longer has it; what was installed before stays")
+      expect(output).to include("skills/gone: its source could not supply it in this run; what was installed before stays")
       expect(File).to exist(agents_file("skills/create-plan/SKILL.md"))
     end
   end

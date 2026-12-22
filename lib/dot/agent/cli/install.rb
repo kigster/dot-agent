@@ -67,7 +67,7 @@ module Dot
           # Only once the configuration passed: a refused run writes nothing.
           sources.sync_schema(dry_run:)
 
-          sources.complete!("install") { set_up(paths:, dry_run:, selection:, **options.slice(:overwrite, :setup, :yes)) }
+          sources.complete!("install") { set_up(paths:, dry_run:, selection:, held: sources.held, **options.slice(:overwrite, :setup, :yes)) }
         end
 
         private
@@ -78,12 +78,13 @@ module Dot
         # @param paths [Paths]
         # @param dry_run [Boolean]
         # @param selection [Selection]
+        # @param held [Array<String>] see {Sources#held}
         # @param overwrite [Boolean]
         # @param setup [Boolean] whether to link ~/.agents into every agent
         # @param yes [Boolean] commit and push without asking
         # @return [void]
-        def set_up(paths:, dry_run:, selection:, overwrite: false, setup: true, yes: false)
-          Copier.new(paths:, reporter:, dry_run:, overwrite:, selection:).call
+        def set_up(paths:, dry_run:, selection:, held:, overwrite: false, setup: true, yes: false)
+          Copier.new(paths:, reporter:, dry_run:, overwrite:, selection:, held:).call
           link(paths:, dry_run:, overwrite:, selection:) if setup
           Copier::PathHint.new(paths:, reporter:).call if selection.include?(Selection::CORE)
           ProfileSync.new(paths:, reporter:, prompt:).call(yes:, dry_run:)

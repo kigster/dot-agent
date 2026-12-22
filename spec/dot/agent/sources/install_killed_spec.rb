@@ -28,7 +28,7 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
   # @param step [Symbol]
   # @return [Process::Status]
   def killed_at(step, **)
-    Process.wait2(fork { KilledAt.arm(step) && sources.install(**) }).last
+    Process.wait2(fork { KilledAt.arm(step, paths.plugins) && sources.install(**) }).last
   end
 
   # @return [Array<String>] everything in the work directory's output folders, hidden names included
@@ -118,5 +118,82 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
     end
 
     it { expect(Dir.children(paths.plugins)).to be_empty }
+  end
+
+  # The same steps in ~/.agents, where the copy step replaces what the
+  # sources build put into the work directory.
+  describe "and the copy into ~/.agents" do
+    let(:copied) { File.join(paths.agents, "plugins", "one") }
+    let(:copied_version) { JSON.parse(File.read(File.join(copied, "plugin.json")))["version"] }
+    let(:hidden) { Dir.children(File.join(paths.agents, "plugins")).grep(/\A\./) }
+
+    # @return [void]
+    def install_and_copy
+      sources.install
+      Dot::Agent::Copier.new(paths: paths.with(resources: Dot::Agent::Paths.default.resources), reporter:, held: sources.held).call
+    end
+
+    # @param step [Symbol]
+    # @return [void]
+    def killed_copy_at(step)
+      status = Process.wait2(fork { KilledAt.arm(step, File.join(paths.agents, "plugins")) && install_and_copy }).last
+      raise "not killed at #{step}" unless status.termsig == 9
+    end
+
+    %i[copying set_aside swapped deleting].product([2, 3]).each do |step, latest|
+      describe "killed at #{step} of release 2, then run with release #{latest}" do
+        before do
+          release(1)
+          install_and_copy
+          release(2)
+          killed_copy_at(step)
+          release(latest) unless latest == 2
+          install_and_copy
+        end
+
+        it { expect(copied_version).to eq(latest) }
+        it { expect(hidden).to be_empty }
+        it { expect(output).not_to include("not as dot-agent left it") }
+      end
+    end
+
+    it "follows a newer release after a kill while it was copied for the first time" do
+      release(1)
+      killed_copy_at(:swapped)
+      release(2)
+      install_and_copy
+      expect(copied_version).to eq(2)
+    end
+
+    it "keeps an edit made after the kill" do
+      release(1)
+      killed_copy_at(:swapped)
+      File.write(File.join(copied, "plugin.json"), JSON.generate(version: "mine"))
+      install_and_copy
+      expect(copied_version).to eq("mine")
+    end
+
+    # Another process has the killed run's id now, so its copy is not put
+    # back, and the source cannot supply a new one.
+    describe "when the work directory lacks a plugin whose source fails" do
+      before do
+        release(1)
+        install_and_copy
+        File.rename(bundle, File.join(paths.plugins, ".one.dot-agent-#{Process.ppid}-replaced"))
+        File.rename(market, "#{market}-gone")
+        install_and_copy
+      end
+
+      it { expect(copied_version).to eq(1) }
+      it { expect(output).not_to include("the profile no longer installs it") }
+      it { expect(output).to include("plugins/one: its source could not supply it in this run; what was installed before stays") }
+
+      it "follows the source again once it is back" do
+        File.rename("#{market}-gone", market)
+        release(2)
+        install_and_copy
+        expect(copied_version).to eq(2)
+      end
+    end
   end
 end

@@ -195,12 +195,14 @@ module Dot
             reporter.say
             reporter.say(bold(source.name))
             # Whatever prints a ✗ while a source is handled fails that source,
-            # so no step has to remember to say so twice.
+            # so no step has to remember to say so twice. What it installed
+            # before stays: a failed source is not among the enumerated.
             before = reporter.failures
             name = reconcile(source, placement, fetcher, linker.manifest)
-            shortfall.sources << source.name if reporter.failures > before
+            failed = reporter.failures > before
+            shortfall.sources << source.name if failed
             linker.manifest.save unless dry_run
-            name
+            name unless failed
           end
         end
 

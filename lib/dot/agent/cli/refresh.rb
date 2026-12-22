@@ -22,7 +22,7 @@ module Dot
           # The copy step updates every item it copied and nobody edited since,
           # so a pulled skill reaches ~/.agents; anything else there stays.
           sources.complete!("refresh") do
-            Copier.new(paths:, reporter:, dry_run:, selection: Selection.only(:skills, :plugins)).call
+            Copier.new(paths:, reporter:, dry_run:, selection: Selection.only(:skills, :plugins), held: sources.held).call
             Linker.new(paths:, reporter:, dry_run:, selection: link_selection(paths)).call
           end
         end

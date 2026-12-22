@@ -17,14 +17,28 @@ module Dot
         # @param paths [Paths]
         # @return [Provenance] this machine's record
         # @raise [ConfigError] when the record is not one dota wrote
-        def self.load(paths) = new(agents: paths.agents, record: InstallRecord.load(paths))
+        def self.load(paths)
+          new(agents: paths.agents, record: InstallRecord.load(paths), pending: Pending.new(File.join(paths.staging, "copying.json")))
+        end
 
         # @param agents [String] the ~/.agents directory
         # @param record [InstallRecord]
-        def initialize(agents:, record:)
+        # @param pending [Pending]
+        def initialize(agents:, record:, pending:)
           @agents = agents
           @store = record
+          @pending = pending
+          adopt_finished
         end
+
+        # Noted before the copy is made, so that it is known as dota's even if
+        # the run is killed before {#record}.
+        #
+        # @param label [String]
+        # @param target [String]
+        # @param fingerprint [String] what target is about to hold
+        # @return [void]
+        def intend(label, target, fingerprint) = pending.add(place(label, target).delete_prefix("#{agents}/"), fingerprint)
 
         # @param label [String] "skills" or "plugins"
         # @param target [String] the copy just made under ~/.agents/label
@@ -52,7 +66,10 @@ module Dot
         def forget(label, name) = store.forget(File.join(agents, label, name))
 
         # @return [void]
-        def save = store.save
+        def save
+          store.save
+          pending.clear
+        end
 
         private
 
@@ -61,6 +78,20 @@ module Dot
 
         # @return [InstallRecord]
         attr_reader :store
+
+        # @return [Pending]
+        attr_reader :pending
+
+        # Records what a killed run had finished copying: exactly what it was
+        # about to write, and nothing the comparison does not see.
+        #
+        # @return [void]
+        def adopt_finished
+          pending.items.each do |name, fingerprint|
+            path = File.join(agents, name)
+            store.add(path) if SafePath.plain_tree?(path) && SafePath.content_fingerprint(path) == fingerprint
+          end
+        end
 
         # @param label [String]
         # @param target [String]

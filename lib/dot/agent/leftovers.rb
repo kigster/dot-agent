@@ -25,7 +25,7 @@ module Dot
       def settle(dir)
         return if File.symlink?(dir) || !File.directory?(dir)
 
-        found = Dir.children(dir).filter_map { NAME.match(it) }.reject { running?(it[:pid].to_i) }
+        found = Dir.children(dir).filter_map { NAME.match(it) }.reject { SafePath.running?(it[:pid].to_i) }
         found.each { put_back(dir, it) if it[:replaced] }
         FileUtils.rm_rf(found.map { File.join(dir, it[0]) })
       end
@@ -37,20 +37,7 @@ module Dot
         home = File.join(dir, match[:item])
         File.rename(File.join(dir, match[0]), home) unless File.exist?(home) || File.symlink?(home)
       end
-
-      # @param pid [Integer]
-      # @return [Boolean] whether another process has that pid, and may still be working
-      def running?(pid)
-        return false if pid == Process.pid
-
-        Process.kill(0, pid)
-        true
-      rescue Errno::EPERM
-        true
-      rescue Errno::ESRCH, RangeError
-        false
-      end
-      private_class_method :put_back, :running?
+      private_class_method :put_back
     end
   end
 end

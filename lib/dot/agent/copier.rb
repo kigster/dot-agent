@@ -45,12 +45,14 @@ module Dot
       # @param dry_run [Boolean] say what would be copied, write nothing
       # @param overwrite [Boolean] replace what is already installed
       # @param selection [Selection] which rows of the copy table this run covers
-      def initialize(paths:, reporter:, dry_run: false, overwrite: false, selection: Selection.everything)
+      # @param held [Array<String>] items, such as "plugins/tidy", that stay though the work directory lacks them; see {Sources#held}
+      def initialize(paths:, reporter:, dry_run: false, overwrite: false, selection: Selection.everything, held: [])
         @paths = paths
         @reporter = reporter
         @dry_run = dry_run
         @overwrite = overwrite
         @selection = selection
+        @held = held
         @preflight = Preflight.new(paths:, reporter:, dry_run:, overwrite:, selection:)
       end
 
@@ -64,10 +66,10 @@ module Dot
         header
         preflight.release_link!
         [paths.skills, paths.plugins].each { Leftovers.settle(it) } unless dry_run
-        provenance = Provenance.load(paths)
         FileUtils.mkdir_p(paths.agents) unless dry_run
-        [paths.agents, *self.class.labels(paths).map { File.join(paths.agents, it) }].each { SafePath.sweep(it) } unless dry_run
-        placer = Placer.new(agents: paths.agents, reporter:, dry_run:, overwrite:, provenance:)
+        [paths.agents, *self.class.labels(paths).map { File.join(paths.agents, it) }].each { Leftovers.settle(it) } unless dry_run
+        provenance = Provenance.load(paths)
+        placer = Placer.new(agents: paths.agents, reporter:, dry_run:, overwrite:, provenance:, held:)
         # Saved after every row, so a run killed outright forgets one row at most.
         summary = Table.for(paths).select { selection.include?(it.part) }.sum(Summary.zero) do |entry|
           placer.call(entry).tap { provenance.save unless dry_run }
@@ -95,6 +97,9 @@ module Dot
 
       # @return [Selection]
       attr_reader :selection
+
+      # @return [Array<String>]
+      attr_reader :held
 
       # @return [Preflight] the checks that can stop the run before it copies
       attr_reader :preflight

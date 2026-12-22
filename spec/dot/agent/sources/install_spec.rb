@@ -208,6 +208,19 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     end
   end
 
+  describe "a source that has a skill twice, and lacks one it had" do
+    before do
+      sources.install
+      FileUtils.rm_rf(File.join(repo, "skills", "alpha"))
+      write_skill(File.join(repo, "skills", "more", "beta"))
+      HermeticGit.commit_all(repo)
+      sources.install
+    end
+
+    it("removes nothing, since it failed") { expect(installed_skills).to include("alpha") }
+    it { expect(output).not_to include("dropped by up") }
+  end
+
   describe "a filter that takes too long to match" do
     let(:skills) { ["#{"a" * 40}!", "beta"] }
     let(:source) { super().merge("include_skills" => "/\\A(a+)+\\1\\z/") }

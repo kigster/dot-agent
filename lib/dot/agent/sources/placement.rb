@@ -115,8 +115,8 @@ module Dot
           end
         end
 
-        # What it installed before is pruned all the same: the skills it linked
-        # to are gone. A `local:` folder nobody has put anything in yet is no
+        # What it installed before stays in ~/.agents until the profile is put
+        # right. A `local:` folder nobody has put anything in yet is no
         # mistake: the profile starts with empty ones, and every shipped
         # configuration names them. Hidden files in it do not count: a
         # `.gitkeep`, or what Finder leaves.

@@ -97,6 +97,16 @@ module Dot
         raise Incomplete, "#{incomplete(run)}\n#{e.message}"
       end
 
+      # What the last run still counts as installed and could not put in the
+      # work directory: its source failed while the copy was missing. The copy
+      # in ~/.agents is then the only one, and stays.
+      #
+      # @return [Array<String>] such as "plugins/tidy"
+      def held
+        missing = Manifest.load(File.join(resolved.staging, "manifest.json")).paths.keys.reject { File.exist?(it) || File.symlink?(it) }
+        missing.map { File.join(File.basename(File.dirname(it)), File.basename(it)) }
+      end
+
       # `git pull` every source and relink, running no agent, executable or
       # command installer.
       #
