@@ -7,14 +7,14 @@ require_relative "purging_home"
 RSpec.describe Dot::Agent::Purge::Marketplace do
   include_context "with a purging home"
 
-  let(:configuration) { "agents: [{name: claude}, {name: codex}, {name: grok}, {name: pi}, {name: opencode}]\nsources: []\n" }
+  let(:configuration) { "agents: [{name: claude}, {name: codex}, {name: grok}, {name: pi}, {name: opencode}, {name: antigravity}]\nsources: []\n" }
   let(:calls) { FakeAgents.calls(bin) }
   let(:claude) { [{ id: "demo@market", scope: "user" }, { id: "team@market", scope: "project" }, { id: "x@builtin", scope: "user" }] }
 
   # @return [Array<String>] the calls that remove, without the environment
   def removals = calls.grep_v(/ list /).map { it[/\A.*?(?= HOME=)/] }
 
-  before { %w[.claude .codex .grok .pi/agent .config/opencode].each { FileUtils.mkdir_p(at(it)) } }
+  before { %w[.claude .codex .grok .pi/agent .config/opencode .gemini].each { FileUtils.mkdir_p(at(it)) } }
 
   describe "Claude Code" do
     before { FakeAgents.install(bin, "claude", listing: JSON.generate(claude), after: "[]") }
@@ -216,6 +216,15 @@ RSpec.describe Dot::Agent::Purge::Marketplace do
     it "is told to remove each package, a relative one from where it really is" do
       purge
       expect(removals).to eq(["pi remove npm:@ada/tools", "pi remove #{at("src/local")}"])
+    end
+  end
+
+  describe "Antigravity" do
+    it "leaves its plugins to it, and says how to remove them" do
+      bundle(".gemini/config/plugins/mine")
+      purge
+      expect(output).to include("antigravity: its plugins are not looked at, those you added included; `agy plugin` lists and removes them")
+      expect(File).to exist(at(".gemini/config/plugins/mine"))
     end
   end
 

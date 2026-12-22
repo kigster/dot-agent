@@ -50,7 +50,7 @@ module Dot
         # @param runner [Sources::Runner]
         # @return [Marketplace, nil] nil for a folder that is not there, or is no agent's
         def self.for(home, paths:, runner:)
-          type = { "claude" => Claude, "codex" => Codex, "grok" => Grok, "pi" => Pi, "amp" => Manual, "opencode" => Manual }[home.name]
+          type = { "claude" => Claude, "codex" => Codex, "grok" => Grok, "pi" => Pi, "amp" => Manual, "opencode" => Manual, "antigravity" => Antigravity }[home.name]
           type.new(home:, user_home: paths.home, runner:) if type && File.directory?(home.root)
         end
 
