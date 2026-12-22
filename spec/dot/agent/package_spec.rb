@@ -80,14 +80,17 @@ RSpec.describe "the packaged gem" do
   #   one a formatter wrapped over several lines joined into one
   def listed_in(markdown)
     markdown.split(/^## /).grep(/\A(Names|Email)/i)
-            .flat_map { it.scan(/^- (.+(?:\n(?!\s*[-*+#] |\s*$).+)*)/).flatten }
+            .flat_map { it.scan(/^- (.+(?:\n[ \t]+(?![-*+#] |\d+\. )\S.*)*)/).flatten }
             .map { it.delete("`").split.join(" ") }.reject(&:empty?)
   end
 
   # @param name [String] a name or an email
-  # @return [Regexp] a mention of it, also one wrapped over two lines, or two lines of a comment or a quotation
+  # @return [Regexp] a mention of it, also one wrapped over two lines, with the marks of a comment, a
+  #   quotation or a string between them. At least one is whitespace, so a slug is no mention.
   def mention_of(name)
-    Regexp.new("(?<![\\w.])#{name.split.map { Regexp.escape(it) }.join('[\s#*>]+')}(?!\\w)", Regexp::IGNORECASE)
+    marks = %q{[\s#*>/;%!<+"'\\\\-]*}
+    gap = "#{marks}(?:\\s|\\\\n)#{marks}"
+    Regexp.new("(?<![\\w.])#{name.split.map { Regexp.escape(it) }.join(gap)}(?!\\w)", Regexp::IGNORECASE)
   end
 
   # @param name [String] a path inside the artifact
@@ -120,6 +123,10 @@ RSpec.describe "the packaged gem" do
       end
     end
   end
+
+  # @param pairs [Array<Array(String, String)>] lines or metadata fields, as [name, text]
+  # @return [Hash{String => String}] everything under one name as one text, so a wrapped name is found
+  def whole(pairs) = pairs.group_by(&:first).transform_values { |under| under.map(&:last).join("\n") }
 
   # @return [Array<String>] the files git tracks that belong in the gem, found without the gemspec
   def shippable
@@ -159,6 +166,20 @@ RSpec.describe "the packaged gem" do
     subject { listed_in("# Forbidden\n\n## Names\n\n- Alan Mathison\n  Turing\n- `Ada Lovelace`\n\nA note.\n\n## Notes\n\n- Bombe\n") }
 
     it("joins an entry a formatter wrapped") { is_expected.to eq(["Alan Mathison Turing", "Ada Lovelace"]) }
+
+    ["A sentence.", "1. One", "### More", "  - Nested", "  1. Nested"].each do |line|
+      describe "with #{line.inspect} right after an entry" do
+        subject { listed_in("## Names\n\n- Alan Turing\n#{line}\n") }
+
+        it { is_expected.to include("Alan Turing") }
+      end
+    end
+  end
+
+  describe "an email in the gem's metadata, right after the homepage" do
+    subject { whole([["gem metadata", "https://example.com/dot-agent"], ["gem metadata", "ada.lovelace@example.com"]])["gem metadata"] }
+
+    it { is_expected.to match(mention_of("ada.lovelace@example.com")) }
   end
 
   describe "the pattern of a listed name" do
@@ -166,6 +187,17 @@ RSpec.describe "the packaged gem" do
 
     it { is_expected.to match("by Alan Turing.").and match("by ALAN\n  turing").and match("# by Alan\n# Turing") }
     it { is_expected.not_to match("Alan Turingson") }
+    it("leaves a slug alone") { is_expected.not_to match("alan-turing") }
+
+    # One for each comment style, and string continuation, in the files the gem ships.
+    {
+      "TypeScript" => "// by Alan\n// Turing", "a block comment" => "/* Alan\n * Turing */", "SQL" => "-- Alan\n-- Turing",
+      "ini" => "; Alan\n; Turing", "Mermaid" => "%% Alan\n%% Turing", "ERB" => "<%# Alan %>\n<%# Turing %>",
+      "HTML" => "<!-- Alan -->\n<!-- Turing -->", "Rust" => "//! Alan\n//! Turing", "a Ruby string" => "\"Alan \" \\\n  \"Turing\"",
+      "a JavaScript string" => "'Alan ' +\n  'Turing'", "JSON" => "\"Alan\\nTuring\""
+    }.each do |style, text|
+      it("finds it wrapped in #{style}") { is_expected.to match(text) }
+    end
   end
 
   describe "the home directory pattern" do
@@ -191,8 +223,7 @@ RSpec.describe "the packaged gem" do
 
     expect(forbidden).not_to be_empty, "#{forbidden_file} lists no name or email: fill it in, or remove the file"
     patterns = forbidden.map { mention_of(it) }
-    whole = lines.group_by(&:first).transform_values { |pairs| pairs.map(&:last).join }
-    expect(whole.flat_map { |name, text| patterns.filter_map { [name, text[it]] if text.match?(it) } }).to be_empty
+    expect(whole(lines).flat_map { |name, text| patterns.filter_map { [name, text[it]] if text.match?(it) } }).to be_empty
   end
 
   it "holds no private key or access token" do
