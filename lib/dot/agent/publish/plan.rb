@@ -75,15 +75,17 @@ module Dot
         # @raise [UsageError] with whitespace, `..`, a leading `-`, an empty part, more than one `/`,
         #   or a `.git` ending, which a path typed without `./` has
         def self.valid_name!(text)
+          # No name holds an `@`, so what precedes one may be a pasted token.
+          shown = text.sub(/.*@/m, "***@")
           if text.end_with?(".git")
-            raise UsageError, "#{text.inspect} reads as a path, not a GitHub repository name: " \
-                              "a path starts with /, ./, ../ or ~ (./#{text}); a name has no .git"
+            raise UsageError, "#{shown.inspect} reads as a path, not a GitHub repository name: " \
+                              "a path starts with /, ./, ../ or ~ (./#{shown}); a name has no .git"
           end
 
           parts = text.split("/", -1)
           return text if parts.length.between?(1, 2) && parts.all? { valid_segment?(it) } && !text.include?("..") && short_enough?(parts)
 
-          raise UsageError, "#{text.inspect} is not a repository name: use letters, digits, `.`, `_` and `-` " \
+          raise UsageError, "#{shown.inspect} is not a repository name: use letters, digits, `.`, `_` and `-` " \
                             "(no leading `-`, no `..`; at most #{MAX_REPOSITORY} characters, #{MAX_OWNER} for the owner), " \
                             "as NAME or OWNER/NAME; a path starts with /, ./, ../ or ~"
         end

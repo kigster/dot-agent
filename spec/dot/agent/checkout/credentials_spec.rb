@@ -15,13 +15,31 @@ RSpec.describe Dot::Agent::Checkout::Credentials do
       "ftp://alan@example.com/profile.git" => true,
       "ssh://alan:s3cret@github.com/alan/profile.git" => true,
       "alan:s3cret@github.com:alan/profile.git" => true,
+      # Mistyped, so git reads them as something other than a URL with a password.
+      "https://alan:pw x@github.com/alan/profile.git" => true,
+      "https://alan:pw/x@github.com/alan/profile.git" => true,
+      "https:/alan:s3cret@github.com/alan/profile.git" => true,
+      "https:/ghp_ABCDEF123456@github.com/alan/profile.git" => true,
+      "https:///ghp_ABCDEF123456@github.com/alan/profile.git" => true,
+      "https:alan:s3cret@github.com/alan/profile.git" => true,
+      "https//alan:s3cret@github.com/alan/profile.git" => true,
+      "ssh:/alan:s3cret@github.com/alan/profile.git" => true,
+      "alan:s3cret@github.com/alan/profile.git" => true,
+      "ssh:/git@github.com/alan/profile.git" => false,
       "ssh://git@github.com/alan/profile.git" => false,
       "SSH://git@github.com/alan/profile.git" => false,
       "git+ssh://git@github.com/alan/profile.git" => false,
       "git@github.com:alan/profile.git" => false,
       "https://github.com/alan/profile.git" => false,
       "https://github.com/alan/profile.git?ref=a@b" => false,
+      "https://github.com:8443/alan/a@b.git" => false,
+      "https://[::1]/alan/a@b.git" => false,
+      "git@github.com:alan/a:b@c.git" => false,
+      "ext::ssh alan@github.com %S profile" => false,
       "/srv/git/alan@home/profile.git" => false,
+      "/srv/git/alan:x@home/profile.git" => false,
+      "./alan:x@home.git" => false,
+      "~/alan:x@home.git" => false,
       "../profile@2.git" => false,
       "profile.git" => false
     }.each do |text, refused|
@@ -47,6 +65,47 @@ RSpec.describe Dot::Agent::Checkout::Credentials do
     }.each do |input, masked|
       describe input do
         let(:text) { input }
+
+        it { is_expected.to eq(masked) }
+      end
+    end
+  end
+
+  describe ".redact with a byte that is not UTF-8, as in an old file name" do
+    subject { described_class.redact("caf\xE9 at https://tok@host/x.git") }
+
+    it { is_expected.to eq("caf? at https://***@host/x.git") }
+  end
+
+  describe ".redact with the address a program was given" do
+    subject { described_class.redact("fatal: '#{address}/' not found, see https://ghp_TOKEN@host/y", address:) }
+
+    let(:address) { "https:/alan:pw x@host/x.git" }
+
+    it { is_expected.to eq("fatal: '***@host/x.git/' not found, see https://***@host/y") }
+
+    describe "when it is blank" do
+      let(:address) { "" }
+
+      it { is_expected.to eq("fatal: '/' not found, see https://***@host/y") }
+    end
+  end
+
+  describe ".mask" do
+    subject { described_class.mask(address) }
+
+    {
+      "https://alan:pw x@host/x.git" => "https://***@host/x.git",
+      "https://alan:pw/x@host/x.git" => "https://***@host/x.git",
+      "https://alan:p@s/s@host/x.git" => "https://***@host/x.git",
+      "https:/alan:pw@host/x.git" => "***@host/x.git",
+      "alan:pw@host/x.git" => "***@host/x.git",
+      "alan:pw@host:x.git" => "***@host:x.git",
+      "git@host:x.git" => "git@host:x.git",
+      "/srv/a b/x.git" => "/srv/a b/x.git"
+    }.each do |input, masked|
+      describe input do
+        let(:address) { input }
 
         it { is_expected.to eq(masked) }
       end

@@ -11,7 +11,7 @@ module Dot
         # @return [void]
         # @raise [UsageError] when there are any
         def call(args: [], **)
-          raise UsageError, "no subcommand #{args.first.inspect} in `dota #{name}`; use #{subcommands}" if args.any?
+          raise UsageError, "no subcommand #{Dot::Agent::Checkout.mask(args.first).inspect} in `dota #{name}`; use #{subcommands}" if args.any?
 
           Dry::CLI.new(CLI).call(arguments: [name, "--help"], out:, err:)
         end

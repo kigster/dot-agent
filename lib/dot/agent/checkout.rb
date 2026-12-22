@@ -40,8 +40,13 @@ module Dot
       def repository(text) = Repository.parse(text)
 
       # @param text [String] anything about to be printed
+      # @param address [String, nil] an address text may quote, masked even when it is mistyped
       # @return [String] text with the userinfo of every URL in it masked
-      def redact(text) = Repository.redact(text)
+      def redact(text, address: nil) = Credentials.redact(text, address:)
+
+      # @param address [String] one whole address, from a user or a configuration
+      # @return [String] address, safe to print
+      def mask(address) = Credentials.mask(address)
 
       # Runs a cleanup with INT, TERM and HUP ignored, so a second signal cannot cut it short.
       #

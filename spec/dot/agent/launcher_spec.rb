@@ -28,6 +28,21 @@ RSpec.describe Dot::Agent::Launcher do
     it { expect { status }.to change(stderr, :string).to("dota: no configuration\n") }
   end
 
+  describe "when an error quotes a URL with a password" do
+    before do
+      allow(Dry::CLI).to receive(:new).and_return(command)
+      allow(command).to receive(:call).and_raise(error, "cannot read https://alan:s3cret@example.com/x")
+    end
+
+    [Dot::Agent::ConfigError, ArgumentError].each do |raised|
+      describe "in a #{raised}" do
+        let(:error) { raised }
+
+        it { expect { status }.to change(stderr, :string).to("dota: cannot read https://***@example.com/x\n") }
+      end
+    end
+  end
+
   describe "when the command raises anything else" do
     before do
       allow(Dry::CLI).to receive(:new).and_return(command)

@@ -51,15 +51,19 @@ module Dot
       rescue SystemExit => e
         e.status
       rescue Error => e
-        stderr.puts("dota: #{e.message}")
+        complain(e)
         e.exit_code
       rescue Interrupt
         130
       rescue StandardError => e
-        stderr.puts("dota: #{e.message}")
+        complain(e)
         stderr.puts(e.backtrace) if argv.intersect?(%w[-v --verbose])
         1
       end
+
+      # @param error [StandardError] its message may quote a URL with a password in it
+      # @return [void]
+      def complain(error) = stderr.puts("dota: #{Checkout.redact(error.message)}")
 
       # dry-cli hands a command its out and err streams but no input, so a
       # command that asks a question reads $stdin. Pointing $stdin at this

@@ -109,13 +109,13 @@ module Dot
             reporter.note("#{name}: updating #{labels.short(checkout.dir)}")
             return true if dry_run
 
-            git_succeeds?("-C", checkout.dir, "pull", "--ff-only", "--quiet", name:, verb: "pull")
+            git_succeeds?("-C", checkout.dir, "pull", "--ff-only", "--quiet", source: checkout.source, verb: "pull")
           else
-            reporter.note("#{name}: cloning #{checkout.source.repo}")
+            reporter.note("#{name}: cloning #{Agent::Checkout.mask(checkout.source.repo)}")
             return true if dry_run
 
             FileUtils.mkdir_p(File.dirname(checkout.dir))
-            git_succeeds?("clone", "--quiet", "--", checkout.source.repo, checkout.dir, name:, verb: "clone")
+            git_succeeds?("clone", "--quiet", "--", checkout.source.repo, checkout.dir, source: checkout.source, verb: "clone")
           end
         end
 
@@ -134,13 +134,16 @@ module Dot
 
         # Takes argv after `git` as its positional arguments.
         #
-        # @param name [String] source name, for the failure message
+        # @param source [Source] named in the failure message, its address masked
         # @param verb [String] "pull" or "clone", for the failure message
         # @return [Boolean]
-        def git_succeeds?(*, name:, verb:)
+        def git_succeeds?(*, source:, verb:)
           _out, err, status = runner.capture("git", *)
-          reporter.bad("#{name}: git #{verb} failed: #{err.lines.first&.strip}") unless status.success?
-          status.success?
+          return true if status.success?
+
+          said = Agent::Checkout.redact(err.lines.first.to_s.strip, address: source.repo)
+          reporter.bad("#{source.name}: git #{verb} failed: #{said}")
+          false
         end
 
         # A command or framework source is fetched by running its command

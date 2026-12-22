@@ -20,6 +20,13 @@ RSpec.describe Dot::Agent::CLI::Local, type: :aruba do
     it { is_expected.to have_output(/no subcommand "frobnicate" in `dota local`; use generate, commit, push, pull or clone/) }
   end
 
+  describe "with an address and no `clone` in front of it" do
+    let(:arguments) { "https:/alan:s3cret@example.com/x" }
+
+    it { is_expected.to have_exit_status(64) }
+    it { is_expected.to have_output(%r{no subcommand "\*\*\*@example\.com/x"}) }
+  end
+
   { "g" => "generate", "c" => "commit", "p" => "push", "l" => "clone" }.each do |short, long|
     describe "the alias #{short}" do
       let(:arguments) { "#{short} --help" }

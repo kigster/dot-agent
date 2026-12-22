@@ -49,12 +49,12 @@ module Dot
         end
 
         # @param source [Source]
-        # @return [String] where this source comes from
+        # @return [String] where this source comes from, passwords masked
         def origin(source)
           return "the gem's own skills" if source.bundled
           return "profile #{source.local}" if source.local
 
-          source.runs? ? "$ #{source.install}" : source.repo.to_s
+          source.runs? ? Agent::Checkout.redact("$ #{source.install}") : Agent::Checkout.mask(source.repo.to_s)
         end
 
         # A cloned repository can say which commit it is on; a command can only
