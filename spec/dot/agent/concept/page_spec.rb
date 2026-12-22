@@ -88,6 +88,20 @@ RSpec.describe Dot::Agent::Concept::Page do
     end
   end
 
+  # An SVG rectangle takes `rx` and `ry`; `border-radius` does nothing to it.
+  describe "its boxes" do
+    # @param selector [String]
+    # @return [Array<String>] the properties that round it
+    def rounding(selector) = html[/^#{Regexp.escape(selector)} \{(.*?)\}/m, 1].scan(/(border-radius|rx|ry): var\(--radius\);/).flatten
+
+    it("have one small radius") { expect(html.scan(/--radius: ([^;]+);/).flatten).to eq(["6px"]) }
+    it("use it in every flowchart") { expect(rounding(".drawing .node rect")).to eq(%w[rx ry]) }
+
+    ["#legend li", ".drawing, pre"].each do |selector|
+      it("use it for #{selector}") { expect(rounding(selector)).to eq(["border-radius"]) }
+    end
+  end
+
   describe "the chart headings" do
     let(:rule) { html[/^h2 \{(.*?)^\}/m, 1] }
     let(:colors) { rule.scan(/^  (?:background|color): (#\h{6});$/).flatten }

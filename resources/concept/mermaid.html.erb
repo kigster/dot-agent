@@ -131,6 +131,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   --ink: #e4efee;
   --quiet: #a3b9b8;
   --edge: #6f8d8c;
+  --radius: 6px;
   color-scheme: dark;
 }
 
@@ -178,12 +179,13 @@ code, pre { font: 0.9375rem/1.5 ui-monospace, monospace; }
 
 #legend { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 #legend[hidden] { display: none; }
-#legend li { padding: 0.125rem 0.75rem; background: var(--box); color: var(--text); }
+#legend li { padding: 0.125rem 0.75rem; border-radius: var(--radius); background: var(--box); color: var(--text); }
 
 /* The page never scrolls sideways; what is too wide scrolls in its own box. */
 .drawing, pre {
   overflow-x: auto;
   border: 1px solid var(--edge);
+  border-radius: var(--radius);
   background: var(--panel);
 }
 
@@ -206,7 +208,7 @@ code, pre { font: 0.9375rem/1.5 ui-monospace, monospace; }
 .drawing[hidden] { display: none; }
 .drawing svg { flex: none; }
 .drawing .node { fill: var(--text); }
-.drawing .node rect { fill: var(--box); }
+.drawing .node rect { fill: var(--box); rx: var(--radius); ry: var(--radius); }
 .drawing .edgeLabel rect { stroke: none; }
 
 pre { margin: 0.75rem 0 0; padding: 1rem 1.25rem; }
