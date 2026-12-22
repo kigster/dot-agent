@@ -175,12 +175,28 @@ module Dot
         # @return [Symbol] :new, :same, :updated, :kept or :replaced
         def place_item(entry, item, dest)
           name = "#{entry.label}/#{File.basename(item)}"
+          return gone(name) if gone?(entry, item)
           return copy_new(entry, item, dest, name) unless File.exist?(dest) || File.symlink?(dest)
           return same(entry, dest) if same?(item, dest)
           return update(entry, item, dest, name) if provenance.unchanged?(entry.label, dest)
           return keep(name) unless overwrite
 
           replace_item(entry, item, dest, name)
+        end
+
+        # A source that failed may leave links in the work directory to skills
+        # it no longer has. What they brought to ~/.agents before stays there.
+        #
+        # @param entry [Entry, Bundle, Instructions]
+        # @param item [String]
+        # @return [Boolean] whether item is a generated link that leads nowhere
+        def gone?(entry, item) = entry.generated? && File.symlink?(item) && !File.exist?(item)
+
+        # @param name [String]
+        # @return [Symbol]
+        def gone(name)
+          reporter.warn("#{name}: its source no longer has it; what was installed before stays")
+          :gone
         end
 
         # @return [Symbol]
@@ -344,7 +360,10 @@ module Dot
         def copy_items(entry, target)
           FileUtils.mkdir_p(target)
           provenance.clear(entry.label)
-          entry.items.each { copy_item(entry, it, File.join(target, File.basename(it))) }
+          entry.items.each do |item|
+            name = File.basename(item)
+            gone?(entry, item) ? gone("#{entry.label}/#{name}") : copy_item(entry, item, File.join(target, name))
+          end
         end
 
         # Every item is recorded as it lands, so a later run can tell its own

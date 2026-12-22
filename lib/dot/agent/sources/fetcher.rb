@@ -72,13 +72,14 @@ module Dot
 
         # Moves a complete fetch into place. The checkout it replaces is moved
         # aside first and removed only once the new one is there; if the move
-        # fails, the old one goes back.
+        # fails, the old one goes back, and if the run is killed in between,
+        # the next one puts it back.
         #
         # @param candidate [String] the finished fetch, in scratch
         # @param dest [String] the source's directory in staging
         # @return [void]
         def publish(candidate, dest)
-          aside = BackupName.free(dest) if File.exist?(dest)
+          aside = Leftovers.aside(SafePath.scratch_beside(dest)) if File.exist?(dest)
           File.rename(dest, aside) if aside
           File.rename(candidate, dest)
           FileUtils.rm_rf(aside) if aside

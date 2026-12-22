@@ -830,7 +830,11 @@ RSpec.describe Dot::Agent::Copier do
   describe "when a skill is a dangling link" do
     before { FileUtils.ln_s(File.join(sources, "gone"), File.join(paths.skills, "gone")) }
 
-    it { expect { summary }.to raise_error(Dot::Agent::Error, /could not copy .*gone/) }
+    it "copies the rest and says so" do
+      summary
+      expect(output).to include("skills/gone: its source no longer has it; what was installed before stays")
+      expect(File).to exist(agents_file("skills/create-plan/SKILL.md"))
+    end
   end
 
   # A symlinked ~/.agents is never replaced by a directory without --overwrite,

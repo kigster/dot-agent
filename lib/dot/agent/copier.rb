@@ -63,6 +63,7 @@ module Dot
         preflight.require_built!
         header
         preflight.release_link!
+        [paths.skills, paths.plugins].each { Leftovers.settle(it) } unless dry_run
         provenance = Provenance.load(paths)
         FileUtils.mkdir_p(paths.agents) unless dry_run
         [paths.agents, *self.class.labels(paths).map { File.join(paths.agents, it) }].each { SafePath.sweep(it) } unless dry_run

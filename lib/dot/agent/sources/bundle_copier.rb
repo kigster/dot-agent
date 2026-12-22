@@ -35,10 +35,15 @@ module Dot
         # @param source [Source]
         # @return [void]
         def copy_all(dir, source)
-          Dir.children(dir).sort.reject { it.start_with?(".") }.each do |name|
-            bundle = File.join(dir, name)
-            copy(bundle, name, source) if File.directory?(bundle)
-          end
+          found(dir).each { copy(File.join(dir, it), it, source) }
+        end
+
+        # @param dir [String]
+        # @return [Array<String>] the names of the bundles in it, sorted; none when it does not exist
+        def found(dir)
+          return [] unless File.directory?(dir)
+
+          Dir.children(dir).sort.select { !it.start_with?(".") && File.directory?(File.join(dir, it)) }
         end
 
         # One bundle, copied whole into `plugins/<name>`, and its own skills
@@ -63,11 +68,13 @@ module Dot
           claimed = linker.claim(bundle_dir, dest, owner: source.name) { Copier.copy(bundle_dir, dest) }
           reporter.ok("plugins/#{name}") if claimed
 
-          # An edited copy stays as it is, and so do the skills in it that the filters admit.
-          edited = linker.edited?(dest, source.name)
-          return unless (claimed || edited) && source.adopts?("skills")
+          return unless (claimed || linker.refused?(dest)) && source.adopts?("skills")
 
-          skills_root = File.join(dry_run && !edited ? bundle_dir : dest, "skills")
+          # The skills that the filters admit are wanted whether or not the
+          # copy could be made: from an edited copy, which stays as it is, or
+          # from the source when what stands there is not dota's.
+          from_copy = linker.edited?(dest, source.name) || (claimed && !dry_run)
+          skills_root = File.join(from_copy ? dest : bundle_dir, "skills")
           fanout.link(source, fanout.find(skills_root), label: "plugin") if File.directory?(skills_root)
         end
 

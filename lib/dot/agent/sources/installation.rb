@@ -45,6 +45,7 @@ module Dot
           # as somebody else's. Nothing runs after a `kill -9`, so the record is
           # also written before each new checkout and after each source.
           placing = !dry_run
+          [paths.staging, paths.skills, paths.plugins].each { Leftovers.settle(it) } if placing
           tools
           reporter.say
 
@@ -54,7 +55,9 @@ module Dot
           linker = Linker.new(manifest:, reporter:, labels:, dry_run:, local: configuration.sources.select(&:local).map(&:name))
           reconciled = removed(previous) + place_all(linker)
 
-          Pruner.new(linker:, reporter:, labels:, plugins: paths.plugins, dry_run:).prune(previous, reconciled)
+          pruner = Pruner.new(linker:, reporter:, labels:, plugins: paths.plugins, dry_run:)
+          pruner.prune(previous, reconciled)
+          pruner.mention_strays([paths.skills, paths.plugins])
           retire_checkouts(manifest)
           reporter.say
           reporter.say("#{bold(shortfall.empty? ? "Done." : "Done, except for #{shortfall}.")} `list` shows what is installed from where.")
@@ -191,7 +194,13 @@ module Dot
           ordered.filter_map do |source|
             reporter.say
             reporter.say(bold(source.name))
-            reconcile(source, placement, fetcher, linker.manifest).tap { linker.manifest.save unless dry_run }
+            # Whatever prints a ✗ while a source is handled fails that source,
+            # so no step has to remember to say so twice.
+            before = reporter.failures
+            name = reconcile(source, placement, fetcher, linker.manifest)
+            shortfall.sources << source.name if reporter.failures > before
+            linker.manifest.save unless dry_run
+            name
           end
         end
 
@@ -216,9 +225,7 @@ module Dot
           return placement.place(checkout) if checkout.origin
           return if left_out?(checkout)
 
-          placed = placement.place(checkout) if fetcher.fetch(checkout, refetch:) { record(source, manifest) }
-          shortfall.sources << source.name unless placed || dry_run
-          placed
+          placement.place(checkout) if fetcher.fetch(checkout, refetch:) { record(source, manifest) }
         end
 
         # A command that has not run yet, under --no-executables. Its name is

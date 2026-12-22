@@ -130,7 +130,9 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
     describe "and somebody put a plugin of their own there" do
       let(:meanwhile) { forget("plugins/one") }
 
-      it("does not install skills from it") { expect(output.scan("skills/one-skill <- market").size).to eq(1) }
+      it("installs the skills of the source, not of theirs") do
+        expect(File.readlink(File.join(paths.skills, "one-skill"))).to eq(File.join(paths.staging, "market", "plugins", "one", "skills", "one-skill"))
+      end
     end
 
     describe "and its source leaves the configuration" do
@@ -171,7 +173,52 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
         expect(output).to include("one already exists and was not put there by dota; left alone. " \
                                   "To install dota's, move #{File.join(paths.plugins, "one")} aside and run it again")
       end
+
+      it("brings its skills back all the same") { expect(installed_skills).to eq(all_skills) }
     end
+  end
+
+  describe "when the record lost a plugin whose source is gone from the configuration" do
+    before do
+      sources.install
+      forget("plugins/one", "skills/one-skill")
+      write_yaml(local_config, { "sources" => [source] })
+      sources.install
+    end
+
+    it { expect(output).to include("plugins/one comes from no source, and dota has no record of making it; left alone. Delete #{File.join(paths.plugins, "one")}") }
+    it { expect(installed_plugins).to eq(%w[one]) }
+    it { expect(output).not_to include("skills/alpha comes from no source") }
+  end
+
+  # An earlier version copied the `.git` of a plugin that is a whole repository.
+  describe "when the record lost a plugin that holds a .git" do
+    let(:plugin) { File.join(paths.plugins, "whole") }
+    let(:whole) { upstream(%w[inner], name: "whole") }
+    let(:source) { { "name" => "whole", "type" => "plugin", "repo" => whole } }
+
+    before do
+      sources.install
+      FileUtils.rm_rf(plugin)
+      FileUtils.cp_r(whole, plugin)
+      forget("plugins/whole")
+      sources.install
+    end
+
+    it { expect(output).not_to include("already exists") }
+    it { expect(children(plugin)).to eq(%w[skills]) }
+  end
+
+  describe "when somebody made a repository of a copy the record lost" do
+    before do
+      sources.install
+      git(File.join(paths.plugins, "one"), "init", "-q")
+      forget("plugins/one")
+      sources.install
+    end
+
+    it("leaves it alone") { expect(File).to exist(File.join(paths.plugins, "one", ".git")) }
+    it { expect(output).to include("one already exists and was not put there by dota") }
   end
 
   # The work directory was a link when the record was made, and is a real directory now.
