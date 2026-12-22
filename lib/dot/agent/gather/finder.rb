@@ -84,7 +84,7 @@ module Dot
         # @param group [Array<Sighting>]
         # @return [Boolean] whether it is not to be gathered; the reason is noted
         def left_out?(best, group)
-          if [best.real, *group.map(&:path)].any? { record.installed?(it) }
+          if installed_by_dota?(best, group)
             installed << File.basename(best.path)
             return true
           end
@@ -95,6 +95,16 @@ module Dot
             refused[best.path] = reason
           end
           !reason.nil?
+        end
+
+        # Only where the files are counts. `install` links every skill in
+        # ~/.agents for Claude, so a link of dota's may lead to somebody's own.
+        #
+        # @param best [Sighting]
+        # @param group [Array<Sighting>]
+        # @return [Boolean]
+        def installed_by_dota?(best, group)
+          [best.real, *group.map(&:path).reject { File.symlink?(it) }].any? { record.installed?(it) }
         end
 
         # @param best [Sighting]

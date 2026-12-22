@@ -8,6 +8,21 @@ RSpec::Matchers.define_negated_matcher(:not_include, :include)
 RSpec.describe Dot::Agent::Gather do
   include_context "with a gathering home"
 
+  # With a skill of yours in ~/.claude/skills, `install` links each one of
+  # ~/.agents/skills into it, whoever put it there.
+  describe "a skill of yours in ~/.agents that dota linked for Claude" do
+    before do
+      skill(".claude/skills/by-hand")
+      skill(".agents/skills/mine")
+      install_with_dota("enigma")
+      gather
+    end
+
+    it("is linked by dota") { expect(Dot::Agent::InstallRecord.load(paths).installed?(at(".claude/skills/mine"))).to be(true) }
+    it("is yours, and copied") { expect(Dir.glob("src/vendor/skills/*/*", base: profile).map { File.basename(it) }).to contain_exactly("by-hand", "mine") }
+    it("leaves out only what dota installed") { expect(output).to include("1 installed by dota, passed over") }
+  end
+
   describe "a home full of skills" do
     before do
       install_with_dota("tidy")
@@ -410,7 +425,7 @@ RSpec.describe Dot::Agent::Gather do
 
     it "prints the commands for those paths without a terminal" do
       described_class.new(paths:, reporter:, prompt: nil).call
-      expect(output).to include("add --all -- src/vendor/skills/claude/fine\\[1\\] config/configuration.yml && git -C")
+      expect(output).to include("add -- src/vendor/skills/claude/fine\\[1\\] config/configuration.yml && git -C")
     end
 
     it "does not undo the gathering when git cannot commit" do
