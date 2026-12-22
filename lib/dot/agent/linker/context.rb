@@ -19,7 +19,9 @@ module Dot
       # @!attribute [r] selection
       #   @return [Selection] which parts the run links: :agents_md is the
       #     instruction links, anything else the shared folders
-      Context = Data.define(:paths, :reporter, :tally, :dry_run, :overwrite, :selection) do
+      # @!attribute [r] record
+      #   @return [InstallRecord] what dota installed; every link made or found right is added
+      Context = Data.define(:paths, :reporter, :tally, :dry_run, :overwrite, :selection, :record) do
         # @return [String] ~/.agents with every symlink on the way resolved.
         #   ~/.agents may itself be a link to a checkout, in which case
         #   ../../.agents/skills/foo and ../../github/you/repo/skills/foo name

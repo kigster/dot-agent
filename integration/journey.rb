@@ -25,7 +25,7 @@ module Integration
     # @return [Array<String>] the steps, in the order they run; each builds on the ones before
     STEPS = %w[
       generate configure install reinstall invalid_configuration commit push
-      clone pull refresh edited_skill concept
+      clone pull refresh edited_skill concept remove
     ].freeze
 
     # Called by a file in `integration/steps`.

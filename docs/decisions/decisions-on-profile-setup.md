@@ -70,7 +70,7 @@ flowchart LR
 
 ## The command names
 
-- Everything about the private profile is under `dota local`: `generate` (`g`), `commit` (`c`), `push` (`p`), `pull` and `clone` (`l`). There is no top-level `generate` or `checkout`, and no alias for them: no 1.x was published.
+- Everything about the private profile is under `dota local`: `generate` (`g`), `commit` (`c`), `push` (`p`), `pull`, `clone` (`l`) and `remove` (`r`). There is no top-level `generate` or `checkout`, and no alias for them: no 1.x was published.
 - `dota --help` groups the commands: `concept` first, then "Your private profile", "Manage agentic environment", "Configuration" and "Other".
 
 ## Not kept

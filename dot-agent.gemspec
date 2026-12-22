@@ -48,6 +48,7 @@ Gem::Specification.new do |spec|
   # Exact: 0.1.0 is its only release, by an author we do not know, and its
   # source was read before it was added. Read the next one before moving.
   spec.add_dependency "asciidown", "= 0.1.0"
+  spec.add_dependency "csv", "~> 3.3"
   spec.add_dependency "dry-cli", "~> 1.4"
   spec.add_dependency "dry-cli-autocomplete", "~> 0.6"
   spec.add_dependency "dry-cli-help", "~> 0.6"

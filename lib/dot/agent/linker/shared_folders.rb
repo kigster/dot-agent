@@ -54,6 +54,7 @@ module Dot
         # @return [void]
         def descend(name, source, dest)
           reporter.say("  #{reporter.paint("#{name} is a real directory, linking its children", 2)}")
+          context.record.forget_link(dest)
           children(source).select { File.exist?(File.join(source, it)) }.each do |child|
             link.call(source: File.join(source, child), dest: File.join(dest, child), label: "  #{name}/#{child}")
           end

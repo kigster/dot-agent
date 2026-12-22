@@ -73,6 +73,41 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
     end
   end
 
+  # No is the default.
+  describe "local remove's question" do
+    let(:arguments) { %w[local remove] }
+    let(:question) { %r{Remove all of this\? \(y/N\)} }
+
+    before { session.wait_for(question) }
+
+    { "y" => %W[y \r], "yes" => %W[y e s \r] }.each do |name, keys|
+      it "takes #{name} as a yes", :aggregate_failures do
+        expect(session.press(*keys).finish.exitstatus).to eq(0)
+        expect(File).not_to exist(profile)
+      end
+    end
+
+    { "Enter" => ["\r"], "Ctrl-D" => ["\x04"], "Ctrl-Z" => ["\x1A"], "y, then Ctrl-D" => %W[y \x04], "n" => %W[n \r] }.each do |name, keys|
+      it "removes nothing on #{name}", :aggregate_failures do
+        expect(session.press(*keys).finish.exitstatus).to eq(0)
+        expect(session.seen).to include("nothing was removed")
+        expect(File).to exist(configuration)
+      end
+    end
+
+    it "removes nothing on Ctrl-C", :aggregate_failures do
+      expect(session.press("\x03").finish.exitstatus).to eq(130)
+      expect(File).to exist(configuration)
+    end
+
+    it "removes nothing when the terminal hangs up, and goes on waiting before that", :aggregate_failures do
+      session.press(*silent_keys)
+      expect(session).to be_running
+      expect(session.hang_up.finish).not_to be_success
+      expect(File).to exist(configuration)
+    end
+  end
+
   # Enter, pressed while the install still ran, was no answer to a question
   # not yet on the screen.
   describe "keys pressed before the question" do

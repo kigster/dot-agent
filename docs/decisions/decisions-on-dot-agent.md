@@ -23,6 +23,7 @@
   - `local generate [REPO] [DIRECTORY]`: create the personal profile, the private git repository every other command reads, and publish it to REPO. [decisions-on-profile-setup.md](decisions-on-profile-setup.md) holds the order of the four setup commands.
   - `local commit`, `local push`, `local pull`: keep the profile in step with `origin`. [decisions-on-profile-setup.md](decisions-on-profile-setup.md) has the rules.
   - `local clone REPO`: clone the private profile repository into the profile directory.
+  - `local remove`: take what `dota` installed off this machine, the local profile last. [decisions-on-install-record.md](decisions-on-install-record.md) has the rules.
   - `install`: assemble skills and plugins from the profile's configuration (`Sources`), copy them into `~/.agents` with every link resolved (`Copier`), then link `~/.agents` into `~/.claude` and every agent's instructions file to `~/.agents/AGENTS.md` (`Linker`).
   - `refresh`: `git pull` every source, copy the changed skills and plugins over the ones in `~/.agents`, and relink. Runs no agent, executable or command installers.
   - `list`: every configured source, how it is narrowed, and what it installed. Reads only.
