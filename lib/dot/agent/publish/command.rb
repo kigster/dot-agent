@@ -60,7 +60,7 @@ module Dot
         # @return [Integer] the pid
         # @raise [Missing, ConfigError]
         def spawn_program(argv, out, err)
-          Process.spawn(*argv, in: File::NULL, out:, err:)
+          Process.spawn(GitEnvironment::UNSET, *argv, in: File::NULL, out:, err:)
         rescue Errno::ENOENT
           raise Missing, argv.first
         rescue SystemCallError => e

@@ -9,7 +9,8 @@ module Dot
       # Every process the installer starts goes through here: git, a command
       # source's `install:`, a vendor's installer, an `exists:` probe, the
       # editor. One seam, so a caller can send the children's output somewhere
-      # other than this process's own streams.
+      # other than this process's own streams. No git in them inherits a
+      # repository from the caller: see {GitEnvironment}.
       class Runner
         # @param env [Hash{String => String}] read for PATH
         # @param out [IO, nil] where shelled-out installers write; nil inherits
@@ -25,7 +26,7 @@ module Dot
         # @return [Array(String, String, Process::Status)] stdout, stderr, status
         # @raise [Errno::ENOENT] when the command is not on PATH
         def capture(*argv, chdir: nil)
-          chdir ? Open3.capture3(*argv, chdir:) : Open3.capture3(*argv)
+          chdir ? Open3.capture3(GitEnvironment::UNSET, *argv, chdir:) : Open3.capture3(GitEnvironment::UNSET, *argv)
         end
 
         # A vendor's command line, run through a shell because it is usually a
@@ -35,7 +36,7 @@ module Dot
         # @param quiet [Boolean] discard everything it prints
         # @return [Process::Status]
         def shell(command, quiet: false)
-          system(command, **redirect(quiet))
+          system(GitEnvironment::UNSET, command, **redirect(quiet))
           $CHILD_STATUS
         end
 
