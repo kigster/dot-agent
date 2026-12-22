@@ -141,6 +141,14 @@ RSpec.describe Dot::Agent::Gather do
       expect(vendored).to eq(%w[skills/ada/tidy/SKILL.md])
     end
 
+    it "does not ask the repository around a .git that git does not accept" do
+      skill("src/pack/tidy")
+      checkout("src", "https://github.com/ada/everything")
+      FileUtils.mkdir_p(at("src/pack/.git")) && link(".claude/skills/tidy", "../../src/pack/tidy")
+      gather
+      expect(vendored).to eq(%w[skills/claude/tidy/SKILL.md])
+    end
+
     it "does not take the owner of a home directory kept in git" do
       checkout(".", "https://github.com/ada/dotfiles")
       skill(".claude/skills/tidy")

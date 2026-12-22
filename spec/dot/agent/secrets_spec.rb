@@ -30,6 +30,8 @@ RSpec.describe Dot::Agent::Secrets do
     "//registry.npmjs.org/:_authToken=npm_" + "x7Kq9mZ2pL4vR8tW3nB6yH1cF5sJ0dGaQeUi" => /npm access token/,
     "ghp_" + "x7Kq9mZ2pL4vR8tW3nB6yH1cF5sJ0dGaQeUi" => /GitHub Personal Access Token/,
     "key AKIA" + "Z7Q2M5K3W6R4T2YB" => /AWS/,
+    "Use sk-or-v1-" + ("3f9a0c7e1b5d2864" * 4) + " here" => "an API key",
+    "Use sk-" + ("3f9a0c7e1b5d2864" * 2) + " here" => "an API key",
     "-----BEGIN RSA PRIVATE KEY-----\n#{random * 3}\n-----END RSA PRIVATE KEY-----" => /Private Key/
   }.each do |line, what|
     describe "the line #{line[0, 24].inspect}..." do
