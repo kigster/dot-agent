@@ -15,7 +15,7 @@ RSpec.describe Dot::Agent::AgentHomes do
   # @return [Array<String>]
   def strays(name) = homes.named(name).places.flat_map(&:strays).map { it.delete_prefix("#{home}/") }
 
-  it("knows every agent the configuration can name, and two more") { expect(homes.agents.map(&:name)).to eq(%w[claude codex amp opencode grok pi]) }
+  it("knows every agent the configuration can name, and two more") { expect(homes.agents.map(&:name)).to eq(%w[claude codex amp opencode grok pi antigravity]) }
 
   it "knows every agent `configure` offers" do
     expect(YAML.safe_load_file(paths.topics).fetch("agents").keys - homes.agents.map(&:name)).to be_empty
@@ -56,6 +56,17 @@ RSpec.describe Dot::Agent::AgentHomes do
     it "takes a folder in skills/ with only a manifest for a plugin" do
       expect(homes.named("claude").places.first.items.to_h { [it.name, it.kind] }).to eq("mine" => :skills, "scaffolded" => :plugins)
     end
+  end
+
+  describe "Antigravity" do
+    before do
+      %w[config/skills/a antigravity/skills/b antigravity-cli/skills/c skills/d config/skills/pack/1.2.0].each { skill(".gemini/#{it}") }
+      bundle(".gemini/config/plugins/p")
+    end
+
+    it("finds skills") { expect(found("antigravity")).to eq(%w[.gemini/config/skills/a .gemini/antigravity/skills/b .gemini/antigravity-cli/skills/c .gemini/skills/d]) }
+    it("says that it left a folder of versions") { expect(strays("antigravity")).to eq(%w[.gemini/config/skills/pack]) }
+    it("leaves its plugins to it") { expect(homes.agents_own?(File.realpath(File.join(home, ".gemini/config/plugins/p")))).to be(true) }
   end
 
   describe "Grok and Pi moved by their own variables" do

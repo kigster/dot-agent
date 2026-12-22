@@ -18,6 +18,9 @@ module Dot
     # - opencode: https://opencode.ai/docs/skills and https://opencode.ai/docs/plugins; the singular
     #   folder names are in packages/core/src/config/plugin/skill.ts and plugin/source-directory.ts
     # - Grok: https://docs.x.ai/build/features/skills-plugins-marketplaces, and the user guide it installs
+    # - Antigravity: https://antigravity.google/docs/skills, the App's and the older folders included.
+    #   Its plugins are not here: those people add are in one folder with those `agy` installed
+    #   (https://antigravity.google/docs/plugins)
     # - Pi: https://github.com/earendil-works/pi/tree/main/packages/coding-agent/docs, whose
     #   environment-variables page has `PI_CODING_AGENT_DIR`
     #
@@ -46,7 +49,7 @@ module Dot
       end
 
       # @return [Array<Home>] every agent known here, in the order they are reported
-      def agents = @agents ||= [claude, codex, amp, opencode, grok, pi]
+      def agents = @agents ||= [claude, codex, amp, opencode, grok, pi, antigravity]
 
       # @param name [String] as the configuration's `agents:` spells it
       # @return [Home, nil] nil for an agent not known here
@@ -138,6 +141,18 @@ module Dot
         root = paths.pi_agent
         home(name: "pi", label: ".pi", root:, marketplace: true, own: %w[npm git],
              places: [skills(root), scripts(root, "extensions", label: "plugins")])
+      end
+
+      # A folder of versions, `<package>/<version>/SKILL.md`, is no skill by
+      # itself, so only the folders directly in each place count.
+      #
+      # @return [Home]
+      def antigravity
+        root = File.join(paths.home, ".gemini")
+        home(name: "antigravity", label: ".gemini", root:, own: %w[config/plugins extensions],
+             places: { "config/skills" => "skills", "antigravity/skills" => "antigravity-skills",
+                       "antigravity-cli/skills" => "antigravity-cli-skills", "skills" => "gemini-skills" }
+                       .map { |folder, label| skills(root, folder:, label:, depth: 1) })
       end
 
       # @param root [String]
