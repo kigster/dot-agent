@@ -78,12 +78,44 @@ RSpec.describe Dot::Agent::Concept::Diagrams do
     { "no kind" => ["a[ one ] --> b[ two ]:::note", /"one" has no kind.*:::dota/],
       "a kind nobody knows" => ["a[ one ]:::nite --> b[ two ]:::note", /unknown kind "nite"/],
       "too long a label" => ["a[ #{"word " * 20}]:::note --> b[ two ]:::note", /does not fit/],
+      "no label" => ["a --> b[ two ]:::note", /box a has no label/],
+      "only a kind" => ["a:::note --> b[ two ]:::note", /box a has no label/],
+      "wide characters" => ["a[ 日本語 ]:::note --> b[ two ]:::note", /one column/],
+      "an escape code" => ["a[ \e[31mred ]:::note --> b[ two ]:::note", /one column/],
+      "a control character" => ["a[ o\ane ]:::note --> b[ two ]:::note", /one column/],
       "too long a word" => ["a[ #{"w" * 24} ]:::note --> b[ two ]:::note", /does not fit/] }.each do |fault, (edge, message)|
       describe "with a box that has #{fault}" do
         before { File.write(File.join(directory, "a.mmd"), "%% title: A\nflowchart TD\n  #{edge}\n") }
 
         it { expect { titles }.to raise_error(Dot::Agent::Error, message) }
       end
+    end
+
+    describe "with labels of one, two and three lines" do
+      subject(:drawings) { described_class.new(directory:, renderer:).map(&:drawing) }
+
+      before do
+        File.write(File.join(directory, "a.mmd"), <<~MERMAID)
+          %% title: A
+          flowchart TD
+            one[ one ]:::note --> below[ below ]:::note
+            two[ the first line is this and a second ]:::note
+            three[ the first line is this and the second is this and a third ]:::note
+        MERMAID
+      end
+
+      it("makes a row as high as its longest label, and centres the others in it") { expect(drawings).to eq([<<~TEXT.chomp]) }
+        ┌─────────────────────────┐    ┌─────────────────────────┐    ┌─────────────────────────┐
+        │                         │    │ the first line is this  │    │ the first line is this  │
+        │           one           │    │      and a second       │    │ and the second is this  │
+        │                         │    │                         │    │       and a third       │
+        └────────────┬────────────┘    └─────────────────────────┘    └─────────────────────────┘
+                     │
+                     ▼
+        ┌─────────────────────────┐
+        │          below          │
+        └─────────────────────────┘
+      TEXT
     end
 
     describe "when the renderer is missing" do

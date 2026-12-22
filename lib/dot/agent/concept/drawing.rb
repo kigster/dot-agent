@@ -58,7 +58,9 @@ module Dot
         end
 
         # @return [Array<Array<Array(String, Symbol)>>] what {Diagram#lines} holds
+        # @raise [Error] when a box has no label, as one with a mistyped id has
         def lines
+          check_labels
           rows = ::Merbmaid.render(marked, **LAYOUT).lines(chomp: true)
           drawn = []
           drawn.concat(rows[2]&.match?(MARKS) ? level(rows.shift(TEXT_ROWS + 2)) : [[[rows.shift, nil]]]) until rows.empty?
@@ -73,11 +75,23 @@ module Dot
         # @return [String] the flowchart, with marks for labels
         attr_reader :marked
 
+        # merbmaid draws an id it has no label for as a box that holds the id.
+        #
+        # @return [void]
+        # @raise [Error]
+        def check_labels
+          stray = ::Merbmaid::Parser.parse_mermaid(marked).nodes.values.find { !it.label.match?(MARKS) }
+          raise Error, "the box #{stray.id} has no label; write #{stray.id}[ label ]:::kind where it first appears" if stray
+        end
+
         # @param label [String]
         # @param kind [String, nil]
         # @return [Box]
         # @raise [Error]
         def box(label, kind)
+          if label.match?(/[[:cntrl:]]/) || LineWrapper.length(label) != label.length
+            raise Error, "#{label.inspect} holds a character that does not take one column"
+          end
           raise Error, "the box #{label.inspect} has no kind; write :::dota, or another, after it" unless kind
 
           text = LineWrapper.wrap(label, TEXT_WIDTH)
