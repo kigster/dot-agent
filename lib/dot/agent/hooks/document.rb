@@ -57,11 +57,10 @@ module Dot
         # @return [Boolean] whether exactly this handler is there
         def include?(entry) = groups(entry).any? { it["hooks"].include?(entry.handler) }
 
-        # @param entry [Entry]
-        # @return [Boolean] whether the same thing runs there with other settings
-        def variant?(entry)
-          data.dig("hooks", entry.event).to_a.any? do |group|
-            group["hooks"].grep(Hash).any? { Entry.new(event: entry.event, matcher: group["matcher"], handler: it).variant?(entry) }
+        # @return [Array<Entry>] every handler in it, whoever put it there
+        def entries
+          data.fetch("hooks", {}).flat_map do |event, groups|
+            groups.flat_map { |group| group["hooks"].grep(Hash).map { Entry.new(event:, matcher: group["matcher"], handler: it) } }
           end
         end
 
