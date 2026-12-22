@@ -5,6 +5,7 @@ require "fileutils"
 require "open3"
 require "rbconfig"
 require "tmpdir"
+require_relative "../lib/dot/agent/git_environment"
 require_relative "journey"
 require_relative "mutations"
 
@@ -15,6 +16,9 @@ module Integration
   class MutationTest
     # @return [String]
     ROOT = CleanRoom::ROOT
+
+    # @return [Hash{String => nil}] what removes the variables that win over `git -C`, for git and for the test, which builds a gem with git
+    UNTIED = Dot::Agent::GitEnvironment::UNSET
 
     # @param mutations [Array<Mutation>]
     # @param out [IO]
@@ -46,6 +50,23 @@ module Integration
       end
     end
 
+    # Every tracked and new file, as a repository of its own: the gemspec asks git what to package.
+    # Whatever repository the caller's environment ties git to, as a git hook's does, is left out of it.
+    #
+    # @param copy [String] an empty directory
+    # @return [String] the same
+    def copy_checkout(copy)
+      listed, = Open3.capture2(UNTIED, "git", "-C", ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+      listed.split("\0").uniq.each do |file|
+        next unless File.exist?(File.join(ROOT, file))
+
+        FileUtils.mkdir_p(File.dirname(File.join(copy, file)))
+        FileUtils.copy_entry(File.join(ROOT, file), File.join(copy, file))
+      end
+      [%w[init --quiet], %w[add --all --force]].each { system(UNTIED, "git", "-C", copy, *it, exception: true) }
+      copy
+    end
+
     private
 
     # @return [Array<Mutation>]
@@ -70,11 +91,11 @@ module Integration
     def verdict(mutation)
       transcript, status = Dir.mktmpdir("dot-agent-mutation") do |copy|
         copy_checkout(copy)
-        file = File.join(copy, mutation.file)
-        text = File.read(file)
-        next "#{mutation.file} does not say #{mutation.from.inspect} exactly once" unless text.scan(mutation.from).one?
+        stale = mutation.stale(copy)
+        next stale if stale
 
-        File.write(file, text.sub(mutation.from) { mutation.to })
+        file = File.join(copy, mutation.file)
+        File.write(file, File.read(file).sub(mutation.from) { mutation.to })
         test(copy)
       end
       return report(mutation, transcript) unless status
@@ -92,25 +113,9 @@ module Integration
       "#{mutation.step}: #{mutation.check} (#{mutation.file}): #{problem}" if problem
     end
 
-    # Every tracked and new file, as a repository of its own: the gemspec asks git what to package.
-    #
-    # @param copy [String] an empty directory
-    # @return [String] the same
-    def copy_checkout(copy)
-      listed, = Open3.capture2("git", "-C", ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
-      listed.split("\0").uniq.each do |file|
-        next unless File.exist?(File.join(ROOT, file))
-
-        FileUtils.mkdir_p(File.dirname(File.join(copy, file)))
-        FileUtils.copy_entry(File.join(ROOT, file), File.join(copy, file))
-      end
-      [%w[init --quiet], %w[add --all --force]].each { system("git", "-C", copy, *it, exception: true) }
-      copy
-    end
-
     # @param copy [String]
     # @return [Array(String, Process::Status)]
-    def test(copy) = Open3.capture2e(RbConfig.ruby, File.join(copy, "bin", "integration-test"))
+    def test(copy) = Open3.capture2e(UNTIED, RbConfig.ruby, File.join(copy, "bin", "integration-test"))
 
     # @yieldparam mutation [Mutation]
     # @return [Array] the answer for each mutation, in their order

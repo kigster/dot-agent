@@ -130,7 +130,7 @@
 - `bin/integration-test` (`just integration`) takes the built gem, not the checkout, through a user's whole life with dota, on two scratch home directories. CI runs it on Linux and macOS in a job of its own, with no secret. It writes only to a temporary directory.
 - Nothing inside dota is stubbed. The sources are local git repositories, the profile is pushed to a local bare repository, and the agent and the executable are scripts the fixture configuration installs.
 - Each step checks files on disk, their contents and exit statuses. After every step, each file the user made must still be there, byte for byte; a command that saves one elsewhere has its step say where.
-- Every check must be able to fail. `integration/mutations.rb` lists, for each, an edit to the gem that breaks what it checks; `bin/integration-mutations` makes them one at a time in copies of the checkout, and fails when a check stays green or has no edit. It takes minutes, so people run it when they change a step, and CI does not.
+- Every check must be able to fail. `integration/mutations.rb` lists, for each, an edit to the gem that breaks what it checks; `bin/integration-mutations` makes them one at a time in copies of the checkout, and fails when a check stays green or has no edit. It takes minutes, so it runs weekly and on demand in a workflow of its own, and people run it when they change a step. The ordinary specs check that each edit still finds the text it replaces, so a refactoring that moves such a line fails in its own pull request.
 - `integration/clean_room.rb` builds and installs the gem for both this and `bin/smoke-gem`. A release runs both.
 
 ## Releasing
