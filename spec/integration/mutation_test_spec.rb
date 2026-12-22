@@ -62,4 +62,30 @@ RSpec.describe Integration::MutationTest do
       it { is_expected.to start_with("push.rb is gone") }
     end
   end
+
+  # As in a git hook, which has GIT_DIR and GIT_INDEX_FILE set: they win over `git -C`.
+  describe "a copy of the checkout, made while git is tied to another repository" do
+    let(:root) { Dir.mktmpdir("tied-git") }
+    let(:other) { File.join(root, "other", ".git") }
+    let(:copy) { File.join(root, "copy") }
+    let(:tied) { { "GIT_DIR" => other, "GIT_INDEX_FILE" => File.join(other, "index") } }
+    let(:saved) { ENV.to_h.slice(*tied.keys) }
+
+    before do
+      HermeticGit.git(root, "init", "--quiet", File.dirname(other))
+      FileUtils.mkdir_p(copy)
+      saved
+      ENV.update(tied)
+      described_class.new.copy_checkout(copy)
+    end
+
+    after do
+      tied.each_key { ENV[it] = saved[it] }
+      FileUtils.remove_entry(root)
+    end
+
+    it "has its own index, and leaves the other repository's alone" do
+      expect([copy, File.dirname(other)].map { File.exist?(File.join(it, ".git", "index")) }).to eq([true, false])
+    end
+  end
 end
