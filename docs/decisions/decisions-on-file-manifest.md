@@ -34,5 +34,5 @@
 ## Two machines
 
 - The profile's `.gitattributes` gives it git's `union` merge, which keeps the lines of both sides. The rule is in the profile template, and is added with the first manifest to a profile that has none for it.
-- So the reader accepts several rows for one path, rows out of order and a second header. The next run chooses one version of each item, whole, and writes one row per file.
+- So the reader accepts several rows for one path, rows out of order and a second header. No row says which version it belongs to, so both stay until a run that read the source lists what that has, one row per file. Until then a copy of either version counts as listed.
 - A file with conflict markers is refused, and the message says which lines to delete.
