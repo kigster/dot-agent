@@ -88,8 +88,8 @@ RSpec.describe "the release recipes" do
       expect([release, release_check].map { it[/\A[^:\n]+:([^\n#]*)/, 1].split }).to eq([["_release-checks"], ["_release-checks"]])
     end
 
-    it "runs the guard, CI, the gem build and the smoke test of that very file as its checks" do
-      expect(shared_checks).to match(%r{release-guard check.*\n.*ci\n.*build-gem pkg\n.*smoke-gem pkg/dot-agent-\{\{ version \}\}\.gem\n.*release-guard check})
+    it "runs the guard, CI, the gem build, and both tests of that very file as its checks" do
+      expect(shared_checks).to match(%r{release-guard check.*\n.*ci\n.*build-gem pkg\n.*smoke-gem pkg/dot-agent-\{\{ version \}\}\.gem\n.*integration-test pkg/dot-agent-\{\{ version \}\}\.gem\n.*release-guard check})
     end
 
     it "tags only through the guard, then makes the GitHub release through its own script" do

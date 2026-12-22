@@ -9,6 +9,7 @@
 - `dota configure` can install Google's Antigravity CLI (`agy`).
 - `dota install` and `dota refresh` no longer pull the repository around a source checkout whose `.git` is damaged, such as a home directory kept in git; `dota install --refetch` clones the source again.
 - `dota --help` groups the commands under headings.
+- Add an integration test (`just integration`, and a CI job on Linux and macOS): it takes the built gem through a user's whole life with `dota` in throwaway homes.
 - Add `dota concept`, the first command in the help. `dota concept explain` prints what dota is for as coloured text, or opens it in `less` (`--less`), as Markdown (`--markdown`) or as a PDF (`--pdf`). `dota concept show` draws how the commands fit together as boxes and arrows, coloured by what each box is, and `dota concept mermaid` opens the same flowcharts in your browser, drawn by Mermaid.
 - New runtime dependencies: `asciidoctor-pdf`, `asciidown` and `tty-markdown`, loaded only by `dota concept explain`. The gem also carries a copy of [merbmaid](https://github.com/peterc/merbmaid), which draws the diagrams.
 - Fix a password or token reaching the screen when a repository URL was mistyped (`https:/TOKEN@host/x`, a space or a `/` in the password, no scheme): `dota local clone` and `dota local generate` refuse such an address without printing it, and refuse whitespace in anything but a path. Everything dota prints masks passwords in URLs: the error that quotes a wrong command line, `dota list`, and a source's `repo:` or `install:` included.

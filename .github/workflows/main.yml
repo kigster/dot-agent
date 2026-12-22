@@ -14,6 +14,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     name: Ruby ${{ matrix.ruby }}
+    timeout-minutes: 15
     strategy:
       # The preview may fail for reasons of its own; it must not cancel the
       # floor run, nor hide whether the floor run passed. It still gates the
@@ -72,3 +73,31 @@ jobs:
       - name: Smoke-test the built gem
         if: matrix.ruby == '4.0'
         run: bundle exec bin/smoke-gem
+
+  # A user's whole life with dota, from the built gem, in throwaway homes: the
+  # steps are in integration/steps. It needs no secret, pushes only to a local
+  # bare repository, and installs no coding agent.
+  integration:
+    runs-on: ${{ matrix.os }}
+    name: Integration (${{ matrix.os }})
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - name: Run the integration test
+        run: bundle exec bin/integration-test
