@@ -35,4 +35,5 @@
 
 - The profile's `.gitattributes` gives it git's `union` merge, which keeps the lines of both sides. The rule is in the profile template, and is added with the first manifest to a profile that has none for it.
 - So the reader accepts several rows for one path, rows out of order and a second header. No row says which version it belongs to, so both stay until a run that read the source lists what that has, one row per file. Until then a copy of either version counts as listed.
+- `dota local pull` does not stop for it, and merges it by the same rules without git's driver. [decisions-on-profile-setup.md](decisions-on-profile-setup.md) has them.
 - A file with conflict markers is refused, and the message says which lines to delete.

@@ -25,11 +25,12 @@ module Dot
         # @param chdir [String, nil] where to run it
         # @param env [Hash{String => String, nil}] variables to set, or to unset with nil
         # @param seconds [Numeric, nil] how long it may take; nil for as long as it likes
+        # @param stdin [String, nil] what it reads, not together with seconds; nothing when nil
         # @return [Array(String, String, Process::Status)] stdout, stderr, status
         # @raise [Errno::ENOENT] when the command is not on PATH
         # @raise [Errno::ETIMEDOUT] when it took longer, and was stopped
-        def capture(*argv, chdir: nil, env: {}, seconds: nil)
-          options = { chdir: }.compact
+        def capture(*argv, chdir: nil, env: {}, seconds: nil, stdin: nil)
+          options = { chdir:, stdin_data: stdin }.compact
           environment = GitEnvironment::UNSET.merge(env)
           seconds ? TimedCapture.new(seconds:).call(environment, *argv, **options) : Open3.capture3(environment, *argv, **options)
         end

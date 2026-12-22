@@ -5,7 +5,7 @@ require "shellwords"
 module Dot
   module Agent
     # The profile as a git repository: what is not committed, what `origin`
-    # does not have, and the three ways to change that (commit, push, pull).
+    # does not have, and the ways to change that (commit, push, and a pull in two steps).
     # `dota local commit`, `push` and `pull` use it, and so does {ProfileSync}
     # after an install. git runs as the user, as an argument list, never
     # through a shell, and only once git itself says that the profile is the
@@ -157,7 +157,8 @@ module Dot
       #   unfinished merge or cherry-pick, or when git cannot stage or commit
       def commit(message: MESSAGE, only: [])
         retry_with = command(:commit, message:, only:)
-        only.empty? ? committable! : narrowable!(retry_with)
+        # git refuses a commit of some files during a merge, and only after they were staged.
+        only.empty? ? committable! : settled!("then run: #{retry_with}")
         add, narrowed = pathspecs(only)
         expect!(git(*LITERAL, "add", *add), "commit", retry_with:)
         expect!(git(*LITERAL, "-c", "user.useConfigOnly=true", "commit", "--quiet", "-m", message, *narrowed), "commit", retry_with:)
@@ -183,19 +184,79 @@ module Dot
                            "Move #{directory} aside and fetch your profile with `dota local clone REPO`"
       end
 
-      # Moves the branch forward to `origin`'s, or fails: it never merges,
-      # and never rebases, whatever git's configuration says. It is a fetch and
-      # a fast-forward because `git pull` replaces an ignored file, such as
-      # `.env`, when `origin` adds one of that name.
+      # Fetches the checked-out branch, and changes nothing else.
       #
-      # @return [void]
-      # @raise [ConfigError] when it is not {#pullable!}, no branch is checked out, it cannot be
-      #   fast-forwarded, or a file here is in the way
-      def pull
-        pullable!
+      # @return [String] the commit `origin` has for it
+      # @raise [ConfigError] when no branch is checked out, or origin cannot be reached
+      def fetch_branch
         expect!(git("fetch", "--quiet", "origin", branch), "pull", retry_with: command(:pull))
-        diverged = !git("merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD").last.success?
-        expect!(git("merge", "--quiet", *FAST_FORWARD), "pull", retry_with: diverged ? reconcile : command(:pull))
+        read("rev-parse", "--verify", "FETCH_HEAD").strip
+      end
+
+      # Moves the branch forward to a commit, or fails: it never merges, and
+      # never rebases, whatever git's configuration says. A pull is a fetch and
+      # this, because `git pull` replaces an ignored file, such as `.env`, when
+      # `origin` adds one of that name.
+      #
+      # @param commit [String]
+      # @param retry_with [String] the command to run when it fails
+      # @return [void]
+      # @raise [ConfigError] when it cannot be fast-forwarded, or a file here is in the way
+      def fast_forward(commit, retry_with: command(:pull))
+        expect!(git("merge", "--quiet", *FAST_FORWARD[..-2], commit), "pull", retry_with:)
+      end
+
+      # @param older [String] a commit
+      # @param newer [String] a commit
+      # @return [Boolean] whether newer has everything older has
+      def ancestor?(older, newer) = git("merge-base", "--is-ancestor", older, newer).last.success?
+
+      # @param one [String] a commit
+      # @param other [String] a commit
+      # @return [String, nil] the last commit both have
+      def merge_base(one, other)
+        out, _err, status = git("merge-base", one, other)
+        out.strip if status.success?
+      end
+
+      # @return [String, nil] the commit of the upstream branch, as of the last push or pull
+      def upstream
+        out, _err, status = git("rev-parse", "--verify", "--quiet", "@{upstream}")
+        out.strip if status.success?
+      end
+
+      # Refuses while a merge conflict, a merge or a cherry-pick waits to be finished.
+      #
+      # @param next_step [String] what to do afterwards
+      # @return [void]
+      # @raise [ConfigError] naming what is unfinished
+      def settled!(next_step)
+        refuse_conflicts!
+        unfinished = UNFINISHED.find { |ref, _| git("rev-parse", "--verify", "--quiet", ref).last.success? }
+        raise ConfigError, "your profile has an unfinished #{unfinished.last}; finish it first, #{next_step}" if unfinished
+      end
+
+      # What `origin` had, HEAD still has, and a rewritten history dropped.
+      # git's reflog of the remote branch knows, also after another fetch.
+      #
+      # @param theirs [String] the commit `origin` has now
+      # @return [String, nil] the last such commit; nil when nothing was rewritten, as far as git remembers
+      def dropped_by(theirs)
+        out, _err, status = git("merge-base", "--fork-point", "refs/remotes/origin/#{branch}", "HEAD")
+        out.strip if status.success? && !ancestor?(out.strip, theirs)
+      end
+
+      # The command that puts local commits on top of `origin`'s. After a
+      # rewrite it names where they begin: a plain rebase would bring back what
+      # was dropped, once git forgot that `origin` ever had it.
+      #
+      # @param theirs [String, nil] the commit `origin` has, when it was fetched
+      # @return [String]
+      def reconcile(theirs = nil)
+        dropped = theirs && dropped_by(theirs)
+        return "git -C #{directory.shellescape} rebase --onto #{theirs} #{dropped}" if dropped
+
+        "git -C #{directory.shellescape} pull --rebase origin #{branch.shellescape}"
       end
 
       # Asks git something about the profile, for a question no method here
@@ -204,9 +265,10 @@ module Dot
       # @param arguments [Array<String>] a command that changes nothing in the profile
       # @param what [String] what git is asked to do to the profile, for the message when it cannot
       # @param env [Hash{String => String}] variables to set for it
+      # @param stdin [String, nil] what it reads
       # @return [String] what git printed
       # @raise [ConfigError] when git cannot tell
-      def read(*, what: "read the state of", env: {}) = expect!(git(*, env:), what).first
+      def read(*, what: "read the state of", env: {}, stdin: nil) = expect!(git(*, env:, stdin:), what).first
 
       # Brings what git knows of `origin`'s branches up to date, and nothing
       # else: branches origin no longer has are forgotten, local ones and tags
@@ -301,24 +363,6 @@ module Dot
         return out.strip if status.success?
 
         raise ConfigError, "your profile has no branch checked out; run `git -C #{directory.shellescape} switch BRANCH` first"
-      end
-
-      # @return [String] the command that puts local commits on top of `origin`'s
-      def reconcile = "git -C #{directory.shellescape} pull --rebase origin #{branch.shellescape}"
-
-      # Refuses what git would refuse only after the files were staged: a
-      # commit of some files while a merge or a cherry-pick (a rebase stops as
-      # one) waits to be committed whole.
-      #
-      # @param retry_with [String] the command to run once that is finished
-      # @return [void]
-      # @raise [ConfigError] naming what is unfinished
-      def narrowable!(retry_with)
-        refuse_conflicts!
-        unfinished = UNFINISHED.find { |ref, _| git("rev-parse", "--verify", "--quiet", ref).last.success? }
-        return unless unfinished
-
-        raise ConfigError, "your profile has an unfinished #{unfinished.last}; finish it first, then run: #{retry_with}"
       end
 
       # @return [void]

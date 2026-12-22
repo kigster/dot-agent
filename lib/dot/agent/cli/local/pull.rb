@@ -4,9 +4,9 @@ module Dot
   module Agent
     module CLI
       class Local
-        # Brings the profile up to date with `origin`, by fast-forward only.
+        # Brings the profile up to date with `origin`.
         class Pull < Command
-          desc "Fast-forward the profile to origin; stops when it has local changes"
+          desc "Bring the profile up to date with origin; stops for changes of yours"
 
           option :dry_run, type: :boolean, default: false, aliases: ["-n"], desc: "Say what would be pulled; no network, nothing written"
 

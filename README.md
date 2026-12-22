@@ -140,7 +140,7 @@ We strongly recommend that you run `dota concept mermaid` or `dota concept show`
 | `dota local generate [REPO] [DIRECTORY]` | Create your profile, a private git repository, and publish it to REPO, by default `dot-agent-$USER`. Alias `g` |
 | `dota local commit [-m MESSAGE]`         | Run the `config validate` checks, name what looks like a secret, then commit every change in the profile. Alias `c` |
 | `dota local push`                        | Push the profile's commits to `origin`. Alias `p`            |
-| `dota local pull`                        | Fast-forward the profile to `origin`; stops when it has local changes |
+| `dota local pull`                        | Bring the profile up to date with `origin`; stops for changes of yours |
 | `dota local clone REPO`                  | Clone your private profile repository into the profile directory. Alias `l` |
 | `dota local gather [OPTIONS]`            | Copy the skills and plugins you had before `dota` into your profile, so `install` puts them on every machine |
 | `dota local purge [OPTIONS]`             | Remove the skills and plugins `dota` did not install, agent by agent, after asking |
@@ -289,12 +289,13 @@ dota local clone git@github.com:you/my-agent-profile -n          # say what it w
 dota local commit                  # check the configuration, then commit every change in the profile
 dota local commit -m "Add a skill" # with your own message
 dota local push                    # push the commits to origin
-dota local pull                    # on another machine: fast-forward the profile, then run dota install
+dota local pull                    # on another machine: bring the profile up to date, then run dota install
 ```
 
 - `commit` runs the `config validate` checks before it touches git, and refuses until they pass. It also refuses while a merge conflict is unresolved, and when a directory in the profile is a git repository of its own (a skill you cloned into `src/skills/`), because git would commit an empty link instead of its files. The message is `Update my dot-agent profile` unless `-m` gives another. git needs a `user.name` and `user.email`.
 - `push` sends commits only, and says so when there are changes you have not committed.
-- `pull` never merges or rebases, whatever your git configuration says. It stops when the profile has changes that are not committed, untracked files included, when `origin` adds a file that is ignored here (such as `.env`), or when both sides have commits; then it prints the `git pull --rebase` to run.
+- `pull` fast-forwards, and never rebases, whatever your git configuration says. It stops when the profile has changes of yours that are not committed, untracked files included, when `origin` adds a file that is ignored here (such as `.env`), or when both sides have commits and yours change a file of yours; then it prints the command to run.
+- The files `dota` itself writes there do not stop a `pull`: `config/file-manifest.csv`, and its rule in `.gitattributes`. When only they changed here, `pull` keeps what both sides added. When you committed them and `origin` has new commits too, it merges the two and says so; `dota local push` shares the merge.
 - `commit` and `push` name each file and line that looks like a secret, never the value, and go on; `push` also reads the older versions in commits `origin` does not have. When `install` or `gather` finds one, it does not offer to commit or push, and `-y` does not change that: take the secret out, or run these two yourself.
 - Each works on the profile's own repository only: it refuses when git would use another one, and ignores `GIT_DIR` and the like.
 - Each takes `-n`, which reaches no network and changes nothing. A refusal, or a git failure, exits 78 and names the command to run.
