@@ -158,9 +158,10 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
     describe "configure's offer to open the context files" do
       let(:arguments) { ["configure", "--answers", File.join(root, "whole.yml")] }
       let(:question) { %r{Open them one by one in your editor\? \(Y/n\)} }
+      let(:answer_before) { |example| example.metadata.fetch(:answer_before, %W[n \r]) }
       let(:session) do
         File.write(File.join(root, "whole.yml"), "sources: []\n")
-        super().tap { it.wait_for(/Add more sections/).press("n", "\r") }
+        super().tap { it.wait_for(/Add more sections/).press(*answer_before) }
       end
 
       { "Enter" => ["\r"], "y" => %W[y \r] }.each do |name, keys|
@@ -182,6 +183,11 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
         session.press(*silent_keys)
         expect(session).to be_running
         expect(session.hang_up.finish).not_to be_success
+        expect(File).not_to exist(opened)
+      end
+
+      it "goes on waiting after a paste that holds more than the answer before it", :aggregate_failures, answer_before: ["n\r\r"] do
+        expect(session).to be_running
         expect(File).not_to exist(opened)
       end
     end
