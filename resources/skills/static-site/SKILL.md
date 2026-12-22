@@ -29,7 +29,7 @@ Write the list before any markup, and show it to the user:
 - A page has a real address, so it can be linked, reloaded and opened in a new tab. Panels that JavaScript swaps under one address are the long page again, folded.
 - An existing long page is split along its sections. Every section goes to a page or is dropped by name; none disappears without a word.
 
-Done when every piece of content has a page, and every page has a place in the nav.
+Done when every piece of content has a page, and every page has a place in the nav. Two kinds may be reached another way: articles, from the page that lists them, and the 404 page.
 
 ## 2. Build the nav
 
@@ -38,11 +38,12 @@ The same nav is on every page, fixed to the top. It is short: one row, at most f
 - A group of two or more pages is a dropdown. A page that stands alone is a plain link, so most sites have a couple of dropdowns and one or two links.
 - A dropdown opens on click, not on hover, which touch and keyboards do not have. One is open at a time, and Escape or a click elsewhere closes it.
 - The current page carries `aria-current="page"`, and the pill of its group is marked too.
-- On a phone the row still fits. When it does not, there are too many pills: group them.
+- On a phone the whole row still fits, since nobody can scroll a fixed bar to reach the last pill. Five pills are often too many for 390px: group them.
+- The nav is one `<nav>`, in a `<header>` when there is a wordmark beside it.
 - A fixed bar covers what is under it, so the page starts below it: one `--bar-height` sets both the bar and the padding of the body.
 - No `href="#..."` in the nav, and no `scroll-behavior: smooth`. The skip link to `#main` is the one anchor every page has.
 
-`assets/starter/` holds a working nav in `<details name="nav">`, which opens without JavaScript, and a short script for Escape and clicks elsewhere.
+`assets/starter/` holds a working site with this nav, in `<details name="nav">`, which opens without JavaScript. A short script closes it on Escape, on a click elsewhere, and when the page is left, so that Back does not return to an open menu. Its links start at the root (`/install/`), so a page works at any depth. A site that lives below a path, such as a GitHub Pages project, needs that path in front.
 
 ## 3. Fit each page to the screen
 
@@ -86,7 +87,7 @@ In Astro the same CSS goes in the global stylesheet; leave `<ClientRouter />` ou
 
 ## 5. Finish every page
 
-- Its own `<title>`, description and canonical address, and an entry in the sitemap. The site has a 404 page.
+- Its own `<title>`, description and canonical address, and an entry in the sitemap. The site has a 404 page with the same nav. The starter has no canonical address and no sitemap, because both need the site's real domain: add them.
 - One `<h1>`. Focus is visible, and text passes WCAG AA.
 - It reads with JavaScript off.
 - Fonts and scripts ship with the site; nothing loads from a CDN.
@@ -94,8 +95,15 @@ In Astro the same CSS goes in the global stylesheet; leave `<ClientRouter />` ou
 
 ## 6. Prove it
 
-Copy `assets/pages.cy.js` into the Cypress suite and list the pages in it. It fails when a page scrolls at either laptop size, when a page hides what does not fit, when the nav is not fixed, when a nav link is an anchor or leads nowhere, and when a page is missing from the nav.
+Serve the site, and never open it as a file: from `file://` there is no fade and `/install/` leads nowhere. `python3 -m http.server 8000 --directory <site>` is enough.
 
-Then look at it yourself, in a browser: click through the whole nav, open each dropdown with the keyboard, and take a screenshot of every page at 1280×720 and at 390×844. A page can pass the check and still be crammed.
+Copy `assets/pages.cy.js` into the Cypress suite, set `baseUrl` to the served address, and list the pages in it. A project without Cypress gets it as a development dependency. The check fails when:
+
+- a page scrolls at either laptop size, or hides or scrolls something inside itself to fit;
+- the nav is not fixed, or part of it, an open menu included, is off a phone's screen;
+- a nav link is an anchor or leads nowhere, a page is missing from the nav, or the nav has a page the list lacks;
+- a page does not ask for the fade.
+
+Then look at it yourself, in a browser: click through the whole nav and watch the fade, open each dropdown with the keyboard, press Back, and take a screenshot of every page at 1280×720 and at 390×844. A page can pass the check and still be crammed.
 
 Done when the check passes and you have looked at every page at both sizes. Report the page list, and say which pages are exceptions and why.

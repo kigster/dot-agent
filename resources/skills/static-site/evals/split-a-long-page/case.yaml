@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: split-a-long-page
+expected_outcome: |
+  The one long page becomes several pages that each fit the screen, no section is lost, and the old #features, #install and #faq addresses lead to the new pages.
+context:
+  scaffold_script: place-files.sh

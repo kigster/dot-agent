@@ -1,0 +1,4 @@
+body { margin: 0; padding-top: 3rem; font: 1.125rem / 1.5 system-ui, sans-serif; }
+.bar { position: fixed; inset: 0 0 auto; display: flex; justify-content: space-between; height: 3rem; padding: 0.625rem 1.5rem; box-sizing: border-box; background: #20302c; }
+.bar a { color: #fff; }
+main { max-width: 60rem; margin: auto; padding: 1.5rem; }
