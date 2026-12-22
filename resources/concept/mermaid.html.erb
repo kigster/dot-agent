@@ -130,7 +130,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   --ink: #15282f;
   --quiet: #4a6069;
   --edge: #7c939c;
-  --command: #bfe6e4;
   color-scheme: light dark;
 }
 
@@ -141,7 +140,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     --ink: #e4efee;
     --quiet: #a3b9b8;
     --edge: #6f8d8c;
-    --command: #1f5f62;
   }
 }
 
@@ -165,9 +163,31 @@ h1, h2 {
 }
 
 h1 { font-size: clamp(2.5rem, 7vw, 4rem); }
-h2 { margin-block: 3rem 1rem; font-size: 1.875rem; }
+
+/* The headings of `dota concept show`, yellow capitals. Yellow needs a dark band to be readable on a light page. */
+h2 {
+  width: fit-content;
+  margin-block: 3rem 1.25rem;
+  padding: 0.375rem 0.875rem;
+  background: #1d3136;
+  color: #ffd91a;
+  font-size: 1.875rem;
+  text-transform: uppercase;
+}
+
 header p { max-width: 65ch; margin-block: 0.75rem 0; color: var(--quiet); }
 code, pre { font: 0.9375rem/1.5 ui-monospace, monospace; }
+
+/* What a box stands for: the classes of the flowcharts, in the colours of `dota concept show`, whatever the theme. */
+.dota { --box: #005f87; --text: #ffffff; }
+.git { --box: #ffaf00; --text: #000000; }
+.destructive { --box: #af0000; --text: #ffffff; }
+.note { --box: #d0d0d0; --text: #000000; }
+.repository { --box: #8700d7; --text: #ffffff; }
+
+#legend { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+#legend[hidden] { display: none; }
+#legend li { padding: 0.125rem 0.75rem; background: var(--box); color: var(--text); }
 
 /* The page never scrolls sideways; what is too wide scrolls in its own box. */
 .drawing, pre {
@@ -178,7 +198,11 @@ code, pre { font: 0.9375rem/1.5 ui-monospace, monospace; }
 
 /* Mermaid draws with these variables, so a chart follows the page's colours without being drawn again. */
 .drawing {
-  padding: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: safe center;
+  gap: 1.5rem 2rem;
+  padding: clamp(0.5rem, 2vw, 1.5rem);
   --mermaid-background: var(--panel);
   --mermaid-mainBkg: var(--panel);
   --mermaid-nodeBorder: var(--edge);
@@ -188,8 +212,10 @@ code, pre { font: 0.9375rem/1.5 ui-monospace, monospace; }
   --mermaid-flowchartEdgeLabelColor: var(--ink);
 }
 
-.drawing svg { display: block; margin-inline: auto; }
-.drawing .node.command rect { fill: var(--command); }
+.drawing[hidden] { display: none; }
+.drawing svg { flex: none; }
+.drawing .node { fill: var(--text); }
+.drawing .node rect { fill: var(--box); }
 .drawing .edgeLabel rect { stroke: none; }
 
 pre { margin: 0.75rem 0 0; padding: 1rem 1.25rem; }
@@ -202,6 +228,13 @@ summary { width: fit-content; cursor: pointer; color: var(--quiet); }
 <header>
 <h1>How you use dota</h1>
 <p id="status" role="status">Mermaid, a script from cdn.jsdelivr.net, draws the charts. Until it has loaded, or when JavaScript is off, you see the source of each one.</p>
+<ul id="legend" hidden>
+<li class="dota">dota command</li>
+<li class="git">dota command that runs git</li>
+<li class="destructive">destructive command</li>
+<li class="note">note</li>
+<li class="repository">repository</li>
+</ul>
 </header>
 <main>
 <% charts.each.with_index(1) do |chart, number| -%>
@@ -218,45 +251,65 @@ summary { width: fit-content; cursor: pointer; color: var(--quiet); }
 <script>
 const say = (text) => { document.getElementById("status").textContent = text; };
 
+const narrow = matchMedia("(max-width: 36rem)");
+
+// Boxes of one width, in which text wraps. Two of the narrow ones fit side by side on a phone; the wide
+// ones hold the longest option of a command, and three branches fit side by side on a desktop.
+function configure() {
+  const [width, padding, nodeSpacing, rankSpacing] = narrow.matches ? [104, 6, 16, 32] : [178, 10, 30, 44];
+  mermaid.initialize({
+    startOnLoad: false, theme: "base", fontFamily: "system-ui, sans-serif",
+    flowchart: { useMaxWidth: false, minNodeWidth: width, wrappingWidth: width, padding, nodeSpacing, rankSpacing, diagramPadding: 2 },
+  });
+}
+
+// Blank lines separate the branches of a chart. Each is a drawing of its own, so they stack where they do not fit.
 async function draw(section, id) {
   const drawing = section.querySelector(".drawing");
-  const { svg, bindFunctions, warnings } = await mermaid.render(id, section.querySelector("pre").textContent);
-  for (const warning of warnings) console.warn(warning.message);
-
-  drawing.innerHTML = svg;
-  bindFunctions?.(drawing);
-  drawing.querySelector("svg").setAttribute("aria-labelledby", section.querySelector("h2").id);
-  for (const node of drawing.querySelectorAll(".node")) {
-    node.classList.toggle("command", node.textContent.trim().startsWith("dota "));
+  const [header, ...branches] = section.querySelector("pre").textContent.trimEnd().split(/\n\s*\n/);
+  const drawn = [];
+  for (const [index, branch] of branches.entries()) {
+    drawn.push(await mermaid.render(`${id}-${index + 1}`, `${header}\n${branch}`));
   }
-  drawing.hidden = false;
-  section.querySelector("details").open = false;
+
+  drawing.innerHTML = drawn.map(({ svg }) => svg).join("");
+  for (const { bindFunctions, warnings } of drawn) {
+    bindFunctions?.(drawing);
+    for (const warning of warnings) console.warn(warning.message);
+  }
+  for (const svg of drawing.children) svg.setAttribute("aria-labelledby", section.querySelector("h2").id);
 }
 
 async function drawAll() {
-  mermaid.initialize({
-    startOnLoad: false, theme: "base", fontFamily: "system-ui, sans-serif",
-    flowchart: { useMaxWidth: false, wrappingWidth: 220 }, // full size, and no command breaks in two
-  });
+  configure();
   const failures = [];
   for (const [index, section] of document.querySelectorAll("section").entries()) {
+    const drawing = section.querySelector(".drawing");
     try {
       await draw(section, `drawing-${index + 1}`);
+      if (drawing.hidden) section.querySelector("details").open = false;
+      drawing.hidden = false;
+      document.getElementById("legend").hidden = false;
     } catch (error) {
       console.error(error);
       failures.push(`${section.querySelector("h2").textContent}: ${error.shortMessage ?? error.message}`);
     }
   }
   say(failures.length === 0
-    ? "Filled boxes are commands you type. The other boxes are what happens around them."
+    ? "The colour of a box says what it stands for."
     : `Mermaid could not draw these charts, so you see their source. ${failures.join("; ")}`);
 }
 
-function loaded() {
-  drawAll().catch((error) => {
+function start() {
+  return drawAll().catch((error) => {
     console.error(error);
     say(`Mermaid loaded but could not start, so you see the source of each chart. ${error.message}`);
   });
+}
+
+function loaded() {
+  let drawn = start();
+  narrow.addEventListener("change", () => { drawn = drawn.then(start); });
 }
 
 function notLoaded() {

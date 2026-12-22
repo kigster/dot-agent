@@ -1,0 +1,9 @@
+%% title: Optional: bring in the skills you already have
+flowchart TD
+
+  have[ you have skills dota did not install ]:::note --> gather[ dota local gather ]:::dota
+  gather --> commit[ dota local commit ]:::git
+
+  first[ before you purge, gather the skills you want to keep ]:::note
+
+  purge[ dota local purge --reset-my-environment ]:::destructive

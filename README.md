@@ -120,7 +120,7 @@ dota concept explain --markdown  # in your default Markdown application
 dota concept explain --pdf       # in your default PDF viewer
 ```
 
-`--text` (the default), `--less`, `--markdown` and `--pdf` exclude each other: two of them exit 64. Text and drawings go to STDOUT, without colour when it is not a terminal or `NO_COLOR` is set. The Markdown, the PDF and the Mermaid page are written to a temporary directory and stay there, since your viewer reads them after `dota` has exited.
+`--text` (the default), `--less`, `--markdown` and `--pdf` exclude each other: two of them exit 64. Text and drawings go to STDOUT, without colour when it is not a terminal or `NO_COLOR` is set. In the drawings the colour of a box says what it is: a `dota` command, one that runs git, a destructive one, a note or a repository. The Markdown, the PDF and the Mermaid page are written to a temporary directory and stay there, since your viewer reads them after `dota` has exited.
 
 The page loads one exact version of [Mermaid](https://mermaid.js.org) from cdn.jsdelivr.net, and the browser refuses it if its hash differs. Without a network the page shows the source of each flowchart and says why.
 

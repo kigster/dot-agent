@@ -90,7 +90,7 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
     let(:argv) { "concept show" }
 
     it { is_expected.to have_exit_status(0) }
-    it { expect(command.stdout).to include("Set up a machine", "dota local generate") }
+    it { expect(command.stdout).to include("SET UP A MACHINE", "dota local generate") }
     it { expect(command.stdout.lines(chomp: true).map(&:length).max).to be <= 95 }
     it { expect(command.stderr).to be_empty }
   end
