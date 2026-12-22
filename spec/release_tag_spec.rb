@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "socket"
 require "stringio"
 require "tmpdir"
 
@@ -8,7 +7,7 @@ load File.expand_path("../bin/release-tag", __dir__) unless defined?(ReleaseTag)
 
 # `bin/release-tag` against a bare origin on disk and a server that plays RubyGems.
 RSpec.describe ReleaseTag do
-  subject(:release) { described_class.new(version: "1.0.0", repository: work, rubygems:, environment: HermeticGit::ENVIRONMENT, stderr:) }
+  subject(:release) { described_class.new(version: "1.0.0", repository: work, rubygems: server.url, environment: HermeticGit::ENVIRONMENT, stderr:) }
 
   let(:root) { Dir.mktmpdir("release-tag") }
   let(:origin) { File.join(root, "origin.git") }
@@ -16,9 +15,7 @@ RSpec.describe ReleaseTag do
   let(:stderr) { StringIO.new }
   let(:said) { stderr.string }
   let(:answer) { "404 Not Found" }
-  let(:server) { TCPServer.new("127.0.0.1", 0) }
-  let(:rubygems) { "http://127.0.0.1:#{server.addr[1]}" }
-  let(:asked) { [] }
+  let(:server) { FakeRubyGems.new(answer) }
   let(:first) { git(work, "rev-parse", "HEAD~1") }
   let(:head) { git(work, "rev-parse", "HEAD") }
 
@@ -28,20 +25,10 @@ RSpec.describe ReleaseTag do
     %w[one two].each { HermeticGit.commit_all(work, it) }
     git(work, "remote", "add", "origin", origin)
     git(work, "push", "-q", "-u", "origin", "main")
-    Thread.new do
-      loop do
-        client = server.accept
-        asked << client.gets
-        client.write("HTTP/1.1 #{answer}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-        client.close
-      end
-    rescue IOError, SystemCallError
-      nil
-    end
   end
 
   after do
-    server.close unless server.closed?
+    server.close
     FileUtils.remove_entry(root)
   end
 
@@ -57,22 +44,16 @@ RSpec.describe ReleaseTag do
   def objects = [work, origin].map { git(it, "rev-parse", "v1.0.0") }
 
   describe "#check" do
-    it "says nothing of a clean, pushed checkout, and asks for this version", :aggregate_failures do
+    it "says nothing of a clean checkout, and asks for this version", :aggregate_failures do
       release.check
       expect(said).to eq("")
-      expect(asked).to eq(["GET /api/v2/rubygems/dot-agent/versions/1.0.0.json HTTP/1.1\r\n"])
+      expect(server.asked).to eq(["GET /api/v2/rubygems/dot-agent/versions/1.0.0.json HTTP/1.1\r\n"])
     end
 
     it "warns in one line about uncommitted changes" do
       File.write(File.join(work, "new.rb"), "")
       release.check
       expect(said).to match(/\Arelease-tag: warning: uncommitted changes would ship.*\n\z/)
-    end
-
-    it "warns in one line about a HEAD that is not pushed" do
-      HermeticGit.commit_all(work, "three")
-      release.check
-      expect(said).to match(/\Arelease-tag: warning: HEAD is not pushed.*\n\z/)
     end
 
     it "does not mind a tag" do
@@ -98,7 +79,7 @@ RSpec.describe ReleaseTag do
     end
 
     it "warns when RubyGems cannot be reached, and goes on" do
-      rubygems.then { server.close }
+      server.close
       release.tag
       expect([said, tagged]).to match([/warning: RubyGems cannot be reached/, [head, head]])
     end

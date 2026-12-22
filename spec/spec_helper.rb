@@ -76,6 +76,7 @@ require "dot/agent"
 require "rspec/its"
 require_relative "support/aruba"
 require_relative "support/install_home"
+require_relative "support/fake_rubygems"
 require_relative "support/hooks_profile"
 require_relative "support/agents_home"
 

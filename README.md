@@ -526,6 +526,15 @@ bundle exec exe/dota -h  # the CLI from the checkout
 
 Point `HOME`, `XDG_CONFIG_HOME`, `CODEX_HOME`, `DOT_AGENT_ROOT`, `AGENTS_DIR` and `CLAUDE_DIR` at scratch directories to try it without touching your own. [AGENTS.md](AGENTS.md) describes the architecture and conventions.
 
+To release, install the changelog generator once (`gem install github_changelog_generator`). Then, with the new version merged:
+
+```bash
+git switch main && git pull
+rake release             # changelog, build, tag, push, GitHub release, gem push; RubyGems asks for your MFA code
+```
+
+If it fails before the gem is published, run it again.
+
 ______________________________________________________________________
 
 © 2026 Konstantin Gredeskoul, MIT License

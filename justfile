@@ -100,23 +100,15 @@ integration *gem:
 integration-mutations:
     {{ bundle }} bin/integration-mutations
 
-# Stops when RubyGems has the version. Then the specs, the gem build, and the smoke and integration tests of that very file.
-_release-checks:
+# The specs, the gem build, and the smoke and integration tests of that very file. Not part of a release, and it tags, pushes and publishes nothing
+release-check:
     bin/release-tag check {{ version }}
     {{ just_executable() }} ci
     bin/build-gem pkg
     bin/smoke-gem pkg/dot-agent-{{ version }}.gem
     bin/integration-test pkg/dot-agent-{{ version }}.gem
 
-# Everything `just release` checks, and the gem in pkg/; it never tags, pushes or creates a release
-release-check: _release-checks
-    @echo ""
-    @echo "release-check passed for {{ version }}: pkg/dot-agent-{{ version }}.gem is built and tested. Nothing was tagged, pushed or published."
-
-# Check, build and test the gem, tag HEAD, create the GitHub release, and print the gem push command. Run it again after any failure
-release: _release-checks
-    bin/release-tag tag {{ version }}
-    bin/github-release {{ version }} --repo {{ repo }}
-    @echo ""
-    @echo "Tagged and released v{{ version }}. Publish the gem yourself; RubyGems asks for your MFA code:"
-    @echo "  gem push pkg/dot-agent-{{ version }}.gem"
+# Update CHANGELOG.md, build, tag, push, create the GitHub release and publish the gem, as `rake release` does. Runs no specs. Run it again after any failure
+[no-exit-message]
+release:
+    {{ bundle }} rake release

@@ -1,0 +1,99 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Writes CHANGELOG.md from this repository's issues and pull requests on
+# GitHub, with VERSION and today's date over what is not released yet.
+#
+#   bin/changelog VERSION
+#
+# github_changelog_generator does the work. The file changes only once it has
+# produced a whole one; nothing is committed. Exit status: 0 written, 1 left as
+# it was, with the reason, 64 usage. Standard library only.
+
+require "open3"
+require "timeout"
+require "tmpdir"
+
+# Runs the generator beside the checkout and takes over what it wrote.
+class Changelog
+  # Why the file was left as it was.
+  class Failure < StandardError; end
+
+  # @return [Integer] seconds; it takes about five, and waits for minutes when GitHub limits it
+  PATIENCE = 180
+
+  # @param version [String] without the leading `v`
+  # @param file [String] the changelog
+  def initialize(version:, file: File.expand_path("../CHANGELOG.md", __dir__))
+    @tag = "v#{version}"
+    @file = file
+  end
+
+  # @return [void]
+  # @raise [Failure]
+  def write
+    text = Dir.mktmpdir("dot-agent-changelog") do |scratch|
+      output = File.join(scratch, "CHANGELOG.md")
+      generate(output)
+      File.exist?(output) ? File.read(output) : ""
+    end
+    raise Failure, "github_changelog_generator wrote no heading for #{tag}" unless text.include?("\n## [#{tag}]")
+
+    File.write(file, text)
+  end
+
+  private
+
+  # @return [String]
+  attr_reader :tag, :file
+
+  # The version's own tag is left out: it may be there from an earlier try, and
+  # would split the release into two sections with one name.
+  #
+  # @param output [String]
+  # @return [void]
+  # @raise [Failure]
+  def generate(output)
+    words = %W[github_changelog_generator --user kigster --project dot-agent --future-release #{tag} --exclude-tags #{tag} --output #{output}]
+    child = Process.spawn({ "CHANGELOG_GITHUB_TOKEN" => token }, *words, chdir: File.dirname(output), out: File::NULL)
+    status = Timeout.timeout(PATIENCE) { Process.wait2(child).last }
+    # 127 is a version manager's stand-in for a gem this Ruby does not have.
+    raise Failure, missing if status.exitstatus == 127
+    raise Failure, "github_changelog_generator failed" unless status.success?
+  rescue Errno::ENOENT
+    raise Failure, missing
+  rescue Timeout::Error
+    Process.kill("TERM", child)
+    Process.wait(child)
+    raise Failure, "github_changelog_generator took longer than #{PATIENCE} seconds"
+  end
+
+  # @return [String]
+  def missing = "github_changelog_generator is not installed; run: gem install github_changelog_generator"
+
+  # It reaches the generator in the environment, where no process list shows it.
+  #
+  # @return [String] CHANGELOG_GITHUB_TOKEN, or the token gh is signed in with
+  # @raise [Failure] when there is neither
+  def token
+    return ENV.fetch("CHANGELOG_GITHUB_TOKEN") unless ENV["CHANGELOG_GITHUB_TOKEN"].to_s.empty?
+
+    found, _err, status = Open3.capture3("gh", "auth", "token")
+    status.success? && !found.strip.empty? ? found.strip : raise(Failure, "no GitHub token; run: gh auth login")
+  rescue Errno::ENOENT
+    raise Failure, "no GitHub token: set CHANGELOG_GITHUB_TOKEN, or install gh"
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  unless ARGV.size == 1 && ARGV.first.match?(/\A\d[\w.]*\z/)
+    warn "Usage: changelog VERSION"
+    exit 64
+  end
+
+  begin
+    Changelog.new(version: ARGV.first).write
+  rescue Changelog::Failure, SystemCallError => e
+    abort("changelog: #{e.message}. CHANGELOG.md is left as it was")
+  end
+end

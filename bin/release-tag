@@ -3,9 +3,9 @@
 
 # The tag of a release. A version is published once RubyGems has it, and until
 # then a tag is only a name: it is made, reused or moved to HEAD, so that
-# `just release` can be run again after any failure.
+# `rake release` can be run again after any failure.
 #
-#   bin/release-tag check VERSION   exit 1 when RubyGems has VERSION; warn about what would ship unpushed
+#   bin/release-tag check VERSION   exit 1 when RubyGems has VERSION; warn about what would ship uncommitted
 #   bin/release-tag tag VERSION     the same question, then v<VERSION> at HEAD, here and on origin
 #
 # It pushes that one tag and nothing else. Exit status: 0 done, 1 stopped, 64 usage.
@@ -21,10 +21,10 @@ class ReleaseTag
 
   # @param version [String] without the leading `v`
   # @param repository [String] the checkout
-  # @param rubygems [String] where gems are published
+  # @param rubygems [String] where gems are published; `gem push` reads RUBYGEMS_HOST too
   # @param environment [Hash{String => String}] added to the environment of every git call
   # @param stderr [IO]
-  def initialize(version:, repository: File.expand_path("..", __dir__), rubygems: "https://rubygems.org", environment: {}, stderr: $stderr)
+  def initialize(version:, repository: File.expand_path("..", __dir__), rubygems: ENV.fetch("RUBYGEMS_HOST", "https://rubygems.org"), environment: {}, stderr: $stderr)
     @version = version
     @repository = repository
     @rubygems = rubygems
@@ -39,7 +39,6 @@ class ReleaseTag
   def check
     unpublished!
     say("warning: uncommitted changes would ship in the gem, and are not in the tag") unless git("status", "--porcelain").empty?
-    say("warning: HEAD is not pushed; the tag would take it to origin, on no branch") if git("branch", "--remotes", "--contains", "HEAD").empty?
   end
 
   # @return [void]

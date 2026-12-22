@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-require "English"
 require "bundler/gem_tasks"
-require "open3"
 require "rspec/core/rake_task"
 require "yard"
 
@@ -38,41 +36,31 @@ end
 Rake::Task[:install].clear_actions.enhance { install_built_gem }
 Rake::Task["install:local"].clear_actions.enhance { install_built_gem("--local") }
 
-desc "Make every file world-readable before packaging, except secrets"
+desc "Make every file git tracks world-readable, except secrets"
 task permissions: [:clean] do
-  # .env files hold decrypted secrets (see .envrc), so they keep their permissions.
-  shell("/usr/bin/find . -path ./.git -prune -o -name '.env*' -prune -o " \
-        "-type d -exec chmod o+rx,g+rx {} + -o -type f -exec chmod o+r,g+r {} +")
+  # .env files hold decrypted secrets (see .envrc), so they keep their permissions. So does what git
+  # does not track, and what a link leads to.
+  tracked = IO.popen(%w[git ls-files -z], &:read).split("\0")
+  files = tracked.reject { |file| file.match?(%r{(\A|/)\.env}) || File.symlink?(file) || !File.file?(file) }
+  folders = files.flat_map { |file| Pathname(file).dirname.descend.to_a }.uniq | [Pathname(".")]
+  files.each { |file| File.chmod(File.stat(file).mode | 0o044, file) }
+  folders.each { |folder| folder.chmod(folder.stat.mode | 0o055) }
 end
 
 # bin/build-gem sets what the gem's files need, executables included, whatever
 # the checkout and the umask say; every way to build the gem goes through it.
 Rake::Task[:build].clear_actions.enhance([:permissions]) { shell("bin/build-gem", "pkg") }
 
-# GitHub answers 60 questions an hour without a token, which is too few. The
-# token goes to the generator in its environment, where no process list or
-# printed command shows it.
-#
-# @return [Hash{String => String}] CHANGELOG_GITHUB_TOKEN as it is set, or the one gh is signed in with
-def changelog_token
-  return {} if ENV["CHANGELOG_GITHUB_TOKEN"]
-
-  token, _err, status = Open3.capture3("gh", "auth", "token")
-  status.success? ? { "CHANGELOG_GITHUB_TOKEN" => token.strip } : {}
-rescue Errno::ENOENT
-  {}
-end
-
-desc "Write CHANGELOG.md from GitHub's issues and pull requests, this version as the next release; commits nothing"
+desc "Write CHANGELOG.md from GitHub's issues and pull requests, for this version; commits nothing"
 task :changelog do
-  version = Gem::Specification.load(Dir["*.gemspec"].first).version
-  command = %W[github_changelog_generator --user kigster --project dot-agent --future-release v#{version}]
-  puts "running: #{command.join(" ")}"
-  # Outside the bundle, which does not hold the generator. 127 is a version manager's shim without the gem.
-  done = Bundler.with_unbundled_env { system(changelog_token, *command) }
-  abort "github_changelog_generator is not installed; run: gem install github_changelog_generator" if done.nil? || $CHILD_STATUS.exitstatus == 127
-  abort "failed: #{command.join(" ")}" unless done
+  Bundler.with_unbundled_env { shell("bin/changelog", Gem::Specification.load(Dir["*.gemspec"].first).version.to_s) }
 end
+
+# Bundler's release keeps a tag that is there, even one behind the commit it
+# builds. The scripts run outside the bundle, which holds no changelog generator.
+Rake::Task[:release].clear
+desc "Update CHANGELOG.md, build, tag, push, create the GitHub release and publish the gem; runs no specs"
+task(:release) { Bundler.with_unbundled_env { exec(RbConfig.ruby, "bin/release") } }
 
 YARD::Rake::YardocTask.new(:doc) do |t|
   t.files = %w[lib/**/*.rb exe/* - README.md LICENSE.txt]
