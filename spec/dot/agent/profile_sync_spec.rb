@@ -143,6 +143,18 @@ RSpec.describe Dot::Agent::ProfileSync do
     it { expect(err.string).to eq("") }
   end
 
+  describe "for a repository git cannot read" do
+    let(:yes) { true }
+
+    before do
+      File.write(File.join(profile, ".git", "HEAD"), "nonsense\n")
+      sync
+    end
+
+    it { expect(err.string).to include("git could not read the status of your profile") }
+    it { expect(err.string).not_to include("committed") }
+  end
+
   describe "when the push fails" do
     let(:yes) { true }
 

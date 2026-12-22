@@ -18,14 +18,7 @@ module Dot
           # @return [void]
           # @raise [ConfigError] when there is no valid profile, or the file breaks the schema
           def call(file: nil, profile: nil, **)
-            paths = paths(profile:)
-            unless file
-              Sources.new(paths:, reporter:).ready!
-              file = paths.config_file
-            end
-            ConfigurationSchema.new(paths.config_schema).check!(file)
-            Sources.validate_file(file)
-            reporter.ok("#{file} is valid")
+            ConfigurationCheck.call(paths: paths(profile:), reporter:, file:)
           end
         end
       end
