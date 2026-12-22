@@ -45,8 +45,8 @@ module Dot
           refuse_foreign!(files) { SharedFiles.ours?(it, versions.text("HEAD", it), here(it)) }
         end
 
-        # Deletes what a killed run left beside the files, which git would take
-        # for new ones.
+        # Deletes what a killed `install` left beside the files, which git
+        # would take for new ones.
         #
         # @return [void]
         def sweep
@@ -55,11 +55,18 @@ module Dot
           end
         end
 
-        # @param base [String, nil] a commit; nil when the two sides share none
-        # @return [Array<String>] the files the commits here changed since
-        # @raise [Foreign] when one is not dota's alone
-        def committed(base)
-          refuse_foreign!(versions.changed_since(base)) { SharedFiles.ours?(it, base && versions.text(base, it), versions.text("HEAD", it)) }
+        # Judges each commit, not only what they come to: a merge keeps them
+        # all, and the next push publishes them. What one added and a later one
+        # took out, a secret perhaps, would be at origin for good.
+        #
+        # @param theirs [String] a commit
+        # @return [Array<String>] the files that differ from the last commit both sides have
+        # @raise [Foreign] when a commit here changed a file that is not dota's alone
+        def committed(theirs)
+          commits = versions.commits_beyond(theirs)
+          refuse_foreign!(versions.touched_by(*commits.map(&:first))) { true }
+          commits.each { |commit, *parents| refuse_foreign!(versions.touched_by(commit)) { ours_in?(it, commit, parents) } }
+          refuse_foreign!(versions.changed_since(git.merge_base("HEAD", theirs))) { true }
         end
 
         # @param theirs [String] the commit `origin` has
@@ -69,7 +76,7 @@ module Dot
           base = git.merge_base("HEAD", theirs)
           return Target.new(commit: theirs, merged: []) if [theirs, git.head].include?(base)
 
-          files = committed(base)
+          files = committed(theirs)
           texts = files.to_h { [it, SharedFiles.merge(it, base: versions.text(base, it), here: versions.text("HEAD", it), there: versions.text(theirs, it))] }
           Target.new(commit: versions.merge_beside(theirs, texts.compact, message: MESSAGE), merged: files)
         end
@@ -108,6 +115,15 @@ module Dot
         # @return [Versions]
         attr_reader :versions
 
+        # @param file [String] one of dota's
+        # @param commit [String]
+        # @param parents [Array<String>] none for the first commit
+        # @return [Boolean] whether only dota changed it there, seen from one of the parents
+        def ours_in?(file, commit, parents)
+          after = versions.text(commit, file)
+          (parents.empty? ? [nil] : parents.map { versions.text(it, file) }).any? { SharedFiles.ours?(file, it, after) }
+        end
+
         # @param files [Array<String>]
         # @yieldparam file [String] one of dota's
         # @yieldreturn [Boolean] whether only dota changed it
@@ -141,6 +157,11 @@ module Dot
           versions.stage(file, entry)
         end
 
+        # In git's own folder, so that no commit can take what a killed run left.
+        #
+        # @return [String]
+        def scratch = @scratch ||= File.join(git.read("rev-parse", "--absolute-git-dir").chomp, "dota-pull.tmp")
+
         # @param file [String]
         # @param text [String, nil] nil deletes it
         # @return [true]
@@ -149,7 +170,8 @@ module Dot
           return FileUtils.rm_f(path) && true unless text
 
           FileUtils.mkdir_p(File.dirname(path))
-          SafePath.write_atomically(path, text)
+          File.write(scratch, text)
+          File.rename(scratch, path)
           true
         end
       end

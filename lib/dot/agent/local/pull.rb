@@ -45,8 +45,17 @@ module Dot
         def target(theirs, files)
           reunion.target(theirs)
         rescue Foreign => e
-          raise ConfigError, "your profile and origin both have new commits, and yours change #{e.message}. To put yours on top of origin's, " \
-                             "run#{" #{dota("local commit")} first, then" if files.any?}: #{git.reconcile}"
+          raise ConfigError, "#{explain(theirs, e.message)}, run#{" #{dota("local commit")} first, then" if files.any?}: #{git.reconcile(theirs)}"
+        end
+
+        # @param theirs [String]
+        # @param changed [String] the files
+        # @return [String] what is in the way, and what the command after it is for
+        def explain(theirs, changed)
+          return "your profile and origin both have new commits, and yours change #{changed}. To put yours on top of origin's" unless git.dropped_by(theirs)
+
+          "origin's history was rewritten, and your profile still has commits that are gone there. Yours change #{changed}. " \
+            "To leave out what is gone, and keep what was only here"
         end
 
         # @param merged [Array<String>]
@@ -66,8 +75,7 @@ module Dot
           reporter.note("dry run: would keep the rows of both sides in #{files.join(", ")}") if files.any?
           return unless git.unpushed? && git.upstream
 
-          base = git.merge_base("HEAD", git.upstream)
-          reporter.note("dry run: would merge your commits with origin's when both have new ones") if reunion.committed(base)
+          reporter.note("dry run: would merge your commits with origin's when both have new ones") if reunion.committed(git.upstream)
         rescue Foreign => e
           reporter.note("dry run: would stop if origin has new commits too, since yours change #{e.message}")
         end

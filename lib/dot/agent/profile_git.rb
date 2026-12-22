@@ -236,8 +236,28 @@ module Dot
         raise ConfigError, "your profile has an unfinished #{unfinished.last}; finish it first, #{next_step}" if unfinished
       end
 
-      # @return [String] the command that puts local commits on top of `origin`'s
-      def reconcile = "git -C #{directory.shellescape} pull --rebase origin #{branch.shellescape}"
+      # What `origin` had, HEAD still has, and a rewritten history dropped.
+      # git's reflog of the remote branch knows, also after another fetch.
+      #
+      # @param theirs [String] the commit `origin` has now
+      # @return [String, nil] the last such commit; nil when nothing was rewritten, as far as git remembers
+      def dropped_by(theirs)
+        out, _err, status = git("merge-base", "--fork-point", "refs/remotes/origin/#{branch}", "HEAD")
+        out.strip if status.success? && !ancestor?(out.strip, theirs)
+      end
+
+      # The command that puts local commits on top of `origin`'s. After a
+      # rewrite it names where they begin: a plain rebase would bring back what
+      # was dropped, once git forgot that `origin` ever had it.
+      #
+      # @param theirs [String, nil] the commit `origin` has, when it was fetched
+      # @return [String]
+      def reconcile(theirs = nil)
+        dropped = theirs && dropped_by(theirs)
+        return "git -C #{directory.shellescape} rebase --onto #{theirs} #{dropped}" if dropped
+
+        "git -C #{directory.shellescape} pull --rebase origin #{branch.shellescape}"
+      end
 
       # Asks git something about the profile, for a question no method here
       # answers.

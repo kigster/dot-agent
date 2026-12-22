@@ -268,6 +268,93 @@ RSpec.describe "dota local pull past the files dota writes", type: :aruba do
     end
   end
 
+  # What a commit added and a later one took out is still in the history a
+  # merge would keep, and the next push would publish it.
+  describe "with a commit here that a later one takes back" do
+    before do
+      share_manifest_from_there
+      File.write(manifest, table("lorenz" => "5", "mine" => "1", "tidy" => "1"))
+      HermeticGit.commit_all(profile, "Refresh here")
+    end
+
+    # @return [void]
+    def share_manifest_from_there
+      write(other, path, table("mine" => "1", "tidy" => "2"))
+      share("Refresh there")
+    end
+
+    # @param file [String]
+    # @param text [String]
+    # @return [void]
+    def commit_and_revert(file, text)
+      write(profile, file, text)
+      HermeticGit.commit_all(profile, "Add it")
+      here("revert", "--no-edit", "HEAD")
+    end
+
+    it "stops for a file of the person's", :aggregate_failures do
+      commit_and_revert("context/note.md", "a note\n")
+      expect(pull).to include("yours change context/note.md", "run: git -C #{profile} pull --rebase origin main")
+      expect(command).to have_exit_status(78)
+      expect(here("log", "-1", "--format=%s")).to start_with("Revert")
+    end
+
+    it "stops for a line of the person's in a file of dota's" do
+      commit_and_revert(path, "#{table("mine" => "1")}# s3cret\n")
+      expect(pull).to include("yours change #{path}")
+    end
+
+    it "merges rows of dota's that came and went" do
+      commit_and_revert(path, table("enigma" => "8"))
+      expect(pull).to include("merged your commits with origin's")
+    end
+  end
+
+  describe "when origin's history was rewritten to take a secret out" do
+    before do
+      start = HermeticGit.git(other, "rev-parse", "HEAD").chomp
+      write(other, "context/notes.md", "s3cret\n")
+      share("Add notes")
+      FileUtils.rm(File.join(other, "context/notes.md"))
+      write(other, path, table("mine" => "1", "tidy" => "2"))
+      share("Take the secret out")
+      here("pull", "--quiet")
+      HermeticGit.git(other, "reset", "--quiet", "--soft", start)
+      HermeticGit.commit_all(other, "Start again")
+      HermeticGit.git(other, "push", "--quiet", "--force-with-lease", "origin", "HEAD")
+    end
+
+    # @return [String] what the history here holds of the secret
+    def secret = here("log", "-S", "s3cret", "--format=%s", "HEAD")
+
+    # Runs the command the refusal gives, and nothing else.
+    #
+    # @return [void]
+    def follow(advice) = here(*advice[/run: git -C \S+ (.*)$/, 1].shellsplit)
+
+    it "refuses, and says what happened", :aggregate_failures do
+      expect(pull).to include("origin's history was rewritten", "context/notes.md")
+      expect(command).to have_exit_status(78)
+      expect(secret).not_to be_empty
+    end
+
+    it "gives a command that leaves the secret out" do
+      follow(pull)
+      expect([secret, here("rev-parse", "HEAD"), here("status", "--porcelain")]).to eq(["", theirs, ""])
+    end
+
+    it "gives the same command when asked again" do
+      expect(Array.new(3) { pull }.uniq.size).to eq(1)
+    end
+
+    it "gives a command that keeps what was only here" do
+      write(profile, "context/mine.md", "mine\n")
+      HermeticGit.commit_all(profile, "Add mine")
+      follow(pull)
+      expect([secret, here("log", "--format=%s", "origin/main..HEAD"), File.read(File.join(profile, "context/mine.md"))]).to eq(["", "Add mine", "mine\n"])
+    end
+  end
+
   # Killed before each program it starts and before each file it writes: what
   # is there is the old state or the new one, and pulling again finishes.
   describe "killed at any point" do
@@ -299,7 +386,8 @@ RSpec.describe "dota local pull past the files dota writes", type: :aruba do
     def damage
       lost = rows("enigma" => "8", "lorenz" => "5", "mine" => "1") - File.readlines(manifest)
       subject = here("log", "-1", "--format=%s")
-      [("lost #{lost}" if lost.any?), ("at #{subject}" unless ["Refresh here", Dot::Agent::Local::Reunion::MESSAGE].include?(subject))].compact
+      changed = here("status", "--porcelain", "--untracked-files=all").lines.map { it.split.last } - [path]
+      [("lost #{lost}" if lost.any?), ("left #{changed}" if changed.any?), ("at #{subject}" unless ["Refresh here", Dot::Agent::Local::Reunion::MESSAGE].include?(subject))].compact
     end
 
     # @param step [Integer]

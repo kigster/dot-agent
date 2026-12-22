@@ -20,6 +20,20 @@ module Dot
           git.read(*list).split("\0")
         end
 
+        # @param theirs [String] a commit
+        # @return [Array<Array<String>>] each commit HEAD has and theirs does not, followed by its parents
+        def commits_beyond(theirs) = git.read("rev-list", "--parents", "HEAD", "--not", theirs).lines.map(&:split)
+
+        # Every file those commits touch, also one that a later commit put
+        # back. A merge counts for what it has unlike every parent.
+        #
+        # @param commits [Array<String>]
+        # @return [Array<String>]
+        def touched_by(*commits)
+          list = %w[diff-tree --stdin --no-commit-id -c --root -r --name-only --no-renames -z]
+          git.read(*list, stdin: commits.map { "#{it}\n" }.join).split("\0").uniq
+        end
+
         # @param commit [String]
         # @param path [String]
         # @return [String, nil] its mode and object there, `100644 <hash>`; nil when it is not there
