@@ -33,10 +33,10 @@ class SmokeGem
   ROOT = File.expand_path("..", __dir__)
 
   # @return [Array<String>] what the installed gem may hold at its top level
-  TOP_LEVEL = %w[CHANGELOG.md LICENSE.txt README.md exe lib resources].freeze
+  TOP_LEVEL = %w[CHANGELOG.md LICENSE.txt README.md docs exe lib resources vendor].freeze
 
   # @return [Array<String>] what the installed gem must hold under resources/
-  RESOURCES = %w[bin config profile skills configuration.example.yml configuration.schema.json].freeze
+  RESOURCES = %w[bin concept config profile skills configuration.example.yml configuration.schema.json].freeze
 
   # @return [Hash{String => String}] the git identity generate commits the profile with; the
   #   scratch HOME has no git configuration, and generate never lets git guess one
@@ -86,6 +86,7 @@ class SmokeGem
     check_activation
     check_contents
     check_commands
+    check_concept
     check_profile
     check_install
     out.puts("")
@@ -126,8 +127,8 @@ class SmokeGem
   def environment
     real_gems = gem_path.reject { it.start_with?(scratch) }
     {
-      "PATH" => [path("gems/bin"), ruby_bindir, File.dirname(which("git")), "/usr/bin", "/bin"].uniq.join(File::PATH_SEPARATOR),
-      "HOME" => path("home"), "XDG_CONFIG_HOME" => path("xdg"), "CODEX_HOME" => path("codex"),
+      "PATH" => [path("stubs"), path("gems/bin"), ruby_bindir, File.dirname(which("git")), "/usr/bin", "/bin"].uniq.join(File::PATH_SEPARATOR),
+      "HOME" => path("home"), "TMPDIR" => path("tmp"), "XDG_CONFIG_HOME" => path("xdg"), "CODEX_HOME" => path("codex"),
       "GEM_HOME" => path("gems"), "GEM_PATH" => [path("gems"), *real_gems].join(File::PATH_SEPARATOR),
       "LANG" => "en_US.UTF-8", "NO_COLOR" => "1", "TERM" => "dumb", **IDENTITY
     }
@@ -254,7 +255,8 @@ class SmokeGem
     skills = Dir.children(File.join(installed, "resources", "skills")).sort
     expect("the #{skills.size} skills git tracks in the checkout, pr-review-cycle among them", skills == tracked_skills.sort && skills.include?("pr-review-cycle"))
     expect("no evals/ directory anywhere", Dir.glob("**/evals", base: installed).empty?)
-    expect("no spec, docs or .github", Dir.glob(%w[spec docs .github **/*_spec.rb], base: installed).empty?)
+    expect("no spec or .github", Dir.glob(%w[spec .github **/*_spec.rb], base: installed).empty?)
+    expect("docs/ holds dota-explanation.adoc alone", Dir.children(File.join(installed, "docs")) == ["dota-explanation.adoc"])
   end
 
   # @return [void]
@@ -264,6 +266,24 @@ class SmokeGem
     run("dota", "--help", show: 8)
     run("dota", "examples", show: 10)
     run("pr-review-labels", "--help", show: 3)
+  end
+
+  # The document and the drawings, and every library that converts them. The
+  # openers are stubs that record the file they are given, so no viewer starts.
+  #
+  # @return [void]
+  def check_concept
+    out.puts("\n# the concept commands")
+    FileUtils.mkdir_p([path("stubs"), path("tmp")])
+    %w[open xdg-open].each do |opener|
+      File.write(path("stubs/#{opener}"), "#!/bin/sh\nprintf '%s' \"$1\" > '#{path("opened")}'\n", perm: 0o755)
+    end
+    expect("concept explain prints the document", run("dota", "concept", "explain", show: 3).include?("dota install"))
+    expect("concept show draws the flowcharts", run("dota", "concept", "show", show: 8).match?(/│ +dota install +│/))
+    { "--markdown" => "# ", "--pdf" => "%PDF-" }.each do |flag, start|
+      run("dota", "concept", "explain", flag)
+      expect("concept explain #{flag} opens a file that starts with #{start.inspect}", File.binread(File.read(path("opened"))).start_with?(start))
+    end
   end
 
   # @return [void]

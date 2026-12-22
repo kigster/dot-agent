@@ -11,12 +11,20 @@ module Dot
       # git: dota ignores them and acts on how the editor ended, so the editor
       # is always waited for and never left running behind the prompt. TERM
       # and HUP sent to dota are passed on to the editor.
+      #
+      # Any program that takes over the terminal needs the same, so a caller
+      # outside `configure` reaches this through {Configure.attend}.
       class Runner
         # @return [Array<String>] signals dota ignores while the editor runs
         IGNORED = %w[INT QUIT].freeze
 
         # @return [Array<String>] signals dota passes on to the editor as TERM
         FORWARDED = %w[TERM HUP].freeze
+
+        # @param consequence [String] ends every error: what a failure means for the user
+        def initialize(consequence: "the file was not validated")
+          @consequence = consequence
+        end
 
         # @param argv [Array<String>] the program and its arguments
         # @return [void]
@@ -36,6 +44,9 @@ module Dot
 
         private
 
+        # @return [String]
+        attr_reader :consequence
+
         # @param program [String]
         # @param status [Process::Status]
         # @param stopped [Boolean] whether dota was asked to stop
@@ -44,10 +55,10 @@ module Dot
           return if status.success? && !stopped
 
           if stopped || (status.signaled? && status.termsig == Signal.list["INT"])
-            raise Interrupted, "interrupted while #{program} was open; the file was not validated"
+            raise Interrupted, "interrupted while #{program} was open; #{consequence}"
           end
 
-          raise Error, "#{program} #{how_it_ended(status)}; the file was not validated"
+          raise Error, "#{program} #{how_it_ended(status)}; #{consequence}"
         end
 
         # @param status [Process::Status]
@@ -64,7 +75,7 @@ module Dot
         def start(argv)
           Process.spawn(*argv)
         rescue SystemCallError, ArgumentError => e
-          raise UsageError, "cannot run #{argv.first.inspect}: #{e.message}"
+          raise UsageError, "cannot run #{argv.first.inspect}: #{e.message}; #{consequence}"
         end
 
         # @param pid [Integer] the editor

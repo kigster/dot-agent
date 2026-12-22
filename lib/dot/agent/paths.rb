@@ -94,6 +94,15 @@ module Dot
       # @return [String] skills authored in this gem
       def skills_source = File.join(resources, "skills")
 
+      # @return [String] the document `concept explain` prints, the only copy of it
+      def explanation = File.join(gem_root, "docs", "dota-explanation.adoc")
+
+      # @return [String] the flowcharts `concept show` draws
+      def concept_diagrams = File.join(resources, "concept")
+
+      # @return [String] the vendored library that draws them
+      def merbmaid = File.join(gem_root, "vendor", "merbmaid", "lib", "merbmaid.rb")
+
       # @return [String] where sources are cloned or run
       def staging = File.join(work, ".sources")
 
@@ -102,6 +111,13 @@ module Dot
 
       # @return [String] the assembled plugin bundles
       def plugins = File.join(work, "plugins")
+
+      private
+
+      # What ships beside lib/ and is not installed anywhere, so no variable moves it.
+      #
+      # @return [String] the directory of the gem, or of its checkout
+      def gem_root = File.expand_path("../../..", __dir__)
     end
   end
 end

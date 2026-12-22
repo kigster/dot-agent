@@ -12,9 +12,13 @@ RSpec.describe "the README's commands", type: :aruba do
     last_command_started.stdout.scan(/^  (\w[\w-]*)\s{2,}\S/).flatten
   end
 
+  # A group with a description of its own, such as `concept`, lists its
+  # subcommands only in its own help.
   let(:groups) do
-    run_command_and_stop("dota --help")
-    last_command_started.stdout.scan(/^  (\w+)\s+Subcommands:/).flatten
+    listed_by("dota --help").select do |name|
+      run_command_and_stop("dota #{name} --help")
+      last_command_started.stdout.match?(/^(SUB)?COMMANDS$/)
+    end
   end
   let(:registered) do
     listed_by("dota --help").flat_map { |name| groups.include?(name) ? listed_by("dota #{name} --help").map { |sub| "#{name} #{sub}" } : [name] }
@@ -28,7 +32,7 @@ RSpec.describe "the README's commands", type: :aruba do
   it { expect(in_shell_blocks).to include("install", "checkout", "generate", "completion") }
   it { expect(registered).to include(*in_shell_blocks) }
 
-  ReadmeGuide.usage_rows(groups: %w[config]).map { it.join(" ") }.each do |words|
+  ReadmeGuide.usage_rows(groups: %w[concept config]).map { it.join(" ") }.each do |words|
     describe "dota #{words}" do
       subject(:command) { last_command_started }
 

@@ -5,7 +5,8 @@ module Dot
     # Writes the profile's configuration from the one the gem ships, shaped
     # by the person's answers (`write`), or opens it in an editor and
     # validates what was saved (`edit`). The facade of the `configure`
-    # command: everything behind it is reached through these two.
+    # command: everything behind it is reached through these two, and `attend`, which
+    # lends the way the editor is run to other commands.
     module Configure
       class << self
         # @param paths [Paths] where the profile lives
@@ -59,6 +60,20 @@ module Dot
           Runner.new.call(invocation.argv)
           verdict(Validation.new(schema_path: paths.config_schema, installer_check:), file, reporter)
         end
+
+        # Runs a program that takes over the terminal, such as a pager, and waits
+        # for it, with the signals handled as they are for the editor.
+        #
+        # @param argv [Array<String>] the program and its arguments, never through a shell
+        # @param consequence [String] ends the error when it fails
+        # @return [void]
+        # @raise [UsageError] when it cannot be started
+        # @raise [Interrupted] when it was interrupted, or dota was told to stop
+        # @raise [Error] when it exits with an error or is killed
+        #
+        # @example
+        #   Dot::Agent::Configure.attend(["less", "-R", file], consequence: "drop --less")
+        def attend(argv, consequence:) = Runner.new(consequence:).call(argv)
 
         # @return [Array<String>] the `--with` values, for help and messages
         def editor_names = Editors.names

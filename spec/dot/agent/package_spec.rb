@@ -116,17 +116,21 @@ RSpec.describe "the packaged gem" do
   # @return [Array<String>] the files git tracks that belong in the gem, found without the gemspec
   def shippable
     tracked = IO.popen(%w[git ls-files -z], err: IO::NULL) { |ls| ls.readlines("\x0", chomp: true) }
-    tracked.select { it.start_with?("lib/", "exe/", "resources/") && !it.match?(%r{\Aresources/skills/[^/]+/evals/}) }
+    tracked.select { it.start_with?("lib/", "exe/", "resources/", "vendor/merbmaid/") && !it.match?(%r{\Aresources/skills/[^/]+/evals/}) }
   end
 
   it { is_expected.to include(*shippable) }
 
-  it("ships only the library, the executables, resources and the top-level documents") do
-    expect(files).to all(match(%r{\A((lib|exe|resources)/.+|README\.md|CHANGELOG\.md|LICENSE\.txt)\z}))
+  it("ships only the library, the executables, resources, merbmaid and the documents") do
+    expect(files).to all(match(%r{\A((lib|exe|resources|vendor/merbmaid)/.+|docs/dota-explanation\.adoc|README\.md|CHANGELOG\.md|LICENSE\.txt)\z}))
   end
 
   it { is_expected.to include("exe/dota", "exe/pr-review-labels", "resources/config/AGENTS.md", "resources/configuration.example.yml") }
   it { expect(PackagedGem.specification.executables).to eq(%w[dota pr-review-labels]) }
+
+  it { is_expected.to include("docs/dota-explanation.adoc", "vendor/merbmaid/lib/merbmaid.rb", "vendor/merbmaid/LICENSE") }
+  it { is_expected.to include("resources/concept/1-set-up.mmd", "resources/concept/2-keep-in-step.mmd") }
+
   it { is_expected.to include("resources/profile/.dot-agent.yml", "resources/profile/config/AGENTS.md") }
   it("ships every skill in the repository") { is_expected.to include(*shippable.grep(%r{\Aresources/skills/[^/]+/SKILL\.md\z})) }
   it("ships every skill's references") { is_expected.to include(*shippable.grep(%r{\Aresources/skills/[^/]+/references/.+\.md\z})) }

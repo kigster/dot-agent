@@ -28,6 +28,9 @@ RSpec.describe Dot::Agent::Paths do
   its(:skills_source) { is_expected.to end_with("resources/skills") }
   its(:example_config) { is_expected.to be_an_existing_file }
   its(:config_schema) { is_expected.to be_an_existing_file }
+  its(:explanation) { is_expected.to be_an_existing_file }
+  its(:merbmaid) { is_expected.to be_an_existing_file }
+  its(:concept_diagrams) { is_expected.to end_with("resources/concept") }
   its(:config_file) { is_expected.to eq(File.join(paths.profile, "config", "configuration.yml")) }
 
   describe "when the environment overrides every directory" do
