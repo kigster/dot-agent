@@ -44,6 +44,7 @@ module Dot
 
           @blocks = Vocabulary::TOOL_KINDS.to_h { |kind| [kind, document.fetch(kind, []).map { Tool.from_yaml(kind, it) }] }
           reject_twins
+          @named = document.keys
           @hooks = document.key?("hooks") ? Hooks.parse(document["hooks"]) : []
         end
 
@@ -56,6 +57,10 @@ module Dot
         # @param kind [String] "agents" or "executables"
         # @return [Array<Tool>]
         def tools(kind) = blocks.fetch(kind)
+
+        # @param kind [String] "agents" or "executables"
+        # @return [Boolean] whether the file has the block, an empty one included
+        def block?(kind) = named.include?(kind)
 
         # Every agent this machine should be considered to have a reader in:
         # the `agents:` block. `executables:` is deliberately not part of this;
@@ -72,6 +77,9 @@ module Dot
 
         # @return [Hash{String => Array<Tool>}]
         attr_reader :blocks
+
+        # @return [Array<String>] the top-level keys of the file
+        attr_reader :named
 
         # Unknown keys first, everywhere, so a misspelled key is named as one
         # rather than reported as whatever its absence breaks.

@@ -52,6 +52,29 @@ RSpec.describe Dot::Agent::CLI::Tools, type: :aruba do
     it { expect(command.stdout).to match(/^executables$.*fake-tool not installed/m) }
   end
 
+  # What the shipped configuration holds before anybody chooses, then a file without the block.
+  { "agents" => ["no coding agents are listed yet in", "`dota configure` asks which ones you use"],
+    "executables" => ["no executables are listed yet in", "`dota configure --flow manual` asks about each one"] }.each do |kind, (empty, step)|
+    ["list", "install", "update", "install fake-agent"].each do |verb|
+      describe "#{kind} #{verb}, with nothing listed" do
+        let(:arguments) { "#{kind} #{verb}" }
+        let(:configuration) { "agents: []\nexecutables: []\nsources: []\n" }
+        let(:said) { command.stdout + command.stderr }
+
+        it { is_expected.to have_exit_status(0) }
+        it { expect(said).to include("#{empty} ~/.config/dot-agent/profile/config/configuration.yml", step, "`dota configure --edit` opens the file") }
+        it { expect(said).not_to include("block") }
+
+        context "without the block" do
+          let(:configuration) { "sources: []\n" }
+
+          it { is_expected.to have_exit_status(0) }
+          it { expect(said).to include("~/.config/dot-agent/profile/config/configuration.yml has no #{kind}: block", step) }
+        end
+      end
+    end
+  end
+
   {
     "agents --reinstall" => /--reinstall goes with install/, "agents list --reinstall" => /--reinstall goes with install/,
     "agents update --reinstall" => /--reinstall goes with install/, "agents -n" => /list changes nothing/,

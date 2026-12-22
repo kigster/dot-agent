@@ -247,7 +247,7 @@ RSpec.describe Dot::Agent::Sources, "#tools" do
 
       before { sources.tools("executables") }
 
-      it { expect(output).to include("no executables: block in ~/.config/dot-agent/profile/config/configuration.yml") }
+      it { expect(output).to include("~/.config/dot-agent/profile/config/configuration.yml has no executables: block") }
     end
 
     describe "when the name is not on the list" do
