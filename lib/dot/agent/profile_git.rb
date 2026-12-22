@@ -84,16 +84,19 @@ module Dot
         refuse_nested_repositories!
       end
 
-      # Commits everything in the working tree.
+      # Commits everything in the working tree, or only the paths named: then
+      # whatever else is changed or staged stays as it is.
       #
       # @param message [String]
+      # @param only [Array<String>] files relative to the profile; everything when empty
       # @return [void]
       # @raise [ConfigError] when the profile is not {#committable!}, or git cannot stage or commit
-      def commit(message: MESSAGE)
-        committable!
-        retry_with = command(:commit, message:)
-        expect!(git("add", "--all"), "commit", retry_with:)
-        expect!(git("-c", "user.useConfigOnly=true", "commit", "--quiet", "-m", message), "commit", retry_with:)
+      def commit(message: MESSAGE, only: [])
+        only.empty? ? committable! : refuse_conflicts!
+        retry_with = command(:commit, message:, only:)
+        add, narrowed = pathspecs(only)
+        expect!(git("add", *add), "commit", retry_with:)
+        expect!(git("-c", "user.useConfigOnly=true", "commit", "--quiet", "-m", message, *narrowed), "commit", retry_with:)
       end
 
       # @return [void]
@@ -120,11 +123,14 @@ module Dot
 
       # @param step [Symbol] :commit, :push or :pull
       # @param message [String] for :commit
+      # @param only [Array<String>] for :commit, as in {#commit}
       # @return [String] the step as a person would type it
-      def command(step, message: MESSAGE)
+      def command(step, message: MESSAGE, only: [])
         git = "git -C #{directory.shellescape}"
         case step
-        when :commit then "#{git} add --all && #{git} commit -m #{message.shellescape}"
+        when :commit
+          add, narrowed = pathspecs(only)
+          "#{git} add #{add.shelljoin} && #{git} #{["commit", "-m", message, *narrowed].shelljoin}"
         when :push then "#{git} push -u origin HEAD"
         when :pull then "#{git} fetch origin #{branch.shellescape} && #{git} merge #{FAST_FORWARD.join(" ")}"
         end
@@ -137,6 +143,10 @@ module Dot
 
       # @return [Sources::Runner]
       attr_reader :runner
+
+      # @param only [Array<String>]
+      # @return [Array(Array<String>, Array<String>)] what `git add` and `git commit` take to commit those files, or everything
+      def pathspecs(only) = only.empty? ? [["--all"], []] : [["--", *only], ["--only", "--", *only]]
 
       # @overload git(*arguments)
       #   @param arguments [Array<String>] everything after `git -C <profile>`

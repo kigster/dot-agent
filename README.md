@@ -158,6 +158,7 @@ dota configure --flow curated         # every block kept as shipped, no question
 dota configure --flow minimal         # every block dropped; add what you want later
 dota configure --answers answers.yml  # answers from a file, or a whole configuration to use as it is
 dota configure -n                     # ask and check, then print the configuration; write nothing
+dota configure --no-context           # leave your context files for later
 dota configure --edit --with vscode   # skip the questions: edit the configuration, then validate it
 ```
 
@@ -185,7 +186,15 @@ A manual selection walks the complete configuration block by block: each source,
 - Your answers are saved in the profile as `.dota.customizations.yml`, in the `--answers` format below. The next `dota configure` asks again, with them as the defaults; `--flow manual -y` takes them without asking. `-y` alone answers nothing, so it leaves them as they are.
 - It rewrites one section of the profile's `config/AGENTS.md`, "Tools this profile installs", to match the executables you kept. The rest of the file stays as you wrote it.
 - `--edit` opens the existing configuration in an editor (`--with vscode`, `cursor`, `vim`, `emacs` or `jetbrains`; otherwise `$VISUAL`, then `$EDITOR`) and validates it when the editor closes. An invalid file stays as you left it.
-- With nobody at a terminal and none of `-y`, `--answers`, or a `--flow` other than `manual`, it exits 64. It never commits; `install` offers that.
+- With nobody at a terminal and none of `-y`, `--answers`, or a `--flow` other than `manual`, it exits 64. It commits only the context files you wrote in; `install` offers to commit the rest.
+
+At a terminal, `configure` ends by offering to open your context files in the editor, one by one: `context/about-me.md`, `context/how-i-like-to-work.md` and `context/forbidden-identities.md`, which `install` gives to every agent.
+
+- A file you already have is opened as it is, never replaced. A missing one starts from the gem's template.
+- The files you wrote in go into one commit, `Write my agent context`. Nothing else in the profile does, staged or not.
+- A template you left as it was, or emptied, is not committed; one that `configure` had just copied is removed again.
+- Answer no, or pass `--no-context`, to skip this. `--context` and `-y` open the files without asking. Without a terminal the step is skipped, and `configure` says so.
+- If the editor cannot be found or fails, your configuration and the files you saved stay, and `configure` tells you.
 
 An answers file names a choice (`keep`, `unfilter` or `drop`; `true` and `false` mean keep and drop) for any block, and the agents. Whatever it leaves out is asked, or taken from the flow. With one of the first six configurations it may name only the agents:
 

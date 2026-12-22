@@ -3,7 +3,7 @@
 module Dot
   module Agent
     # Writes the profile's configuration from one the gem ships, shaped
-    # by the person's answers (`write`), or opens it in an editor and
+    # by the person's answers, then opens the context files (`write`), or opens it in an editor and
     # validates what was saved (`edit`). The facade of the `configure`
     # command: everything behind it is reached through these two, and `attend`, which
     # lends the way the editor is run to other commands.
@@ -17,6 +17,7 @@ module Dot
         # @param yes [Boolean] take the shipped configuration (or each saved answer), then open the editor
         # @param with [String, nil] the editor to open afterwards
         # @param dry_run [Boolean] ask and check, then print what would be written
+        # @param context [Boolean, nil] open the context files afterwards; nil asks, false does not
         # @param env [Hash{String => String}] usually ENV
         # @param installer_check [#call, nil] the installer's validator, for the edit afterwards
         # @return [void]
@@ -26,10 +27,11 @@ module Dot
         #
         # @example
         #   Dot::Agent::Configure.write(paths:, reporter:, prompt: nil, flow: "curated")
-        def write(paths:, reporter:, prompt:, flow: nil, answers: nil, yes: false, with: nil, dry_run: false, env: ENV,
-                  installer_check: nil)
+        def write(paths:, reporter:, prompt:, flow: nil, answers: nil, yes: false, with: nil, dry_run: false, context: nil,
+                  env: ENV, installer_check: nil)
           editor = ->(with:) { edit(paths:, reporter:, with:, env:, installer_check:) }
           Walk.new(paths:, reporter:, prompt:, editor:).call(flow:, answers:, yes:, with:, dry_run:)
+          ContextFiles.new(paths:, reporter:, prompt:, editor: context_editor(env)).call(context:, yes:, with:, dry_run:)
         end
 
         # @param paths [Paths] where the profile lives
@@ -82,6 +84,13 @@ module Dot
         def flows = Questionnaire::FLOWS
 
         private
+
+        # @param env [Hash{String => String}]
+        # @return [#call] opens one context file in the editor and waits
+        def context_editor(env)
+          runner = Runner.new(consequence: "what you saved in that file is kept, and not committed")
+          ->(file, with:) { runner.call(Resolver.new(env).call(file, with:).argv) }
+        end
 
         # @param validation [Validation]
         # @param file [String]

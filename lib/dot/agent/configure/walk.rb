@@ -10,7 +10,7 @@ module Dot
       # shapes the shipped configuration with them or takes the {Starting}
       # configuration they name, validates the result,
       # writes it, saves the answers, rewrites the tools section of the
-      # profile's AGENTS.md, then offers the editor. It never commits.
+      # profile's AGENTS.md, then offers the editor. It commits nothing.
       class Walk
         # @return [String] the comment at the top of the saved answers
         SAVED_HEADER = "# The answers the last `dota configure` was given; the next one offers them as defaults.\n"
