@@ -143,6 +143,47 @@ RSpec.describe Dot::Agent::ProfileSync do
     it { expect(err.string).to eq("") }
   end
 
+  describe "with status.branch set, and nothing to commit or push" do
+    let(:git_extra_config) { "[status]\n\tbranch = true\n" }
+    let(:edited) { false }
+    let(:yes) { true }
+
+    before { sync }
+
+    it { expect(err.string).to eq("") }
+    it { expect(log_of(profile)).to eq("Start my dot-agent profile\n") }
+  end
+
+  describe "with an empty .git, inside a home directory kept in git" do
+    let(:yes) { true }
+
+    before do
+      HermeticGit.git(home, "init", "--quiet", "--initial-branch", "main")
+      FileUtils.rm_rf(File.join(profile, ".git"))
+      FileUtils.mkdir_p(File.join(profile, ".git"))
+      sync
+    end
+
+    it { expect(err.string).to include("is not a git repository of its own") }
+    it { expect(HermeticGit.git(home, "ls-files")).to eq("") }
+  end
+
+  describe "with GIT_DIR naming another repository" do
+    let(:yes) { true }
+    let(:unrelated) { File.join(root, "unrelated") }
+
+    before do
+      HermeticGit.git(root, "init", "--quiet", "--initial-branch", "main", unrelated)
+      HermeticGit.commit_all(unrelated, "Unrelated")
+      ENV["GIT_DIR"] = File.join(unrelated, ".git")
+      sync
+      ENV.delete("GIT_DIR")
+    end
+
+    it { expect(log_of(unrelated)).to eq("Unrelated\n") }
+    it { expect(log_of(bare)).to start_with("Update my dot-agent profile\n") }
+  end
+
   describe "for a repository git cannot read" do
     let(:yes) { true }
 
@@ -151,7 +192,7 @@ RSpec.describe Dot::Agent::ProfileSync do
       sync
     end
 
-    it { expect(err.string).to include("git could not read the status of your profile") }
+    it { expect(err.string).to include("git could not find the repository of your profile") }
     it { expect(err.string).not_to include("committed") }
   end
 

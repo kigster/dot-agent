@@ -122,6 +122,23 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
       it { expect(log_of(profile).first).to eq("Main") }
     end
 
+    describe "as a dry run with a merge left unresolved" do
+      before do
+        HermeticGit.git(profile, "switch", "--quiet", "-c", "side")
+        File.write(File.join(profile, "config", "AGENTS.md"), "side\n")
+        HermeticGit.commit_all(profile, "Side")
+        HermeticGit.git(profile, "switch", "--quiet", "main")
+        File.write(File.join(profile, "config", "AGENTS.md"), "main\n")
+        HermeticGit.commit_all(profile, "Main")
+        HermeticGit.run(profile, "merge", "side")
+        local("commit -n")
+      end
+
+      it { is_expected.to have_exit_status(78) }
+      it { expect(command.stderr).to include("unresolved merge conflicts: config/AGENTS.md") }
+      it { expect(command.stderr).not_to include("would commit") }
+    end
+
     describe "when git has no identity" do
       let(:identity) { false }
 
@@ -152,6 +169,157 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
 
       it { is_expected.to have_exit_status(78) }
       it { expect(command.stderr).to include("git is not on PATH") }
+    end
+  end
+
+  describe "commit with a repository cloned into it" do
+    let(:nested) { File.join(profile, "src", "skills", "borrowed") }
+    let(:flags) { "" }
+
+    before do
+      write_note
+      HermeticGit.git(root, "clone", "--quiet", bare, nested)
+      prepare
+      local("commit #{flags}")
+    end
+
+    # @return [void]
+    def prepare = nil
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(command.stderr).to include("src/skills/borrowed: a git repository of its own", "Move its .git directory out", "`repo:` source") }
+    it { expect(HermeticGit.git(profile, "diff", "--cached", "--name-only")).to eq("") }
+
+    describe "as a dry run" do
+      let(:flags) { "-n" }
+
+      it { is_expected.to have_exit_status(78) }
+    end
+
+    describe "when an earlier commit recorded the link" do
+      # @return [void]
+      def prepare
+        HermeticGit.commit_all(profile, "A bare link")
+        File.write(note, "edited\n")
+      end
+
+      it { is_expected.to have_exit_status(78) }
+      it { expect(command.stderr).to include("src/skills/borrowed: a git repository of its own") }
+    end
+
+    describe "when it is a declared submodule" do
+      # @return [void]
+      def prepare
+        File.write(File.join(profile, ".gitmodules"), "[submodule \"b\"]\n\tpath = src/skills/borrowed\n\turl = #{bare}\n")
+        HermeticGit.commit_all(profile, "A submodule")
+        File.write(note, "edited\n")
+      end
+
+      it { is_expected.to have_exit_status(0) }
+    end
+
+    describe "when the profile ignores it" do
+      # @return [void]
+      def prepare = File.write(File.join(profile, ".gitignore"), "src/skills/borrowed/\n")
+
+      it { is_expected.to have_exit_status(0) }
+    end
+  end
+
+  describe "when git would use another repository" do
+    let(:secret) { File.join(home, "secret.txt") }
+
+    before do
+      write_note
+      File.write(secret, "s3cret\n")
+      HermeticGit.git(home, "init", "--quiet", "--initial-branch", "main")
+      HermeticGit.git(home, "remote", "add", "origin", bare)
+      FileUtils.rm_rf(File.join(profile, ".git"))
+      FileUtils.mkdir_p(File.join(profile, ".git"))
+    end
+
+    %w[commit push pull].each do |name|
+      it "#{name} refuses, naming both", :aggregate_failures do
+        local(name)
+        expect(command).to have_exit_status(78)
+        expect(command.stderr).to match(/#{Regexp.escape(profile)} is not a git repository of its own: git would use the one at .*#{Regexp.escape(File.basename(home))}/)
+        expect(HermeticGit.git(home, "ls-files")).to eq("")
+        expect(log_of(bare)).to eq(["Seed the profile"])
+      end
+    end
+  end
+
+  describe "with GIT_DIR and GIT_WORK_TREE naming another repository" do
+    let(:unrelated) { File.join(root, "unrelated") }
+    let(:unrelated_log) { log_of(unrelated) }
+
+    before do
+      HermeticGit.git(root, "init", "--quiet", "--initial-branch", "main", unrelated)
+      HermeticGit.commit_all(unrelated, "Unrelated")
+      write_note
+      set_environment_variable("GIT_DIR", File.join(unrelated, ".git"))
+    end
+
+    describe "commit, then push" do
+      before { %w[commit push].each { local(it) } }
+
+      it { is_expected.to have_exit_status(0) }
+      it { expect(log_of(bare)).to eq(["Update my dot-agent profile", "Seed the profile"]) }
+      it { expect(unrelated_log).to eq(["Unrelated"]) }
+    end
+
+    describe "commit, with GIT_WORK_TREE and GIT_INDEX_FILE set as well" do
+      before do
+        set_environment_variable("GIT_WORK_TREE", unrelated)
+        set_environment_variable("GIT_INDEX_FILE", File.join(unrelated, ".git", "index"))
+        local("commit")
+      end
+
+      it { expect(log_of(profile)).to eq(["Update my dot-agent profile", "Seed the profile"]) }
+      it { expect(unrelated_log).to eq(["Unrelated"]) }
+    end
+
+    describe "pull" do
+      before do
+        push_from_elsewhere
+        FileUtils.rm_rf(File.dirname(note))
+        local("pull")
+      end
+
+      it { expect(log_of(profile).first).to eq("Written elsewhere") }
+      it { expect(unrelated_log).to eq(["Unrelated"]) }
+    end
+  end
+
+  describe "with status.branch, colours and relative paths set in git's configuration" do
+    let(:git_extra_config) { "[status]\n\tbranch = true\n\tshort = true\n\trelativePaths = true\n[color]\n\tui = always\n" }
+
+    describe "commit on a clean profile" do
+      before { local("commit") }
+
+      it { is_expected.to have_exit_status(0) }
+      it { expect(command.stderr).to include("nothing to commit") }
+    end
+
+    describe "commit with a change" do
+      before do
+        write_note
+        local("commit")
+      end
+
+      it { is_expected.to have_exit_status(0) }
+      it { expect(command.stderr).to include("    ?? context/note.md\n") }
+      it { expect(command.stderr).not_to include("## main") }
+    end
+
+    describe "pull on a clean profile" do
+      before do
+        push_from_elsewhere
+        local("pull")
+      end
+
+      it { is_expected.to have_exit_status(0) }
+      it { expect(log_of(profile).first).to eq("Written elsewhere") }
     end
   end
 
@@ -289,12 +457,29 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
       it { expect(command.stderr).to include("to retry: git -C #{profile} pull --rebase origin main") }
     end
 
+    describe "when origin adds a file that is ignored here" do
+      let(:env_file) { File.join(profile, ".env") }
+
+      before do
+        File.write(File.join(profile, ".git", "info", "exclude"), ".env\n")
+        File.write(env_file, "KEY=mine\n")
+        File.write(File.join(other, ".env"), "KEY=theirs\n")
+        HermeticGit.commit_all(other, "Add .env")
+        HermeticGit.git(other, "push", "--quiet", "origin", "HEAD")
+        local("pull")
+      end
+
+      it { is_expected.to have_exit_status(78) }
+      it { expect(File.read(env_file)).to eq("KEY=mine\n") }
+      it { expect(command.stderr).to include(".env", "to retry: git -C #{profile} fetch origin main") }
+    end
+
     describe "as a dry run" do
       before { local("pull -n") }
 
       it { is_expected.to have_exit_status(0) }
       it { expect(log_of(profile)).to eq(["Seed the profile"]) }
-      it { expect(command.stderr).to include("would run `git -C #{profile} pull --ff-only origin main`") }
+      it { expect(command.stderr).to include("would run `git -C #{profile} fetch origin main && git -C #{profile} merge --ff-only --no-overwrite-ignore FETCH_HEAD`") }
     end
 
     describe "with no branch checked out" do
@@ -314,7 +499,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
       end
 
       it { is_expected.to have_exit_status(78) }
-      it { expect(command.stderr).to include("git could not pull your profile", "to retry: git -C #{profile} pull --ff-only origin main") }
+      it { expect(command.stderr).to include("git could not pull your profile", "to retry: git -C #{profile} fetch origin main && git -C #{profile} merge --ff-only --no-overwrite-ignore FETCH_HEAD") }
     end
   end
 end

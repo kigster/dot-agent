@@ -16,6 +16,7 @@ module Dot
           changes = git.changes
           return reporter.note("nothing to commit; your profile has no changes") if changes.empty?
 
+          git.committable!
           changes.each { reporter.say("    #{it}") }
           return reporter.note("dry run: would commit these as #{message.inspect}") if dry_run
 

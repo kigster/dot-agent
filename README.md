@@ -200,9 +200,10 @@ dota local push                    # push the commits to origin
 dota local pull                    # on another machine: fast-forward the profile, then run dota install
 ```
 
-- `commit` runs the `config validate` checks before it touches git, and refuses until they pass. It also refuses while a merge conflict is unresolved. The message is `Update my dot-agent profile` unless `-m` gives another. git needs a `user.name` and `user.email`.
+- `commit` runs the `config validate` checks before it touches git, and refuses until they pass. It also refuses while a merge conflict is unresolved, and when a directory in the profile is a git repository of its own (a skill you cloned into `src/skills/`), because git would commit an empty link instead of its files. The message is `Update my dot-agent profile` unless `-m` gives another. git needs a `user.name` and `user.email`.
 - `push` sends commits only, and says so when there are changes you have not committed.
-- `pull` never merges or rebases, whatever your git configuration says. It stops when the profile has changes that are not committed, untracked files included, or when both sides have commits; then it prints the `git pull --rebase` to run.
+- `pull` never merges or rebases, whatever your git configuration says. It stops when the profile has changes that are not committed, untracked files included, when `origin` adds a file that is ignored here (such as `.env`), or when both sides have commits; then it prints the `git pull --rebase` to run.
+- Each works on the profile's own repository only: it refuses when git would use another one, and ignores `GIT_DIR` and the like.
 - Each takes `-n`, which reaches no network and changes nothing. A refusal, or a git failure, exits 78 and names the command to run.
 
 A profile holds:

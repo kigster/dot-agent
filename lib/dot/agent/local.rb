@@ -20,7 +20,7 @@ module Dot
       # @param dry_run [Boolean] check, and say what would be committed
       # @return [void]
       # @raise [UsageError] when the message is blank
-      # @raise [ConfigError] when the configuration is invalid, or git cannot commit
+      # @raise [ConfigError] when the configuration is invalid, or git cannot commit; the dry run refuses the same
       def commit(paths:, reporter:, message: ProfileGit::MESSAGE, dry_run: false)
         Commit.new(paths:, reporter:, dry_run:).call(message:)
       end

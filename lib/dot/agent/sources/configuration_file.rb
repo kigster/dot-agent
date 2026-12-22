@@ -76,11 +76,10 @@ module Dot
         #
         # @return [Boolean] whether config/configuration.yml differs from what git has committed
         def modified?
-          return false unless File.exist?(File.join(paths.profile, ".git"))
-
-          status, _err, result = runner.capture("git", "--no-optional-locks", "-C", paths.profile,
-                                                "status", "--porcelain", "--", "config/configuration.yml")
-          result.success? && !status.strip.empty?
+          git = ProfileGit.new(directory: paths.profile, runner:)
+          git.repository? && git.changes("config/configuration.yml").any?
+        rescue ConfigError
+          false
         end
 
         # The schema beside the configuration, which editors read through its
