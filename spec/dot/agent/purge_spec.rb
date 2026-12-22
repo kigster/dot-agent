@@ -79,9 +79,8 @@ RSpec.describe Dot::Agent::Purge do
       it("changes nothing") { expect { purge }.not_to(change { snapshot(root) }) }
     end
 
-    # tty-prompt takes the default when its input closes, and never says so.
     context "when a real prompt has its input closed" do
-      let(:prompt) { TTY::Prompt.new(input: StringIO.new, output: StringIO.new) }
+      let(:prompt) { Dot::Agent::TerminalPrompt.new(input: File.open(File::NULL), output: StringIO.new) }
 
       it("changes nothing") { expect { attempt }.not_to(change { snapshot(root) }) }
     end
@@ -123,6 +122,39 @@ RSpec.describe Dot::Agent::Purge do
       let(:options) { { dry_run: true, reset: true, backup: true } }
 
       it("changes nothing") { expect { purge }.not_to(change { snapshot(root) }) }
+    end
+  end
+
+  # Found by an install, identical to its source: recorded, but not dota's.
+  describe "a skill dota recorded and did not write" do
+    let(:options) { { reset: true, backup: true } }
+    let(:mine) { at(".agents/skills/mine/SKILL.md") }
+
+    before do
+      file(".agents/skills/mine/SKILL.md", "---\nname: mine\n---\n\ndota's\n")
+      install_with_dota("mine", "enigma")
+    end
+
+    it("is in the record") { expect(Dot::Agent::InstallRecord.load(paths)).to be_adopted(at(".agents/skills/mine")) }
+
+    context "when somebody says no" do
+      let(:prompt) { agreeing(false) }
+
+      it("is listed, asked about and left", :aggregate_failures) do
+        expect { purge }.not_to(change { snapshot(root) })
+        expect(output).to include("~/.agents/skills/mine")
+        expect(output).not_to include("~/.agents/skills/enigma")
+      end
+    end
+
+    context "when somebody says yes" do
+      it "is in the backup, and what dota wrote stays", :aggregate_failures do
+        body = File.read(mine)
+        purge
+        expect(File).not_to exist(mine)
+        expect(File).to exist(at(".agents/skills/enigma/SKILL.md"))
+        expect(Dir.glob("#{backup}/**/mine/SKILL.md", File::FNM_DOTMATCH).map { File.read(it) }).to eq([body])
+      end
     end
   end
 
@@ -233,8 +265,8 @@ RSpec.describe Dot::Agent::Purge do
 
     it "is something dota recorded as its own while the question waited" do
       skill(".agents/skills/tidy")
-      mine = instance_double(Dot::Agent::InstallRecord, installed?: false, rows: [])
-      dotas = instance_double(Dot::Agent::InstallRecord, installed?: true, rows: [])
+      mine = instance_double(Dot::Agent::InstallRecord, wrote?: false, rows: [])
+      dotas = instance_double(Dot::Agent::InstallRecord, wrote?: true, rows: [])
       allow(Dot::Agent::InstallRecord).to receive(:load).with(paths).and_return(mine, dotas)
       expect([attempt, File.exist?(at(".agents/skills/tidy/SKILL.md"))]).to match([an_instance_of(described_class::Incomplete), true])
     end

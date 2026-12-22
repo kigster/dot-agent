@@ -28,7 +28,7 @@ Most people who start with `dota` already have skills and plugins in `~/.claude`
 
 ## Purging
 
-- It removes what `dota` did not install, for the agents the configuration names, and in `~/.agents`, which they share. An agent `AgentHomes` does not know is named and not looked at. With no record of an installation everything counts as not installed by `dota`, and it says so.
+- It removes what `dota` did not install, for the agents the configuration names, and in `~/.agents`, which they share. What the record marks as not written by `dota` is the person's, so it is listed and asked about. An agent `AgentHomes` does not know is named and not looked at. With no record of an installation everything counts as not installed by `dota`, and it says so.
 - Without `--reset-my-environment` it explains and exits 64. `-n` needs no flag. There is no `-y` and no `--force`; without a terminal it refuses. No is the default, so a closed terminal is a No.
 - The order: every list and every question, then the whole backup, then the first deletion. Cancelling a question deletes nothing for any agent.
 - `--backup` copies to `purge-backup/<time>/.<agent>/{skills,plugins}` in the work directory, compares every copy with what was listed, and only then are the originals deleted. A failure removes the partial backup and deletes nothing. `RESTORE.txt` is a shell script that writes over nothing and names what is in the way. A copy rather than a rename, because a rename that fails half way has already moved something.

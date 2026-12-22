@@ -19,7 +19,7 @@ module Dot
           @unread = home.places.flat_map(&:unreadable).uniq
           unread.each { left[it] = "it cannot be read, so nobody knows what is in it" }
           @entries = home.places.flat_map { entries_in(it) }
-          home.places.each { |place| place.strays.each { left[it] = "not a skill or plugin dota recognises" } }
+          home.places.each { |place| place.strays.reject { record.wrote?(it) }.each { left[it] = "not a skill or plugin dota recognises" } }
           @answer = marketplace ? answer_of(marketplace) : Marketplace::Answer::EMPTY
         end
 
@@ -83,7 +83,7 @@ module Dot
         # @param place [AgentHomes::Place]
         # @return [Array<Entry>]
         def entries_in(place)
-          items = place.items.reject { record.installed?(it.path) }
+          items = place.items.reject { record.wrote?(it.path) }
           if items.any? && (link = place.link_on_the_way)
             left[place.directory] = "reached through the link #{link}, which purge does not follow" unless link == place.directory && record.own_link?(link)
             return []

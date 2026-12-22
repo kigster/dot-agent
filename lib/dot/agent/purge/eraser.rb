@@ -59,7 +59,7 @@ module Dot
         # @param entry [Entry]
         # @return [Boolean] whether it is what was listed, in the place it was, and still not dota's
         def still?(entry)
-          entry.item.place.link_on_the_way(File.dirname(entry.path)).nil? && !record.installed?(entry.path) && entry.same_as?(entry.path)
+          entry.item.place.link_on_the_way(File.dirname(entry.path)).nil? && !record.wrote?(entry.path) && entry.same_as?(entry.path)
         end
 
         # @param entry [Entry]
