@@ -260,6 +260,18 @@ RSpec.describe Dot::Agent::Removal do
         HermeticGit.commit_all(dir, "Add a skill")
         HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
       }, %r{other git repositories.*src/skills/cloned}],
+      "a submodule the profile declares" => [lambda { |dir|
+        embed(File.join(dir, "src/skills/cloned"))
+        write(File.join(dir, ".gitmodules"), "[submodule \"cloned\"]\n\tpath = src/skills/cloned\n\turl = ./cloned\n")
+        HermeticGit.commit_all(dir, "Add a submodule")
+        HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
+      }, %r{other git repositories.*src/skills/cloned}],
+      "a link to a commit whose folder is gone" => [lambda { |dir|
+        HermeticGit.git(dir, "update-index", "--add", "--cacheinfo", "160000,#{"1" * 40},src/skills/lost")
+        FileUtils.mkdir_p(File.join(dir, "src/skills/lost"))
+        HermeticGit.git(dir, "commit", "--quiet", "-m", "Link")
+        HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
+      }, %r{other git repositories.*src/skills/lost}],
       "a repository that is not added" => [->(dir) { embed(File.join(dir, "src/skills/cloned")) }, %r{other git repositories.*src/skills/cloned}],
       "a history of its own around files the profile has" => [lambda { |dir|
         write(File.join(dir, "src/skills/kept/SKILL.md"), "kept\n")
@@ -276,8 +288,8 @@ RSpec.describe Dot::Agent::Removal do
         File.write(File.join(dir, "context/about.md"), "new\n")
       }, %r{told not to look at.*context/about\.md}],
       "no remote" => [->(dir) { HermeticGit.git(dir, "remote", "remove", "origin") }, /no origin/],
-      "no repository" => [->(dir) { FileUtils.rm_rf(File.join(dir, ".git")) }, /not a git repository/],
-      "a broken repository" => [->(dir) { File.delete(File.join(dir, ".git/HEAD")) }, /not a git repository/]
+      "no repository" => [->(dir) { FileUtils.rm_rf(File.join(dir, ".git")) }, /nothing was removed: git could not find the repository/],
+      "a broken repository" => [->(dir) { File.delete(File.join(dir, ".git/HEAD")) }, /nothing was removed: git could not find the repository/]
     }.each do |what, (change, message)|
       describe "for #{what}" do
         before { instance_exec(profile, &change) }
@@ -313,6 +325,53 @@ RSpec.describe Dot::Agent::Removal do
     end
 
     it { expect(File).not_to exist(profile) }
+  end
+
+  # The profile's .gitignore hides them, and anybody who ran it twice has one.
+  describe "a configuration `dota configure` moved aside" do
+    let(:backup) { "config/configuration.yml.backup.on.2026-12-21-2" }
+
+    before do
+      File.write(File.join(profile, ".gitignore"), "config/*.backup.on.*\n", mode: "a")
+      publish
+      write(File.join(profile, backup), "sources: []\n")
+    end
+
+    it "is named in the list, and goes with the profile", :aggregate_failures do
+      expect { removal }.to change { File.exist?(profile) }.to(false)
+      expect(output).to include("~/.config/dot-agent/profile/#{backup} (an old configuration, saved nowhere else)")
+    end
+
+    ["config/notes.backup.on.monday", "context/about.md.backup.on.2026-12-21"].each do |other|
+      describe "beside the ignored #{other}" do
+        before do
+          File.write(File.join(profile, ".gitignore"), "*.backup.on.*\n", mode: "a")
+          publish
+          write(File.join(profile, other), "mine\n")
+        end
+
+        it { expect { removal }.to raise_error(Dot::Agent::ConfigError, /#{Regexp.escape(other)}/) }
+      end
+    end
+
+    describe "while the question waits" do
+      let(:yes) { false }
+      let(:prompt) { instance_double(TTY::Prompt) }
+
+      before { allow(prompt).to receive(:yes?) { write(File.join(profile, "config/configuration.yml.backup.on.2026-12-22"), "new\n") } }
+
+      it("stops, since the list did not show it") { expect { removal }.to raise_error(Dot::Agent::ConfigError, /2026-12-22 was made since/) }
+    end
+
+    describe "in a profile that is a link to its checkout" do
+      before do
+        FileUtils.mv(profile, File.join(root, "checkout"))
+        File.symlink(File.join(root, "checkout"), profile)
+        removal
+      end
+
+      it("stays") { expect([File.exist?(File.join(root, "checkout", backup)), output.include?("old configuration")]).to eq([true, false]) }
+    end
   end
 
   describe "a directory that is not a profile" do

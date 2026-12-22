@@ -152,6 +152,15 @@ module Dot
         expect!(git("merge", "--quiet", *FAST_FORWARD), "pull", retry_with: diverged ? reconcile : command(:pull))
       end
 
+      # Asks git something about the profile, for a question no method here
+      # answers.
+      #
+      # @param arguments [Array<String>] a command that changes nothing
+      # @param what [String] what git is asked to do to the profile, for the message when it cannot
+      # @return [String] what git printed
+      # @raise [ConfigError] when git cannot tell
+      def read(*, what: "read the state of") = expect!(git(*), what).first
+
       # @param step [Symbol] :commit, :push or :pull
       # @param message [String] for :commit
       # @param only [Array<String>] for :commit, as in {#commit}

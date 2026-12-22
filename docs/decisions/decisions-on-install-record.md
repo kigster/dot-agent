@@ -20,8 +20,8 @@
 
 ## Removing an installation
 
-- It refuses while the profile holds anything `origin` does not: uncommitted or untracked files, unpushed commits on any branch, a stash, a git repository of its own inside the profile (origin has only its commit's name), a file marked `skip-worktree` or `assume-unchanged`, a file git ignores (other than the schema copy and `.DS_Store`), no `origin`, or no repository. Anything git cannot answer counts as no. It does not contact the remote.
-- It lists everything it will remove, then asks once, with No as the default. `-y` skips the question; no terminal without `-y` or `-n` is a usage error (64).
+- It refuses while the profile holds anything `origin` does not: uncommitted or untracked files, unpushed commits on any branch, a stash, a git repository of its own inside the profile (origin has only its commit's name), a file marked `skip-worktree` or `assume-unchanged`, a file git ignores (other than the schema copy, `.DS_Store` and the configurations `configure` moved aside), no `origin`, or no repository. Anything git cannot answer counts as no. It does not contact the remote.
+- It is `dota local remove`, alias `r`. It lists everything it will remove, including the configurations `configure` moved aside, which nothing else holds, then asks once, with No as the default. `-y` skips the question; no terminal without `-y` or `-n` is a usage error (64).
 - It works file by file. Each file and link is compared with its row again right before it is deleted. What was edited or added, what is reached through a symbolic link, and what the list did not show stays; so does the folder it is in.
 - The folders recorded files were in are removed when they are empty, deepest first, with the top folders the copy step makes, then `~/.agents`. An empty folder somebody made, backups, the work directory, the remote repository, the coding agents and the executables stay. So do folders outside `~/.agents` that the link step had to create.
 - The record keeps the rows of what was kept, and goes when there are none.

@@ -14,10 +14,12 @@ module Dot
         }.freeze
 
         # @param record [InstallRecord]
+        # @param backups [Array<String>] old configurations that go with the profile
         # @param paths [Paths]
         # @param reporter [Reporter]
-        def initialize(record:, paths:, reporter:)
+        def initialize(record:, backups:, paths:, reporter:)
           @record = record
+          @backups = backups
           @home = File.expand_path(paths.home)
           @agents = File.expand_path(paths.agents)
           @reporter = reporter
@@ -26,6 +28,9 @@ module Dot
 
         # @return [InstallRecord]
         attr_reader :record
+
+        # @return [Array<String>]
+        attr_reader :backups
 
         # @return [Array<InstallRecord::Row>] what is still as dota installed it, and nothing else
         def removable = with(:unchanged)
@@ -40,6 +45,7 @@ module Dot
           reporter.say(reporter.paint("To be removed", 1))
           items(removable).each { |path, rows| reporter.say("    #{tilde(path)}#{" (#{rows.size} files)" if rows.size > 1}") }
           reporter.say("    #{tilde(profile.path)} (the local profile#{"; #{profile.checkout} is kept" if profile.checkout})")
+          backups.each { reporter.say("    #{tilde(it)} (an old configuration, saved nowhere else)") }
           report_kept
         end
 

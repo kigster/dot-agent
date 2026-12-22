@@ -26,7 +26,6 @@ RSpec.describe Dot::Agent::Copier do
   let(:reporter) { Dot::Agent::Reporter.new(err:, color: false) }
   let(:first_install) { described_class.new(paths:, reporter: Dot::Agent::Reporter.new(err: StringIO.new, color: false)).call }
   let(:output) { err.string }
-  let(:installed) { Dir.glob("**/*", base: paths.agents, flags: File::FNM_DOTMATCH) }
 
   # One of everything the copy table names. skills/ is built as a link into a
   # source checkout, which is what the sources build does and the reason the
@@ -63,6 +62,9 @@ RSpec.describe Dot::Agent::Copier do
   rescue Dot::Agent::Error => e
     e
   end
+
+  # @return [Array<String>] everything in ~/.agents now, relative to it
+  def installed = Dir.glob("**/*", base: paths.agents, flags: File::FNM_DOTMATCH)
 
   # @return [Array<String>] every file in the install record, relative to ~/.agents
   def recorded = Dot::Agent::InstallRecord.load(paths).rows.map { it.path.delete_prefix(".agents/") }

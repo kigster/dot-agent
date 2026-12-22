@@ -41,8 +41,8 @@ module Dot
         return profile.finish(dry_run:) if profile.half_removed?
         raise UsageError, "nobody is at a terminal to confirm; pass -y to remove without asking, or -n to only look" unless yes || dry_run || prompt
 
-        profile.check!
-        plan = Plan.new(record: InstallRecord.load(paths), paths:, reporter:)
+        backups = profile.check!
+        plan = Plan.new(record: InstallRecord.load(paths), backups:, paths:, reporter:)
         plan.show(profile)
         return reporter.note("dry run: nothing was removed") if dry_run
         return reporter.note("nothing was removed") unless yes || confirmed?
@@ -69,7 +69,9 @@ module Dot
       # @param plan [Plan]
       # @return [void]
       def remove(plan)
-        profile.check!
+        unseen = profile.check! - plan.backups
+        raise ConfigError, "nothing was removed: #{unseen.join(", ")} was made since the list was shown; run it again" if unseen.any?
+
         Eraser.new(plan:, paths:, reporter:).call
         profile.delete
         reporter.note("#{paths.work} holds the fetched sources and is left; nothing needs it any more") if File.directory?(paths.work)
