@@ -14,6 +14,7 @@
 - Fix a password or token reaching the screen when a repository URL was mistyped (`https:/TOKEN@host/x`, a space or a `/` in the password, no scheme): `dota local clone` and `dota local generate` refuse such an address without printing it, and refuse whitespace in anything but a path. Everything dota prints masks passwords in URLs: the error that quotes a wrong command line, `dota list`, and a source's `repo:` or `install:` included.
 - `dota local clone` refuses a repository whose `config` folder is a symbolic link.
 - `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES`: an empty value counts as unset, and a relative one is refused with exit status 64.
+- `dota agents` and `dota executables` print their list on STDOUT, like `dota list`. They refuse `--reinstall` outside `install` and `-n` with `list` (exit 64), and suggest `dota agents install NAME` when NAME was typed in place of a verb. Naming an entry that has no `installer:` or `update:` line to run exits 78 instead of 0.
 
 ## [1.0.1] - 2026-12-20
 

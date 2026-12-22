@@ -32,8 +32,39 @@ RSpec.describe Dot::Agent::CLI::Tools, type: :aruba do
 
   describe "agents, with no verb" do
     it { is_expected.to have_exit_status(0) }
-    it { is_expected.to have_output(/fake-agent not installed/) }
+    it { expect(command.stdout).to match(/^agents$.*fake-agent not installed/m) }
+    it { expect(command.stderr).to be_empty }
     it { expect(File).not_to exist(marker) }
+  end
+
+  describe "agents list" do
+    let(:arguments) { "agents list" }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(command.stdout).to include("fake-agent not installed") }
+    it { expect(File).not_to exist(marker) }
+  end
+
+  describe "executables list" do
+    let(:arguments) { "executables list fake-tool" }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(command.stdout).to match(/^executables$.*fake-tool not installed/m) }
+  end
+
+  {
+    "agents --reinstall" => /--reinstall goes with install/, "agents list --reinstall" => /--reinstall goes with install/,
+    "agents update --reinstall" => /--reinstall goes with install/, "agents -n" => /list changes nothing/,
+    "executables list --dry-run" => /list changes nothing/
+  }.each do |line, message|
+    describe line do
+      let(:arguments) { line }
+
+      it { is_expected.to have_exit_status(64) }
+      it { expect(command.stderr).to match(message) }
+      it { expect(command.stdout).to be_empty }
+      it { expect(File).not_to exist("#{marker}-updated") }
+    end
   end
 
   describe "agents install" do
@@ -41,6 +72,25 @@ RSpec.describe Dot::Agent::CLI::Tools, type: :aruba do
 
     it { is_expected.to have_exit_status(0) }
     it { expect(File).to exist(marker) }
+    it("reports its progress on STDERR") { expect(command.stderr).to include("fake-agent installed") }
+    it { expect(command.stdout).to be_empty }
+  end
+
+  describe "agents install, with two names" do
+    let(:arguments) { "agents install fake-agent second" }
+    let(:configuration) do
+      super().sub("executables:", <<~YAML.gsub(/^/, "  ") + "executables:")
+        - name: second
+          installer: touch "#{home}/second"
+          exists: test -f "#{home}/second"
+        - name: third
+          installer: touch "#{home}/third"
+      YAML
+    end
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(Dir.children(home)).to include("fake-agent", "second") }
+    it { expect(Dir.children(home)).not_to include("third") }
   end
 
   describe "agents install --dry-run" do
@@ -105,11 +155,18 @@ RSpec.describe Dot::Agent::CLI::Tools, type: :aruba do
     it { is_expected.to have_output(/not listed under agents: nope/) }
   end
 
+  describe "executables update of a named entry with no update: line" do
+    let(:arguments) { "executables update fake-tool" }
+
+    it { is_expected.to have_exit_status(78) }
+    it { is_expected.to have_output(/executables: fake-tool has no update: line/) }
+  end
+
   describe "an unknown verb" do
     let(:arguments) { "agents frob" }
 
     it { is_expected.to have_exit_status(64) }
-    it { is_expected.to have_output(/unknown verb "frob", expected list, install, update/) }
+    it { is_expected.to have_output(/unknown verb "frob", expected list, install, update; if "frob" is an entry, run `dota agents install frob`/) }
   end
 
   describe "the abstract base" do

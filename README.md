@@ -259,6 +259,8 @@ dota agents update              # run every agent's update: line
 dota executables update bt -n   # what bt's update: line would run
 ```
 
+The list goes to STDOUT, so it can be piped; `install` and `update` report on STDERR. `--reinstall` goes with `install` only, and `-n` with `install` and `update`: anywhere else they exit 64. An entry you name that has no line to run (`installer:`, or `update:`) exits 78 before any other runs; without names, such an entry is reported and skipped.
+
 ### `install` flags
 
 ```bash

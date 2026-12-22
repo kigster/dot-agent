@@ -105,8 +105,8 @@ module Dot
       # @param executables [Boolean] false refuses any verb, since every verb runs an installer
       # @return [void]
       # @raise [UsageError] for a kind or verb nothing implements
-      # @raise [ConfigError] for a name the block does not list, a verb --no-executables forbids,
-      #   or no configuration at all
+      # @raise [ConfigError] for a name the block does not list, a named entry with no line for
+      #   the verb to run, a verb --no-executables forbids, or no configuration at all
       # @raise [InstallerFailed] when any selected installer or update exited nonzero
       def tools(kind, verb = nil, names = [], dry_run: false, reinstall: false, executables: true)
         raise UsageError, "unknown block #{kind.inspect}, expected #{Vocabulary::TOOL_KINDS.join(" or ")}" unless Vocabulary::TOOL_KINDS.include?(kind)
@@ -119,6 +119,7 @@ module Dot
         return if selected.nil?
 
         toolbox = Toolbox.new(reporter:, runner:, dry_run:, reinstall:)
+        toolbox.runnable!(kind, selected, verb) if verb && names.any?
         verb == "update" ? toolbox.update(kind, selected) : toolbox.reconcile(kind, selected, installing: verb == "install")
         raise InstallerFailed, "#{kind}: #{toolbox.failures.join(", ")} failed" if toolbox.failures.any?
       end
