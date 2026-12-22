@@ -3,7 +3,8 @@
 module Dot
   module Agent
     class Removal
-      # Deletes the installed links and files, one by one, then the folders of
+      # Deletes the installed links and files, one by one, moves aside what dota
+      # recorded but did not write, then deletes the folders of
       # ~/.agents that leaves empty. Each is compared with its row again right
       # before it is deleted, so an edit made since the list was shown stays,
       # and nothing goes that the list did not show.
@@ -26,8 +27,9 @@ module Dot
         # @raise [Error] at the first thing that cannot be deleted
         def call
           links, files = plan.removable.partition(&:link?).map { |rows| rows.select { erased?(it) } }
+          moved = plan.found.select { |item, rows| moved?(item, rows) }.values.flatten
           folders.each { clear(it) }
-          close_record(plan.gone + links + files)
+          close_record(plan.gone + links + files + moved)
           clear(agents)
           reporter.ok("removed #{files.size} files and #{links.size} links")
           reporter.note("#{agents} still holds files that were kept, or that dota did not install") if File.directory?(agents)
@@ -58,10 +60,28 @@ module Dot
         # @return [Boolean] whether it was deleted
         def erased?(row)
           status = record.status(row)
-          return File.delete(record.path_of(row)).positive? if status == :unchanged
+          return File.delete(record.path_of(row)).positive? if status == :unchanged && !row.adopted?
 
           plan.report(row, status) unless status == :gone
           false
+        end
+
+        # Moves one item dota did not write to the backups, unless it is no
+        # longer what the list showed.
+        #
+        # @param item [String]
+        # @param rows [Array<InstallRecord::Row>]
+        # @return [Boolean]
+        def moved?(item, rows)
+          statuses = rows.to_h { [it, plan.status(it)] }
+          unless statuses.values.all?(:found)
+            statuses.each { |row, status| plan.report(row, status == :found ? :mixed : status) unless status == :gone }
+            return false
+          end
+
+          saved = Copier.set_aside(agents, File.basename(File.dirname(item)), item)
+          reporter.warn("#{File.basename(item)}: dota did not write this copy, so it is saved as #{File.join(agents, saved)}")
+          true
         end
 
         # What is left in the record is what was kept.
@@ -80,7 +100,7 @@ module Dot
         #
         # @return [Array<String>] deepest first, ~/.agents itself left out
         def folders
-          files = (plan.removable + plan.gone).reject(&:link?)
+          files = (plan.removable + plan.gone + plan.found.values.flatten).reject(&:link?)
           return [] if files.empty?
 
           found = (files.flat_map { parents(record.path_of(it)) } + labels.map { File.join(agents, it) }).uniq - [agents]

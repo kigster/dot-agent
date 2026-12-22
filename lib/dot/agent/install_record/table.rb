@@ -10,7 +10,10 @@ module Dot
       # by path so a change to one skill is a small diff.
       module Table
         # @return [Array<String>] the header
-        COLUMNS = %w[path kind sha256 target].freeze
+        COLUMNS = %w[path kind sha256 target written_by].freeze
+
+        # @return [Array<String>] the header from before `written_by`, when dota did not note which copies it found
+        UNMARKED = COLUMNS.first(4).freeze
 
         module_function
 
@@ -24,7 +27,11 @@ module Dot
 
           refuse!(file, 1) unless File.file?(file)
           header, *lines = CSV.parse(File.read(file, encoding: Encoding::UTF_8))
-          refuse!(file, 1) unless header == COLUMNS
+          refuse!(file, 1) unless [COLUMNS, UNMARKED].include?(header)
+          if header == UNMARKED
+            instructions = places.name(File.join(File.dirname(file), Copier::INSTRUCTIONS))
+            lines = lines.map { marked(it, instructions) }
+          end
           lines.each_with_index.with_object({}) { |(fields, index), seen| add(file, seen, places, fields, index + 2) }.values
         rescue CSV::MalformedCSVError => e
           refuse!(file, e.line_number)
@@ -36,10 +43,22 @@ module Dot
         def write(file, rows)
           text = CSV.generate(encoding: Encoding::UTF_8) do |csv|
             csv << COLUMNS
-            rows.each { csv << it.to_h.values_at(:path, :kind, :sha256, :target) }
+            rows.each { csv << it.to_h.values_at(*COLUMNS.map(&:to_sym)) }
           end
           FileUtils.mkdir_p(File.dirname(file))
           SafePath.write_atomically(file, text)
+        end
+
+        # Only AGENTS.md is certain: dota never records one it did not write.
+        #
+        # @param fields [Array<String, nil>] a line from before `written_by`
+        # @param instructions [String] how the record spells ~/.agents/AGENTS.md
+        # @return [Array<String, nil>] the same with it; empty, which is refused, when it is not such a line
+        def marked(fields, instructions)
+          return [] unless fields.size == UNMARKED.size
+          return [*fields, nil] unless fields[1] == "file"
+
+          [*fields, fields[0] == instructions ? "dota" : "unknown"]
         end
 
         # @param file [String]
@@ -64,7 +83,7 @@ module Dot
           raise ConfigError, "#{file} is not an install record dota wrote (line #{line}); delete it and install again, " \
                              "and copies identical to their sources are recorded afresh"
         end
-        private_class_method :add, :refuse!
+        private_class_method :marked, :add, :refuse!
       end
     end
   end

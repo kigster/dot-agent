@@ -15,6 +15,7 @@ module Dot
           raise ConfigError, "your profile has no commit to push; run #{dota("local commit")} first" unless git.head
 
           reporter.warn("changes that are not committed stay here; commit them with #{dota("local commit")}") if git.changed?
+          Suspects.new(paths:, reporter:).in_unpushed?(git)
           return reporter.note("dry run: would run `#{git.command(:push)}`, to #{git.destination}") if dry_run
 
           git.push

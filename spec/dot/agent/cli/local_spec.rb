@@ -9,7 +9,7 @@ RSpec.describe Dot::Agent::CLI::Local, type: :aruba do
     let(:arguments) { "" }
 
     it { is_expected.to have_exit_status(0) }
-    it { expect(command.stdout.scan(/^  ([a-z]+)\s{2,}\S/).flatten).to eq(%w[generate commit push pull clone remove]) }
+    it { expect(command.stdout.scan(/^  ([a-z]+)\s{2,}\S/).flatten).to eq(%w[generate commit push pull clone gather remove]) }
     it("names the aliases") { is_expected.to have_output(/local c +commit/) }
   end
 
@@ -17,7 +17,7 @@ RSpec.describe Dot::Agent::CLI::Local, type: :aruba do
     let(:arguments) { "frobnicate" }
 
     it { is_expected.to have_exit_status(64) }
-    it { is_expected.to have_output(/no subcommand "frobnicate" in `dota local`; use generate, commit, push, pull, clone or remove/) }
+    it { is_expected.to have_output(/no subcommand "frobnicate" in `dota local`; use generate, commit, push, pull, clone, gather or remove/) }
   end
 
   describe "with an address and no `clone` in front of it" do

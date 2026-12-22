@@ -136,7 +136,7 @@ module Integration
     },
     "commit" => {
       "it has the message" => [["lib/dot/agent/local/commit.rb", "git.commit(message:)", "git.commit"]],
-      "nothing is left to commit" => [["lib/dot/agent/profile_git.rb", 'git("add", *add)', 'git("add", "config", "src")']],
+      "nothing is left to commit" => [["lib/dot/agent/profile_git.rb", 'git(*LITERAL, "add", *add)', 'git("add", "config", "src")']],
       "the configuration, the skill, the plugin and the file manifest are in it" =>
         %w[config/configuration.yml src/skills/enigma/ src/plugins/hut-eight/ config/file-manifest.csv].map do |ignored|
           ["resources/profile/.gitignore", ".DS_Store\n", ".DS_Store\n#{ignored}\n"]
@@ -213,7 +213,7 @@ module Integration
          "Copier.new(paths:, reporter:, dry_run:, overwrite: true,"]
       ],
       "--overwrite saves the edit under ~/.agents/.backups, once" => [
-        ["lib/dot/agent/copier/placer.rb", "FileUtils.mv(path, saved)", "FileUtils.rm_rf(path)"]
+        ["lib/dot/agent/copier.rb", "FileUtils.mv(path, saved)", "FileUtils.rm_rf(path)"]
       ],
       "and installs the third edition" => [
         ["lib/dot/agent/copier/placer.rb", "          saved = set_aside(entry.label, dest)\n          copy_item(entry, item, dest) unless dry_run\n",
@@ -231,6 +231,34 @@ module Integration
       "the file manifest already says so, and the profile stays clean" => [
         ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:to_a))",
          "Table.generate(profile.include?('/laptop/') && rows.any? { it.path.include?('/lorenz/') } ? rows.reverse : rows.sort_by(&:to_a))"]
+      ]
+    },
+    "gather" => {
+      "-n lists the three skills" => [["lib/dot/agent/gather/finder.rb", "*group.map(&:path).reject { File.symlink?(it) }", "*group.map(&:path)"]],
+      "-n changes nothing" => [
+        ["lib/dot/agent/gather/registration.rb", "would be added to the configuration's sources\") if dry_run", "would be added to the configuration's sources\").then { write } if dry_run"]
+      ],
+      "it took the three, and none that dota installed" => [["lib/dot/agent/gather/finder.rb", "if installed_by_dota?(best, group)", "if false"]],
+      "a skill came whole" => [
+        ["lib/dot/agent/gather/vault.rb", "return if SafePath.content_fingerprint(to) == row.sha256", 'return FileUtils.rm_rf(File.join(to, "tables"))']
+      ],
+      "the configuration has their source, and every line it had" => [
+        ["lib/dot/agent/gather/registration.rb", "ConfigurationText.new(before).add_sources(entries)", 'YAML.dump(document.merge("sources" => document["sources"] + entries))']
+      ],
+      "nothing is committed without a yes" => [["lib/dot/agent/profile_sync.rb", "@only = only.to_a", "@only = only.to_a; yes ||= !only.nil?"]],
+      "install gives a gathered skill to the other agents" => [
+        ["lib/dot/agent/gather/registration.rb", '"local" => local }', '"local" => local, "exclude_skills" => "/turingery/" }']
+      ],
+      "the file manifest lists every gathered file under the new source" => [
+        ["lib/dot/agent/gather/registration.rb", 'wanted << ["vendor-skills",', 'wanted << ["gathered",']
+      ],
+      "another install leaves both profiles clean" => [
+        ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:to_a))",
+         "Table.generate(File.file?(file) && File.read(file).include?('/turingery/') ? rows.sort_by(&:to_a).reverse : rows.sort_by(&:to_a))"]
+      ],
+      "the second machine has it too" => [
+        ["lib/dot/agent/copier/placer.rb", "def copy_new(entry, item, dest, name)\n",
+         "def copy_new(entry, item, dest, name)\n          return :new if agents.include?(\"/laptop/\") && name == \"skills/turingery\"\n\n"]
       ]
     },
     "concept" => {
@@ -279,11 +307,14 @@ module Integration
     },
     "remove" => {
       INVARIANT => [
-        ["lib/dot/agent/removal.rb", "Eraser.new(plan:, paths:, reporter:).call", "Eraser.new(plan:, paths:, reporter:).call; FileUtils.rm_rf(paths.agents)"]
+        ["lib/dot/agent/removal.rb", "Eraser.new(plan:, paths:, reporter:).call", "Eraser.new(plan:, paths:, reporter:).call; FileUtils.rm_rf(File.join(paths.claude, \"skills\"))"]
       ],
       "dota local remove --yes exits 78" => [["lib/dot/agent/removal/saved_work.rb", "return backups if precious.empty?", "return backups"]],
       "a profile that is not all on the remote stays, and so does the rest" => [
         ["lib/dot/agent/removal.rb", "seen = profile.check!(offline: dry_run)", "FileUtils.rm_f(paths.agents_md); seen = profile.check!(offline: dry_run)"]
+      ],
+      "a skill dota recorded but did not write is in ~/.agents/.backups, once" => [
+        ["lib/dot/agent/removal/eraser.rb", "saved = Copier.set_aside(agents, File.basename(File.dirname(item)), item)", "saved = item.tap { FileUtils.rm_rf(it) }"]
       ],
       "every file and link dota installed is gone" => [
         ["lib/dot/agent/removal.rb", "Eraser.new(plan:, paths:, reporter:).call", ""]

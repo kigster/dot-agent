@@ -528,7 +528,7 @@ RSpec.describe Dot::Agent::Copier do
         expect(recorded).to eq(installed.select { File.file?(agents_file(it)) }.sort - [".dot-agent-installed.csv"])
       end
 
-      it { expect(File.read(record_file)).to include(".agents/AGENTS.md,file,#{Digest::SHA256.hexdigest("# instructions\n")},\n") }
+      it { expect(File.read(record_file)).to include(".agents/AGENTS.md,file,#{Digest::SHA256.hexdigest("# instructions\n")},,dota\n") }
     end
 
     describe "after a dry run that would change things" do
@@ -550,7 +550,7 @@ RSpec.describe Dot::Agent::Copier do
       before do
         first_install
         write(sources, "create-plan/SKILL.md", "newer\n")
-        add_to_record(".claude/skills,link,,../.agents/skills")
+        add_to_record(".claude/skills,link,,../.agents/skills,")
       end
 
       it("keeps the entries of the others, links included") { expect { summary }.not_to(change { File.readlines(record_file).grep_v(/create-plan/) }) }

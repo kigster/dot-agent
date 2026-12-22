@@ -61,6 +61,10 @@ It then symlinks every agent's instructions file to `~/.agents/AGENTS.md`, and l
 
 `dota refresh` pulls every source and updates the skills and plugins in `~/.agents`. It runs no installers.
 
+== If you already have skills
+
+If you already have skills in `~/.claude`, `~/.codex` or another agent's folder, `dota local gather` copies them into the profile after `dota configure`, and `dota install` then puts them on every machine.
+
 == Keeping your local profile in step
 
 [source,bash]

@@ -5,8 +5,9 @@
 ## The record
 
 - `~/.agents/.dot-agent-installed.csv`, on the machine and never committed. It is the only record of what this machine has. There is no migration from the earlier JSON one: the next install records every copy that still matches its source.
-- Columns: `path`, `kind` (`file` or `link`), `sha256` (files), `target` (links). A header row, sorted by path, written atomically.
+- Columns: `path`, `kind` (`file` or `link`), `sha256` (files), `target` (links), `written_by` (files). A header row, sorted by path, written atomically.
 - A row for every file the copy step writes and every link the link step makes. An identical copy or a correct link that was already there is recorded too.
+- `written_by` is `dota`, or `unknown` for a file that was there with the content `dota` would have written. That may be the only copy of somebody's work, so `dota` never deletes or overwrites it: `install`, `refresh` and `local remove` move the whole item to `~/.agents/.backups`, under its dated name, and say so. It becomes `dota` only when `dota` writes the item. A record without the column counts every file as `unknown`, but for `AGENTS.md`, which is recorded only when written.
 - `path` is relative to the home directory. What `AGENTS_DIR`, `CLAUDE_DIR`, `CODEX_HOME` or `XDG_CONFIG_HOME` puts outside it is recorded by its absolute path. An absolute path inside the home directory is refused, so every file has one spelling.
 - `--dry-run` writes nothing. A run narrowed by `--skills` and the like changes only the rows of the parts it covers. The record is saved after each part, and after an error.
 - A folder is erased or replaced by renaming it aside first, so a run killed in the middle leaves no half skill that would pass for an edited one. What it leaves is hidden and carries its process id; the next run clears it away once that process is gone.

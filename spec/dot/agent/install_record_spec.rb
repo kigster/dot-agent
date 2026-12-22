@@ -51,8 +51,11 @@ RSpec.describe Dot::Agent::InstallRecord do
   end
 
   # @param rows [Array<Array>] path, kind, sha256, target
-  # @return [String] a record holding them
-  def table(*rows) = CSV.generate { |out| [%w[path kind sha256 target], *rows].each { out << it } }
+  # @return [String] a record holding them, each file written by dota
+  def table(*rows)
+    marked = rows.map { it[1] == "file" && it.size == 4 ? [*it, "dota"] : [*it, nil] }
+    CSV.generate { |out| [%w[path kind sha256 target written_by], *marked].each { out << it } }
+  end
 
   # @param text [String]
   # @return [String]
@@ -63,11 +66,11 @@ RSpec.describe Dot::Agent::InstallRecord do
 
     let(:expected) do
       <<~CSV
-        path,kind,sha256,target
-        .agents/AGENTS.md,file,#{sha("# rules\n")},
-        .agents/skills/tidy/SKILL.md,file,#{sha("tidy\n")},
-        .agents/skills/tidy/scripts/run.sh,file,#{sha("run\n")},
-        .claude/skills/tidy,link,,../../.agents/skills/tidy
+        path,kind,sha256,target,written_by
+        .agents/AGENTS.md,file,#{sha("# rules\n")},,dota
+        .agents/skills/tidy/SKILL.md,file,#{sha("tidy\n")},,dota
+        .agents/skills/tidy/scripts/run.sh,file,#{sha("run\n")},,dota
+        .claude/skills/tidy,link,,../../.agents/skills/tidy,
       CSV
     end
 
@@ -98,7 +101,7 @@ RSpec.describe Dot::Agent::InstallRecord do
       record.save
     end
 
-    it("is recorded by its absolute path") { expect(File.read(csv)).to include("#{instructions},link,,#{at(".agents/AGENTS.md")}\n") }
+    it("is recorded by its absolute path") { expect(File.read(csv)).to include("#{instructions},link,,#{at(".agents/AGENTS.md")},\n") }
     it { expect(described_class.load(paths)).to be_installed(instructions) }
   end
 
@@ -263,7 +266,7 @@ RSpec.describe Dot::Agent::InstallRecord do
         it "keeps the row, for the environment it belongs to" do
           record.add(at(".agents/AGENTS.md"))
           record.save
-          expect(File.read(csv)).to include("#{place},link,,#{target}\n")
+          expect(File.read(csv)).to include("#{place},link,,#{target},\n")
         end
       end
     end
@@ -281,12 +284,12 @@ RSpec.describe Dot::Agent::InstallRecord do
       record.save
     end
 
-    it("records absolute paths") { expect(File.read(csv)).to include("#{copy},file,#{sha("tidy\n")},\n") }
+    it("records absolute paths") { expect(File.read(csv)).to include("#{copy},file,#{sha("tidy\n")},,dota\n") }
     it { expect(described_class.load(paths).status(record.rows.first)).to eq(:unchanged) }
     it { expect(described_class.load(paths)).to be_installed(File.dirname(copy)) }
 
     it "refuses a file outside both" do
-      File.write(csv, "/etc/passwd,file,#{sha("x")},\n", mode: "a")
+      File.write(csv, "/etc/passwd,file,#{sha("x")},,dota\n", mode: "a")
       expect { described_class.load(paths) }.to raise_error(Dot::Agent::ConfigError, /line 3/)
     end
   end
@@ -367,7 +370,12 @@ RSpec.describe Dot::Agent::InstallRecord do
     end
 
     ["", "path,kind\n", "{}\n", "path,kind,sha256,target\n\"open", "path,kind,sha256,target\n\n",
-     "<<<<<<< HEAD\npath,kind,sha256,target\n", "path,kind,sha256,target\n\xFF,file,#{"a" * 64},\n"].each do |text|
+     "<<<<<<< HEAD\npath,kind,sha256,target\n", "path,kind,sha256,target\n\xFF,file,#{"a" * 64},\n",
+     "path,kind,sha256,target\n.agents/skills/x/a,file,#{"a" * 64},,dota\n",
+     "path,kind,sha256,target,written_by\n.agents/skills/x/a,file,#{"a" * 64},\n",
+     "path,kind,sha256,target,written_by\n.agents/skills/x/a,file,#{"a" * 64},,\n",
+     "path,kind,sha256,target,written_by\n.agents/skills/x/a,file,#{"a" * 64},,me\n",
+     "path,kind,sha256,target,written_by\n.claude/skills/x,link,,../../.agents/skills/x,dota\n"].each do |text|
       describe "for the text #{text.inspect}" do
         let(:content) { text }
 
@@ -385,6 +393,38 @@ RSpec.describe Dot::Agent::InstallRecord do
       before { FileUtils.mkdir_p(csv) }
 
       it { expect { record }.to raise_error(Dot::Agent::ConfigError, /not an install record/) }
+    end
+  end
+
+  describe "a copy that was there before" do
+    before do
+      record.add(skill, adopted: true)
+      record.add(at(".agents/AGENTS.md"))
+      record.save
+    end
+
+    let(:again) { described_class.load(paths) }
+
+    it("is marked, on disk too") { expect(again).to be_adopted(skill) }
+    it("is installed and unchanged like any other") { expect(again).to be_installed(skill).and(be_unchanged(skill)) }
+    it("has the status of any other") { expect(again.rows.map { again.status(it) }).to all(eq(:unchanged)) }
+    it("does not mark what dota wrote") { expect(again).not_to be_adopted(at(".agents/AGENTS.md")) }
+    it("loses the mark when dota writes it") { expect { again.add(skill) }.to change { again.adopted?(skill) }.to(false) }
+  end
+
+  describe "a record from before copies were marked" do
+    let(:content) do
+      "path,kind,sha256,target\n.agents/AGENTS.md,file,#{sha("# rules\n")},\n.agents/skills/tidy/SKILL.md,file,#{sha("tidy\n")},\n" \
+        ".agents/skills/tidy/scripts/run.sh,file,#{sha("run\n")},\n.claude/skills/tidy,link,,../../.agents/skills/tidy\n"
+    end
+
+    it("takes each copy for one that was there, since it cannot tell") { expect(record).to be_adopted(skill) }
+    it("knows that dota wrote AGENTS.md") { expect(record).not_to be_adopted(at(".agents/AGENTS.md")) }
+    it("keeps the links") { expect(record.rows.last).to have_attributes(kind: "link", written_by: nil) }
+
+    it "is saved with the mark" do
+      record.save
+      expect(File.read(csv)).to include("path,kind,sha256,target,written_by\n", "SKILL.md,file,#{sha("tidy\n")},,unknown\n")
     end
   end
 

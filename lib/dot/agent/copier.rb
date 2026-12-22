@@ -41,6 +41,25 @@ module Dot
       # @raise [Error] when something cannot be read
       def self.copy(from, to) = Tree.copy(from, to)
 
+      # Moves an item out of the way, under ~/.agents/.backups rather than
+      # beside it, where a dated copy of a skill would be linked into ~/.claude
+      # as one more skill.
+      #
+      # @param agents [String] the ~/.agents directory
+      # @param label [String] the item's folder there
+      # @param path [String] the item
+      # @param dry_run [Boolean] only say where it would go
+      # @return [String] where it went, relative to ~/.agents
+      def self.set_aside(agents, label, path, dry_run: false)
+        folder = File.join(agents, ".backups", label)
+        saved = BackupName.free(File.join(folder, File.basename(path)))
+        unless dry_run
+          FileUtils.mkdir_p(folder)
+          FileUtils.mv(path, saved)
+        end
+        saved.delete_prefix("#{agents}/")
+      end
+
       # @param paths [Paths]
       # @param reporter [Reporter]
       # @param dry_run [Boolean] say what would be copied, write nothing

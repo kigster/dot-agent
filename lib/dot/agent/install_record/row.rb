@@ -15,7 +15,10 @@ module Dot
       #   @return [String, nil] a file's digest
       # @!attribute [r] target
       #   @return [String, nil] what a link holds, as written
-      Row = Data.define(:path, :kind, :sha256, :target) do
+      # @!attribute [r] written_by
+      #   @return [String, nil] for a file, who put it there: `dota`, or `unknown` when it was there already
+      #     and only had the content dota would have written. It may be the only copy of somebody's work.
+      Row = Data.define(:path, :kind, :sha256, :target, :written_by) do
         # @param path [String] a file or a link on disk
         # @param name [String] how the record spells that path
         # @return [Row] what is there now
@@ -36,10 +39,17 @@ module Dot
         # @param kind [String]
         # @param sha256 [String, nil]
         # @param target [String, nil]
-        def initialize(path:, kind:, sha256: nil, target: nil) = super
+        # @param written_by [String, nil]
+        def initialize(path:, kind:, sha256: nil, target: nil, written_by: nil) = super
 
         # @return [Boolean]
         def link? = kind == "link"
+
+        # @return [Boolean] whether dota recorded a file it did not write
+        def adopted? = !link? && written_by != "dota"
+
+        # @return [Row] what is there, whoever put it there
+        def content = with(written_by: nil)
 
         # @return [Boolean] whether the row could be one dota wrote: a path with no way out of the
         #   folder it is under, and exactly the column its kind needs
@@ -47,8 +57,8 @@ module Dot
           return false unless plain?(path) && SafePath.relative?(path.delete_prefix("/"))
 
           case kind
-          when "file" then target.nil? && sha256.to_s.match?(/\A[0-9a-f]{64}\z/)
-          when "link" then sha256.nil? && plain?(target)
+          when "file" then target.nil? && %w[dota unknown].include?(written_by) && sha256.to_s.match?(/\A[0-9a-f]{64}\z/)
+          when "link" then sha256.nil? && written_by.nil? && plain?(target)
           else false
           end
         end

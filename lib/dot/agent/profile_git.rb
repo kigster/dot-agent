@@ -27,6 +27,9 @@ module Dot
       # @return [Hash{String => String}] the ref git keeps while something is unfinished => what it is
       UNFINISHED = { "MERGE_HEAD" => "merge", "CHERRY_PICK_HEAD" => "cherry-pick" }.freeze
 
+      # @return [Array<String>] the option that takes `[` and `*` in a path for what they are
+      LITERAL = %w[--literal-pathspecs].freeze
+
       # @return [String] how `git ls-files --stage` starts the line of a link to another repository
       GITLINK = "160000 "
 
@@ -50,8 +53,16 @@ module Dot
       # @return [Array<String>] one `XY path` line per path a commit would take
       # @raise [ConfigError] when git cannot tell
       def changes(*paths)
-        out, = expect!(git("--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--", *paths), "read the status of")
+        out, = expect!(git("--no-optional-locks", *LITERAL, "status", "--porcelain", "--untracked-files=all", "--", *paths), "read the status of")
         out.lines(chomp: true)
+      end
+
+      # @param paths [Array<String>] only these, relative to the profile; all when empty
+      # @return [Array<String>] the files, relative to the profile, whose content a commit would take; a deleted one has none
+      # @raise [ConfigError] when git cannot tell
+      def changed_files(*paths)
+        out, = expect!(git("--no-optional-locks", *LITERAL, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", *paths), "read the status of")
+        out.split("\0").map { it[3..] }.select { File.file?(File.join(directory, it)) }
       end
 
       # @return [Boolean] whether the working tree differs from the last commit
@@ -83,6 +94,41 @@ module Dot
         !status.success? || out.to_i.positive?
       end
 
+      # One version of a file, in a commit `origin` does not have.
+      #
+      # @!attribute [r] path
+      #   @return [String] relative to the profile
+      # @!attribute [r] commit
+      #   @return [String] the start of its name
+      # @!attribute [r] blob
+      #   @return [String] what git calls the content
+      Version = Data.define(:path, :commit, :blob)
+
+      # @return [Array<Version>] every version of every file that a push would send, as of the last push, pull or fetch
+      # @raise [ConfigError] when git cannot tell
+      def unpushed_files
+        return [] unless head
+
+        tokens = read("-c", "log.showRoot=true", "log", "-z", "--format=%h", "--raw", "--no-abbrev", "--no-renames", "--no-ext-diff", "-m",
+                      "--diff-filter=AMT", "HEAD", "--not", "--remotes=origin").split("\0").each
+        commit = nil
+        found = []
+        loop do
+          token = tokens.next.strip
+          change = token.match(/\A:\d+ (?<mode>\d+) \h+ (?<blob>\h+) [AMT]\z/)
+          next (commit = token unless token.empty?) unless change
+
+          path = tokens.next
+          found << Version.new(path:, commit: commit[0, 10], blob: change[:blob]) unless GITLINK.start_with?(change[:mode])
+        end
+        found
+      end
+
+      # @param version [Version]
+      # @return [String] its bytes
+      # @raise [ConfigError] when git cannot tell
+      def content(version) = read("cat-file", "blob", version.blob).b
+
       # @return [String, nil] the commit HEAD names; nil before the first one
       def head
         out, _err, status = git("rev-parse", "--verify", "--quiet", "HEAD")
@@ -105,7 +151,7 @@ module Dot
       # whatever else is changed or staged stays as it is.
       #
       # @param message [String]
-      # @param only [Array<String>] files relative to the profile; everything when empty
+      # @param only [Array<String>] files and folders relative to the profile; everything when empty
       # @return [void]
       # @raise [ConfigError] when the profile is not {#committable!}, when `only` is given during an
       #   unfinished merge or cherry-pick, or when git cannot stage or commit
@@ -113,8 +159,8 @@ module Dot
         retry_with = command(:commit, message:, only:)
         only.empty? ? committable! : narrowable!(retry_with)
         add, narrowed = pathspecs(only)
-        expect!(git("add", *add), "commit", retry_with:)
-        expect!(git("-c", "user.useConfigOnly=true", "commit", "--quiet", "-m", message, *narrowed), "commit", retry_with:)
+        expect!(git(*LITERAL, "add", *add), "commit", retry_with:)
+        expect!(git(*LITERAL, "-c", "user.useConfigOnly=true", "commit", "--quiet", "-m", message, *narrowed), "commit", retry_with:)
       end
 
       # @return [void]

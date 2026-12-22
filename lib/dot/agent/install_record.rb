@@ -5,7 +5,7 @@ require "socket"
 module Dot
   module Agent
     # Everything `dota` installed on this machine: a row for each file the copy
-    # step wrote, with its SHA-256, and for each link the link step made, with
+    # step wrote, or found already as it would have written it, with its SHA-256, and for each link the link step made, with
     # its target. It is the only thing that says what may be replaced or
     # deleted, so whatever has no row is somebody else's.
     #
@@ -69,8 +69,16 @@ module Dot
       # @return [Boolean] never true for a path with no row
       def unchanged?(path)
         expected = within(places.name(path))
-        expected.any? && expected.sort_by(&:path) == snapshot(path)&.sort_by(&:path)
+        expected.any? && contents(expected) == snapshot(path)&.then { contents(it) }
       end
+
+      # Whether something recorded there was not written by dota, but found with
+      # the content dota would have written. It may be the only copy of
+      # somebody's work, so it is moved aside where dota would delete its own.
+      #
+      # @param path [String] absolute
+      # @return [Boolean]
+      def adopted?(path) = within(places.name(path)).any?(&:adopted?)
 
       # @param row [Row] one of {#rows}
       # @return [Symbol] `:unchanged`, `:changed`, `:gone`, `:through_link` when a folder on the way to
@@ -81,7 +89,7 @@ module Dot
         return :gone unless File.exist?(path) || File.symlink?(path)
         return :through_link if places.through_link?(path)
 
-        Row.read(path, name: row.path) == row ? :unchanged : :changed
+        Row.read(path, name: row.path) == row.content ? :unchanged : :changed
       end
 
       # @param row [Row]
@@ -91,11 +99,13 @@ module Dot
       # Records what is at path now, in place of what was recorded there.
       #
       # @param path [String] a file, a link, or a folder of real files
+      # @param adopted [Boolean] whether it was there, and dota did not write it
       # @return [Array<Row>, nil] its rows; nil, with no row left, for a folder holding a link or a
       #   `.git`, a name the record cannot hold, or a place dota does not install into
-      def add(path)
+      def add(path, adopted: false)
         forget(path)
-        found = snapshot(path)
+        written_by = adopted ? "unknown" : "dota"
+        found = snapshot(path)&.map { it.link? ? it : it.with(written_by:) }
         return unless found&.all? { it.valid? && places.owns?(it) }
 
         found.each { table[it.path] = it }
@@ -155,6 +165,10 @@ module Dot
         path = path_of(row)
         row.link? ? File.symlink?(path) && File.readlink(path) == row.target : File.file?(path) && !File.symlink?(path)
       end
+
+      # @param rows [Array<Row>]
+      # @return [Array<Row>] what they say is there, sorted by path
+      def contents(rows) = rows.map(&:content).sort_by(&:path)
 
       # @param path [String]
       # @return [Array<Row>, nil] a row for the link or file, or for every file of the folder;
