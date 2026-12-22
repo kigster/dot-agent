@@ -11,7 +11,7 @@ module Dot
     # somebody added and a repointed link stay and are reported.
     #
     # It refuses while the profile holds work its remote does not, since it
-    # deletes the only local copy. The profile goes last, so a run that stops half
+    # deletes the only local copy, and it asks the remote itself. The profile goes last, so a run that stops half
     # way can be run again. The profile's remote repository, the coding agents, the executables and the work directory are
     # never touched.
     #
@@ -41,10 +41,10 @@ module Dot
         return profile.finish(dry_run:) if profile.half_removed?
         raise UsageError, "nobody is at a terminal to confirm; pass -y to remove without asking, or -n to only look" unless yes || dry_run || prompt
 
-        backups = profile.check!
+        backups = profile.check!(offline: dry_run)
         plan = Plan.new(record: InstallRecord.load(paths), backups:, paths:, reporter:)
         plan.show(profile)
-        return reporter.note("dry run: nothing was removed") if dry_run
+        return reporter.note("dry run: nothing was removed, and origin was not asked whether it still has your commits") if dry_run
         return reporter.note("nothing was removed") unless yes || confirmed?
 
         remove(plan)

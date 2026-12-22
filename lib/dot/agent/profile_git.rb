@@ -155,11 +155,36 @@ module Dot
       # Asks git something about the profile, for a question no method here
       # answers.
       #
-      # @param arguments [Array<String>] a command that changes nothing
+      # @param arguments [Array<String>] a command that changes nothing in the profile
       # @param what [String] what git is asked to do to the profile, for the message when it cannot
       # @return [String] what git printed
       # @raise [ConfigError] when git cannot tell
       def read(*, what: "read the state of") = expect!(git(*), what).first
+
+      # Brings what git knows of `origin`'s branches up to date, and nothing
+      # else: branches origin no longer has are forgotten, local ones and tags
+      # stay. Afterwards `--remotes=origin` is what origin has now.
+      #
+      # @return [void]
+      # @raise [ConfigError] when origin cannot be reached
+      def fetch
+        expect!(git("-c", "fetch.pruneTags=false", "-c", "remote.origin.pruneTags=false", "fetch", "--quiet", "--prune", "--no-tags", "--no-write-fetch-head",
+                    "--no-recurse-submodules", "origin", "+refs/heads/*:refs/remotes/origin/*"),
+                "reach the origin of", retry_with: "git -C #{directory.shellescape} fetch origin")
+      end
+
+      # Checks a commit out as a new clone would, with none of what this
+      # repository's own configuration and index say.
+      #
+      # @param commit [String]
+      # @param into [String] an empty directory
+      # @return [void]
+      # @raise [ConfigError] when git cannot
+      def check_out(commit, into:)
+        read("clone", "--quiet", "--shared", "--no-checkout", "--template=", "-c", "core.hooksPath=#{File::NULL}",
+             "-c", "submodule.recurse=false", File.realpath(directory), into, what: "copy")
+        read("-C", into, "checkout", "--quiet", "--detach", commit, what: "check out a copy of")
+      end
 
       # @param step [Symbol] :commit, :push or :pull
       # @param message [String] for :commit

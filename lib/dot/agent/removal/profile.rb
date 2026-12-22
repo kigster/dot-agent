@@ -26,15 +26,16 @@ module Dot
         # @return [String, nil] where the profile's repository really is, when the profile is a link to it
         def checkout = (File.realpath(path) if File.symlink?(path))
 
+        # @param offline [Boolean] do not contact the remote
         # @return [Array<String>] the old configurations that go with it, which nothing else holds; none
         #   when the profile is a link, since its checkout stays
         # @raise [ConfigError] when there is no profile, it is no profile, something else lives in it, or
         #   it holds work its remote does not
-        def check!
+        def check!(offline: false)
           raise ConfigError, "#{path} holds #{resident}, so it is not removed" if resident
 
           Sources.new(paths:, reporter:, runner:).profile!
-          backups = SavedWork.new(directory: path, runner:).check!
+          backups = SavedWork.new(directory: path, runner:).check!(offline:)
           checkout ? [] : backups.map { File.join(path, it) }
         end
 

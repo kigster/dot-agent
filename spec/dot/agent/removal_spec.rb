@@ -76,10 +76,10 @@ RSpec.describe Dot::Agent::Removal do
     HermeticGit.git(profile, "push", "--quiet", "-u", "origin", "HEAD")
   end
 
-  # @return [Array<String>] every file and link in the home, the work directory left out
+  # @return [Array<String>] every file and link in the home, but for the work directory and what a fetch writes
   def tree
     Dir.glob("**/*", File::FNM_DOTMATCH, base: home).reject { File.directory?(at(it)) && !File.symlink?(at(it)) }
-       .reject { it.start_with?(".local/") }.sort
+       .reject { it.start_with?(".local/") || it.match?(%r{/\.git/(objects|(logs/)?refs/remotes)/}) }.sort
   end
 
   # @return [Exception, nil]
@@ -143,7 +143,19 @@ RSpec.describe Dot::Agent::Removal do
 
     it "lists what a run would remove" do
       removal
-      expect(output).to include("~/.agents/skills/tidy (2 files)", "dry run: nothing was removed")
+      expect(output).to include("~/.agents/skills/tidy (2 files)", "dry run: nothing was removed, and origin was not asked")
+    end
+
+    describe "with no network" do
+      before { FileUtils.rm_rf(File.join(root, "profile.git")) }
+
+      it { expect(attempt).to be_nil }
+    end
+
+    describe "of a profile with a file git ignores" do
+      before { File.write(File.join(profile, ".env"), "TOKEN=x\n") }
+
+      it { expect { removal }.to raise_error(Dot::Agent::ConfigError, /\.env/) }
     end
   end
 
@@ -259,34 +271,60 @@ RSpec.describe Dot::Agent::Removal do
         embed(File.join(dir, "src/skills/cloned"))
         HermeticGit.commit_all(dir, "Add a skill")
         HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
-      }, %r{other git repositories.*src/skills/cloned}],
+      }, %r{new clone from origin would not have.*src/skills/cloned/}],
       "a submodule the profile declares" => [lambda { |dir|
         embed(File.join(dir, "src/skills/cloned"))
         write(File.join(dir, ".gitmodules"), "[submodule \"cloned\"]\n\tpath = src/skills/cloned\n\turl = ./cloned\n")
         HermeticGit.commit_all(dir, "Add a submodule")
         HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
-      }, %r{other git repositories.*src/skills/cloned}],
-      "a link to a commit whose folder is gone" => [lambda { |dir|
-        HermeticGit.git(dir, "update-index", "--add", "--cacheinfo", "160000,#{"1" * 40},src/skills/lost")
-        FileUtils.mkdir_p(File.join(dir, "src/skills/lost"))
-        HermeticGit.git(dir, "commit", "--quiet", "-m", "Link")
-        HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
-      }, %r{other git repositories.*src/skills/lost}],
-      "a repository that is not added" => [->(dir) { embed(File.join(dir, "src/skills/cloned")) }, %r{other git repositories.*src/skills/cloned}],
+      }, %r{new clone from origin would not have.*src/skills/cloned/}],
+      "a submodule's commits after the submodule is gone" => [lambda { |dir|
+        embed(File.join(dir, ".git/modules/cloned"))
+      }, %r{\.git/modules}],
+      "another worktree" => [->(dir) { HermeticGit.git(dir, "worktree", "add", "--quiet", "--detach", File.join(root, "tree")) }, /git worktree list/],
+      "text a clean filter keeps out of the commit" => [lambda { |dir|
+        HermeticGit.git(dir, "config", "filter.strip.clean", "sed s/token=.*/token=REDACTED/")
+        write(File.join(dir, ".gitattributes"), "context/about.md filter=strip\n")
+        write(File.join(dir, "context/about.md"), "token=ONLYHERE\n")
+        publish
+      }, %r{new clone from origin would not have.*context/about\.md}],
+      "text an ident attribute keeps out of the commit" => [lambda { |dir|
+        write(File.join(dir, ".gitattributes"), "context/about.md ident\n")
+        write(File.join(dir, "context/about.md"), "$Id: only here $\n")
+        publish
+      }, %r{new clone from origin would not have.*context/about\.md}],
+      "a file nobody may read" => [lambda { |dir|
+        write(File.join(dir, ".env"), "TOKEN=x\n")
+        File.chmod(0o000, File.join(dir, ".env"))
+      }, /\.env/],
+      "an origin that was rewritten" => [lambda { |dir|
+        HermeticGit.git(File.join(root, "profile.git"), "update-ref", "-d", "refs/heads/main")
+        embed(File.join(root, "other"))
+        HermeticGit.git(File.join(root, "other"), "push", "--quiet", File.join(root, "profile.git"), "HEAD:refs/heads/main")
+        HermeticGit.git(dir, "rev-parse", "origin/main")
+      }, /commits that origin does not/],
+      "an origin that was emptied" => [->(_) { HermeticGit.git(File.join(root, "profile.git"), "update-ref", "-d", "refs/heads/main") }, /commits that origin does not/],
+      "a new, empty origin" => [lambda { |dir|
+        HermeticGit.git(root, "init", "--quiet", "--bare", File.join(root, "new.git"))
+        HermeticGit.git(dir, "remote", "set-url", "origin", File.join(root, "new.git"))
+      }, /commits that origin does not/],
+      "an origin that is gone" => [->(_) { FileUtils.rm_rf(File.join(root, "profile.git")) }, /could not reach the origin of/],
+      "an origin that is the profile" => [->(dir) { HermeticGit.git(dir, "remote", "set-url", "origin", ".") }, /origin that is inside it/],
+      "a repository that is not added" => [->(dir) { embed(File.join(dir, "src/skills/cloned")) }, %r{not committed: src/skills/cloned/}],
       "a history of its own around files the profile has" => [lambda { |dir|
         write(File.join(dir, "src/skills/kept/SKILL.md"), "kept\n")
         HermeticGit.commit_all(dir, "Add a skill")
         HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
         HermeticGit.git(File.join(dir, "src/skills/kept"), "init", "--quiet")
-      }, %r{other git repositories.*src/skills/kept}],
+      }, %r{new clone from origin would not have.*src/skills/kept/}],
       "an edited file marked skip-worktree" => [lambda { |dir|
         HermeticGit.git(dir, "update-index", "--skip-worktree", "context/about.md")
         File.write(File.join(dir, "context/about.md"), "new\n")
-      }, %r{told not to look at.*context/about\.md}],
+      }, %r{new clone from origin would not have.*context/about\.md}],
       "an edited file marked assume-unchanged" => [lambda { |dir|
         HermeticGit.git(dir, "update-index", "--assume-unchanged", "context/about.md")
         File.write(File.join(dir, "context/about.md"), "new\n")
-      }, %r{told not to look at.*context/about\.md}],
+      }, %r{new clone from origin would not have.*context/about\.md}],
       "no remote" => [->(dir) { HermeticGit.git(dir, "remote", "remove", "origin") }, /no origin/],
       "no repository" => [->(dir) { FileUtils.rm_rf(File.join(dir, ".git")) }, /nothing was removed: git could not find the repository/],
       "a broken repository" => [->(dir) { File.delete(File.join(dir, ".git/HEAD")) }, /nothing was removed: git could not find the repository/]
@@ -318,6 +356,38 @@ RSpec.describe Dot::Agent::Removal do
     end
   end
 
+  # What differs on disk, and holds nothing that would be lost.
+  describe "a profile with" do
+    {
+      "other line endings" => lambda { |dir|
+        HermeticGit.git(dir, "config", "core.autocrlf", "true")
+        write(File.join(dir, "context/about.md"), "# about\r\n")
+        HermeticGit.git(dir, "add", "--all")
+      },
+      "an $Id$ git has not filled in" => lambda { |dir|
+        write(File.join(dir, ".gitattributes"), "context/about.md ident\n")
+        write(File.join(dir, "context/about.md"), "$Id$\n")
+        publish
+      },
+      "a link to a commit, and no folder" => lambda { |dir|
+        HermeticGit.git(dir, "update-index", "--add", "--cacheinfo", "160000,#{"1" * 40},src/skills/lost")
+        FileUtils.mkdir_p(File.join(dir, "src/skills/lost"))
+        HermeticGit.git(dir, "commit", "--quiet", "-m", "Link")
+        HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
+      },
+      "a link in it" => lambda { |dir|
+        File.symlink("about.md", File.join(dir, "context/me.md"))
+        publish
+      }
+    }.each do |what, change|
+      describe what do
+        before { instance_exec(profile, &change) }
+
+        it { expect { removal }.to change { File.exist?(profile) }.to(false) }
+      end
+    end
+  end
+
   describe "ignored files dota or the system made" do
     before do
       write(File.join(profile, "context/.DS_Store"), "x")
@@ -342,7 +412,7 @@ RSpec.describe Dot::Agent::Removal do
       expect(output).to include("~/.config/dot-agent/profile/#{backup} (an old configuration, saved nowhere else)")
     end
 
-    ["config/notes.backup.on.monday", "context/about.md.backup.on.2026-12-21"].each do |other|
+    ["config/api-keys.txt.backup.on.2026-12-21", "config/configuration.yml.backup.on.monday", "context/configuration.yml.backup.on.2026-12-21"].each do |other|
       describe "beside the ignored #{other}" do
         before do
           File.write(File.join(profile, ".gitignore"), "*.backup.on.*\n", mode: "a")

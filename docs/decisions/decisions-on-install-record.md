@@ -20,7 +20,11 @@
 
 ## Removing an installation
 
-- It refuses while the profile holds anything `origin` does not: uncommitted or untracked files, unpushed commits on any branch, a stash, a git repository of its own inside the profile (origin has only its commit's name), a file marked `skip-worktree` or `assume-unchanged`, a file git ignores (other than the schema copy, `.DS_Store` and the configurations `configure` moved aside), no `origin`, or no repository. Anything git cannot answer counts as no. It does not contact the remote.
+- It refuses unless `origin` can give back everything in the profile. A deletion cannot be undone, so anything that cannot be answered counts as no.
+  - Commits: it contacts `origin`, and refuses when that fails or when a branch, tag, stash or HEAD has a commit `origin` lacks. A rewritten, emptied, deleted or replaced `origin` is refused this way. It asks again after the question. `-n` uses no network and says that it did not ask.
+  - Files: it checks HEAD out in a scratch directory, without the profile's own git configuration, and compares every file on disk with that, byte for byte. It does not ask git which files matter, because git calls a file clean when a filter, an ignore rule or a flag in its index hides what is in it. Only line endings and the text git writes into `$Id$` may differ.
+  - The exceptions are the schema copy, `.DS_Store` and the backups `configure` makes of `configuration.yml`.
+  - Also refused: submodule repositories left in `.git/modules`, other worktrees of the profile, an `origin` inside the profile, no `origin`, no repository.
 - It is `dota local remove`, alias `r`. It lists everything it will remove, including the configurations `configure` moved aside, which nothing else holds, then asks once, with No as the default. `-y` skips the question; no terminal without `-y` or `-n` is a usage error (64).
 - It works file by file. Each file and link is compared with its row again right before it is deleted. What was edited or added, what is reached through a symbolic link, and what the list did not show stays; so does the folder it is in.
 - The folders recorded files were in are removed when they are empty, deepest first, with the top folders the copy step makes, then `~/.agents`. An empty folder somebody made, backups, the work directory, the remote repository, the coding agents and the executables stay. So do folders outside `~/.agents` that the link step had to create.
