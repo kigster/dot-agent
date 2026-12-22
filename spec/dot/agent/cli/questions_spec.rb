@@ -142,7 +142,7 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
 
     # No is the default.
     describe "configure's offer to add sections" do
-      let(:arguments) { ["configure", "--flow", "curated", "--no-context"] }
+      let(:arguments) { ["configure", "--flow", "minimal", "--no-context"] }
       let(:question) { %r{Add more sections in your editor\? \(y/N\)} }
 
       { "Ctrl-D" => ["\x04"], "Ctrl-Z" => ["\x1A"], "y, then Ctrl-D" => %W[y \x04], "Enter" => ["\r"], "n" => %W[n \r] }.each do |name, keys|
