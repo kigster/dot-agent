@@ -26,7 +26,7 @@
   - `install`: assemble skills and plugins from the profile's configuration (`Sources`), copy them into `~/.agents` with every link resolved (`Copier`), then link `~/.agents` into `~/.claude` and every agent's instructions file to `~/.agents/AGENTS.md` (`Linker`).
   - `refresh`: `git pull` every source, copy the changed skills and plugins over the ones in `~/.agents`, and relink. Runs no agent, executable or command installers.
   - `list`: every configured source, how it is narrowed, and what it installed. Reads only.
-  - `agents [list|install|update] [NAME...]` and `executables ...`: report the entries of that block (the default), install what is missing (`--reinstall` reruns an installer for one already here), or run each `update:` line.
+  - `agents [list|install|update] [NAME...]` and `executables ...`: report the entries of that block (the default), install what is missing (`--reinstall` reruns an installer for one already here), or run each `update:` line. The report is a deliverable, on STDOUT. A flag the verb does not take is a usage error (64). An entry asked for by name with no `installer:` or `update:` to run is refused (78) before any other entry's line runs.
   - `examples`: print `configuration.example.yml`.
   - `configure`: write the profile's `config/configuration.yml` from one the gem ships, or block by block; `--edit` opens it in an editor and validates it.
   - `config validate [FILE]`: check that file (default: the profile's) against `configuration.schema.json` and the installer's own checks.
@@ -118,7 +118,7 @@
 - Failures are exceptions, never result monads.
 - Specs follow the `ruby-rspec-conventions` skill: `subject` first, then `let`; no local or instance variables; nested `describe 'when ...'` blocks that override one `let` each; one-line `it { is_expected.to ... }` and `its(:attr)` from rspec-its; `described_class`, never the constant; `instance_double` over `double`; `expect { }` only for raises and changes.
 - SimpleCov enforces a 95% coverage floor on a whole-suite run, when `COVERAGE` is set (`just test-coverage`, CI). A single-spec run would always miss it.
-- `package_spec` reads the installed copy of the owner's forbidden-identities file, `~/.agents/context/forbidden-identities.md`, or the file `DOT_AGENT_FORBIDDEN` names, and fails the build when the gem holds any name or address in it. It skips when there is no such file.
+- `package_spec` reads the installed copy of the owner's forbidden-identities file, `~/.agents/context/forbidden-identities.md`, or the file `DOT_AGENT_FORBIDDEN` names, and fails the build when the gem holds any name or address in it, also one wrapped over two lines in either file. It skips when there is no such file.
 
 ## Tooling
 

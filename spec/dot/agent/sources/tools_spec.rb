@@ -64,6 +64,44 @@ RSpec.describe Dot::Agent::Sources, "#tools" do
     end
   end
 
+  # Asked for by name, an entry that cannot be installed or updated is a
+  # refusal, made before any other entry's command runs.
+  describe "a named entry with no line to run" do
+    let(:agents) { [{ "name" => "definitely-not-an-agent" }, { "name" => "sh" }, { "name" => "env", "installer" => "echo RAN", "update" => "echo RAN" }] }
+
+    describe "when it is missing" do
+      it { expect { sources.tools("agents", "install", ["definitely-not-an-agent"]) }.to raise_error(Dot::Agent::ConfigError, "agents: definitely-not-an-agent has no installer: line, so dota cannot install it") }
+      it { expect { sources.tools("agents", "install", ["definitely-not-an-agent"], dry_run: true) }.to raise_error(Dot::Agent::ConfigError) }
+    end
+
+    describe "when it is already here" do
+      before { sources.tools("agents", "install", ["sh"]) }
+
+      it { expect(output).to include("✓ sh") }
+    end
+
+    describe "when it is already here, under --reinstall" do
+      it "runs nothing" do
+        expect { sources.tools("agents", "install", %w[env sh], reinstall: true) }.to raise_error(Dot::Agent::ConfigError, /sh has no installer:/)
+        expect(output).not_to include("RAN")
+      end
+    end
+
+    describe "when it is to be updated" do
+      it "runs nothing" do
+        expect { sources.tools("agents", "update", %w[env sh definitely-not-an-agent]) }
+          .to raise_error(Dot::Agent::ConfigError, "agents: definitely-not-an-agent, sh have no update: line, so dota cannot update them")
+        expect(output).not_to include("RAN")
+      end
+    end
+
+    describe "when no entry is named" do
+      before { sources.tools("agents", "install") }
+
+      it { expect(output).to include("no installer: to run") }
+    end
+  end
+
   describe "agents, when an entry has no name" do
     let(:agents) { [{ "installer" => "true" }] }
 

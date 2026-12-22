@@ -21,6 +21,24 @@ module Dot
         # @return [Array<String>] the entries whose installer or update exited nonzero, in order
         attr_reader :failures
 
+        # Entries asked for by name must have a line to run. Without this the
+        # run would do nothing for them and still exit 0. An install of one
+        # already here has nothing to do, so it needs no line.
+        #
+        # @param kind [String] "agents" or "executables"
+        # @param tools [Array<Tool>] the entries named
+        # @param verb [String] "install" or "update"
+        # @return [void]
+        # @raise [ConfigError] naming every entry with no such line, before anything runs
+        def runnable!(kind, tools, verb)
+          lacking = tools.select { verb == "update" ? it.update.nil? : it.installer.nil? && (reinstall || !it.installed?(runner)) }
+          return if lacking.empty?
+
+          one = lacking.one?
+          raise ConfigError, "#{kind}: #{lacking.map(&:name).join(", ")} #{one ? "has" : "have"} no " \
+                             "#{verb == "update" ? "update" : "installer"}: line, so dota cannot #{verb} #{one ? "it" : "them"}"
+        end
+
         # What a bare install does before it looks at a single source: bring
         # the binaries up first, agents then executables, because a source's
         # `install:` may well be one of them. A tool that reports itself
