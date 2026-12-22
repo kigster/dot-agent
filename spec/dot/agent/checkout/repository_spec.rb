@@ -42,7 +42,7 @@ RSpec.describe Dot::Agent::Checkout::Repository do
       end
     end
 
-    ["/srv/my git/profile.git", "./my profile.git", "../my profile.git", "~/my profile.git"].each do |path|
+    ["file:///srv/my git/profile.git", "/srv/my git/profile.git", "./my profile.git", "../my profile.git", "~/my profile.git"].each do |path|
       describe "with the local path #{path.inspect}" do
         let(:value) { path }
 

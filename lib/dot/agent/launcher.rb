@@ -4,6 +4,9 @@ module Dot
   module Agent
     # Starts the CLI. The executables and the Aruba suite both build one, each
     # with its own argv and streams, and it exits only through kernel.exit.
+    #
+    # Everything dota prints passes a {MaskedStream}, dry-cli's own errors,
+    # which quote the whole command line, included.
     class Launcher
       # @param argv [Array<String>]
       # @param stdin [IO]
@@ -13,8 +16,9 @@ module Dot
       def initialize(argv, stdin = $stdin, stdout = $stdout, stderr = $stderr, kernel = Kernel)
         @argv = argv
         @stdin = stdin
-        @stdout = stdout
-        @stderr = stderr
+        @addresses = Checkout.secrets_in(argv)
+        @stdout = masked(stdout)
+        @stderr = masked(stderr)
         @kernel = kernel
       end
 
@@ -30,13 +34,16 @@ module Dot
       # @return [Array<String>]
       attr_reader :argv
 
+      # @return [Array<String>] what the command line holds that no output may show
+      attr_reader :addresses
+
       # @return [IO]
       attr_reader :stdin
 
-      # @return [IO]
+      # @return [MaskedStream]
       attr_reader :stdout
 
-      # @return [IO]
+      # @return [MaskedStream]
       attr_reader :stderr
 
       # @return [#exit]
@@ -46,38 +53,41 @@ module Dot
       #
       # @return [Integer] the exit status
       def run
-        with_stdin { Dry::CLI.new(CLI).call(arguments: argv, out: stdout, err: stderr) }
+        with_streams { Dry::CLI.new(CLI).call(arguments: argv, out: stdout, err: stderr) }
         0
       rescue SystemExit => e
         e.status
       rescue Error => e
-        complain(e)
+        stderr.puts("dota: #{e.message}")
         e.exit_code
       rescue Interrupt
         130
       rescue StandardError => e
-        complain(e)
+        stderr.puts("dota: #{e.message}")
         stderr.puts(e.backtrace) if argv.intersect?(%w[-v --verbose])
         1
       end
 
-      # @param error [StandardError] its message may quote a URL with a password in it
-      # @return [void]
-      def complain(error) = stderr.puts("dota: #{Checkout.redact(error.message)}")
+      # @param stream [IO]
+      # @return [MaskedStream]
+      def masked(stream) = MaskedStream.new(stream, addresses:)
 
       # dry-cli hands a command its out and err streams but no input, so a
       # command that asks a question reads $stdin. Pointing $stdin at this
       # run's input is what keeps an in-process spec from waiting on the
-      # terminal it was started from.
+      # terminal it was started from. $stdout and $stderr stay where they
+      # were, masked, for a library that prints there.
       #
       # @yield the command
       # @return [Object] what the block returns
-      def with_stdin
-        original = $stdin
+      def with_streams
+        original = [$stdin, $stdout, $stderr]
         $stdin = stdin
+        $stdout = masked($stdout)
+        $stderr = masked($stderr)
         yield
       ensure
-        $stdin = original
+        $stdin, $stdout, $stderr = original
       end
     end
   end

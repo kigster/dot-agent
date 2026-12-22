@@ -25,12 +25,6 @@ RSpec.describe Dot::Agent::Reporter do
     it { is_expected.to include("\e[31m✗\e[0m broke") }
   end
 
-  describe "a line that holds a URL with a password" do
-    before { reporter.note("bt would run: curl https://alan:s3cret@example.com/bt | sh") }
-
-    it { is_expected.to include("bt would run: curl https://***@example.com/bt | sh\n") }
-  end
-
   describe "the default colour setting" do
     subject { described_class.new(err:).color }
 

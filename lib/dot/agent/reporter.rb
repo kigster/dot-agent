@@ -12,12 +12,9 @@ module Dot
         @color = color
       end
 
-      # Every line goes through here, with the password of any URL in it masked:
-      # an address or an `install:` line comes from the user's configuration.
-      #
       # @param msg [String]
       # @return [void]
-      def say(msg = "") = err.puts(Checkout.redact(msg))
+      def say(msg = "") = err.puts(msg)
 
       # @param msg [String] something that worked
       # @return [void]
