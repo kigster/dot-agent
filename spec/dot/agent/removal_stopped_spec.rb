@@ -102,10 +102,18 @@ RSpec.describe Dot::Agent::Removal do
   # @return [Array<String>] what is not as the user left it
   def lost = own.reject { |path, body| File.file?(File.join(home, path)) && File.read(File.join(home, path)) == body }.keys
 
-  # @return [Hash{String => String}] every file and link in the home, but for the work directory
+  # @return [Hash{String => String, nil}] everything in the home but the work directory: a file's text, a link's target, nil for a folder
   def contents
-    Dir.glob("**/*", File::FNM_DOTMATCH, base: home).reject { it.start_with?(".local/") || File.directory?(File.join(home, it)) }
-       .to_h { |path| [path, File.symlink?(File.join(home, path)) ? File.readlink(File.join(home, path)) : File.read(File.join(home, path))] }
+    Dir.glob("**/*", File::FNM_DOTMATCH, base: home).reject { it.start_with?(".local/") || File.basename(it) == "." }
+       .to_h { |path| [path, text_of(File.join(home, path))] }
+  end
+
+  # @param path [String]
+  # @return [String, nil]
+  def text_of(path)
+    return File.readlink(path) if File.symlink?(path)
+
+    File.read(path) unless File.directory?(path)
   end
 
   # @param stop [Integer] which rename or delete the first run does not live to do

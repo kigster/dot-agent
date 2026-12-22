@@ -40,9 +40,6 @@ module Dot
         #   @return [Array<String>] as {ProfileGit#tags}
         Found = Data.define(:backups, :tags)
 
-        # @return [Integer] how many paths a refusal names
-        SHOWN = 10
-
         # @param directory [String] the profile
         # @param scratch [String] a path that is free, for a repository that is gone when the check is over
         # @param runner [Sources::Runner]
@@ -145,13 +142,12 @@ module Dot
           backups, precious = strays.grep_v(DISPOSABLE).partition { it.match?(BACKUP) }
           return backups if precious.empty?
 
-          refuse("holds what a new clone from origin would not have, though git may call it clean: #{list(precious)}. " \
-                 "Each is ignored, filtered, hidden from git, or a repository of its own; move it out of the profile")
+          refuse(Losses.new(git:, directory:, strays: precious).to_s)
         end
 
         # @param paths [Array<String>]
         # @return [String]
-        def list(paths) = paths.first(SHOWN).join(", ") + (paths.size > SHOWN ? " and #{paths.size - SHOWN} more" : "")
+        def list(paths) = Losses.list(paths)
 
         # @param reason [String]
         # @return [void]

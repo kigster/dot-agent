@@ -92,7 +92,8 @@ module Dot
             unchanged!(seen, inspect_at(aside, offline: true))
             yield
             # Whatever was running in the profile could still write there.
-            inspect_at(aside, offline: true, done: "everything but the profile was removed, and it is kept")
+            done = "everything but the profile was removed, and it is kept"
+            unchanged!(seen, inspect_at(aside, offline: true, done:), done:)
           end
           erase
           reporter.ok("removed the profile #{path}")
@@ -102,11 +103,12 @@ module Dot
 
         # @param seen [SavedWork::Found]
         # @param now [SavedWork::Found]
+        # @param done [String] what has happened so far, for the refusal
         # @return [void]
         # @raise [ConfigError] when there is something the person was not shown, or origin was not asked about
-        def unchanged!(seen, now)
+        def unchanged!(seen, now, done: "nothing was removed")
           fresh = (now.backups - seen.backups) + (now.tags - seen.tags).map { it.split("\t").last }
-          raise ConfigError, "nothing was removed: #{fresh.join(", ")} was made since the list was shown; run it again" if fresh.any?
+          raise ConfigError, "#{done}: #{fresh.join(", ")} was made since the list was shown; run it again" if fresh.any?
         end
 
         private
