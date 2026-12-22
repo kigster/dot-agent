@@ -165,7 +165,7 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
   end
 
   describe "when the input ends" do
-    let(:flow) { "custom" }
+    let(:flow) { "manual" }
     let(:prompt) { Dot::Agent::TerminalPrompt.new(input: File.open(File::NULL), output: StringIO.new) }
 
     it { expect { answers }.to raise_error(Dot::Agent::UsageError, /the input ended before every question was answered.*--answers FILE/) }

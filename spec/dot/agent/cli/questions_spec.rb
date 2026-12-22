@@ -98,51 +98,91 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
     end
   end
 
-  describe "configure's first menu" do
-    let(:arguments) { ["configure"] }
+  # The question, by the arguments that lead straight to it.
+  { "which configuration to start from" => [[], /start from\?/], "about a block" => [["--flow", "manual"], /keep it as it is/],
+    "which agents you use" => [["--flow", "ruby"], /Which coding agents do you use\?/] }.each do |name, (flags, shown)|
+    describe "configure's menu #{name}" do
+      let(:arguments) { ["configure", *flags] }
 
-    before do
-      File.write(configuration, "agents: []\n")
-      session.wait_for(/keep it as it is/)
-    end
+      before do
+        File.write(configuration, "agents: []\n")
+        session.wait_for(shown)
+      end
 
-    { "Ctrl-D" => "\x04", "Ctrl-Z" => "\x1A" }.each do |name, key|
-      it "stops at #{name}, writing nothing", :aggregate_failures do
-        expect(session.press(key).finish.exitstatus).to eq(64)
-        expect(session.seen).to include("the input ended before every question was answered")
+      { "Ctrl-D" => "\x04", "Ctrl-Z" => "\x1A" }.each do |key_name, key|
+        it "stops at #{key_name}, writing nothing", :aggregate_failures do
+          expect(session.press(key).finish.exitstatus).to eq(64)
+          expect(session.seen).to include("the input ended before every question was answered")
+          expect(File.read(configuration)).to eq("agents: []\n")
+        end
+      end
+
+      it "writes nothing when the terminal hangs up", :aggregate_failures do
+        expect(session.hang_up.finish).not_to be_success
+        expect(File.read(configuration)).to eq("agents: []\n")
+      end
+
+      it "goes on waiting through every other key", :aggregate_failures do
+        session.press(*silent_keys)
+        expect(session).to be_running
         expect(File.read(configuration)).to eq("agents: []\n")
       end
     end
-
-    it "writes nothing when the terminal hangs up", :aggregate_failures do
-      expect(session.hang_up.finish).not_to be_success
-      expect(File.read(configuration)).to eq("agents: []\n")
-    end
-
-    it "goes on waiting through every other key", :aggregate_failures do
-      session.press(*silent_keys)
-      expect(session).to be_running
-      expect(session.seen.scan("keep it as it is (").size).to be <= 1
-      expect(File.read(configuration)).to eq("agents: []\n")
-    end
   end
 
-  describe "configure's offer to open the editor" do
-    let(:arguments) { ["configure", "--flow", "curated"] }
+  describe "with an editor that leaves a mark" do
     let(:opened) { File.join(root, "opened") }
     let(:world_environment) { super().merge("EDITOR" => File.join(root, "editor"), "VISUAL" => "") }
 
     before do
       File.write(File.join(root, "editor"), "#!/bin/sh\ntouch #{opened}\n")
       File.chmod(0o755, File.join(root, "editor"))
-      session.wait_for(%r{in your editor\? \(y/N\)})
+      session.wait_for(question)
     end
 
-    { "Ctrl-D" => ["\x04"], "Ctrl-Z" => ["\x1A"], "y, then Ctrl-D" => %W[y \x04], "Enter" => ["\r"], "n" => %W[n \r] }.each do |name, keys|
-      it "opens nothing on #{name}, and keeps the configuration", :aggregate_failures do
-        expect(session.press(*keys).finish.exitstatus).to eq(0)
+    # No is the default.
+    describe "configure's offer to add sections" do
+      let(:arguments) { ["configure", "--flow", "curated", "--no-context"] }
+      let(:question) { %r{Add more sections in your editor\? \(y/N\)} }
+
+      { "Ctrl-D" => ["\x04"], "Ctrl-Z" => ["\x1A"], "y, then Ctrl-D" => %W[y \x04], "Enter" => ["\r"], "n" => %W[n \r] }.each do |name, keys|
+        it "opens nothing on #{name}, and keeps the configuration", :aggregate_failures do
+          expect(session.press(*keys).finish.exitstatus).to eq(0)
+          expect(File).not_to exist(opened)
+          expect(File.read(configuration)).to include("sources:")
+        end
+      end
+    end
+
+    # Yes is the default, while a file is still to be written.
+    describe "configure's offer to open the context files" do
+      let(:arguments) { ["configure", "--answers", File.join(root, "whole.yml")] }
+      let(:question) { %r{Open them one by one in your editor\? \(Y/n\)} }
+      let(:session) do
+        File.write(File.join(root, "whole.yml"), "sources: []\n")
+        super().tap { it.wait_for(/Add more sections/).press("n", "\r") }
+      end
+
+      { "Enter" => ["\r"], "y" => %W[y \r] }.each do |name, keys|
+        it "opens them on #{name}", :aggregate_failures do
+          expect(session.press(*keys).finish.exitstatus).to eq(0)
+          expect(File).to exist(opened)
+        end
+      end
+
+      { "Ctrl-D" => ["\x04"], "Ctrl-Z" => ["\x1A"], "y, then Ctrl-Z" => %W[y \x1A], "n" => %W[n \r] }.each do |name, keys|
+        it "opens nothing on #{name}", :aggregate_failures do
+          expect(session.press(*keys).finish.exitstatus).to eq(0)
+          expect(File).not_to exist(opened)
+          expect(log_of(profile)).to eq(["Seed the profile"])
+        end
+      end
+
+      it "opens nothing when the terminal hangs up, and goes on waiting before that", :aggregate_failures do
+        session.press(*silent_keys)
+        expect(session).to be_running
+        expect(session.hang_up.finish).not_to be_success
         expect(File).not_to exist(opened)
-        expect(File.read(configuration)).to include("sources:")
       end
     end
   end

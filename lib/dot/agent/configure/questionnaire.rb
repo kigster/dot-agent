@@ -181,7 +181,7 @@ module Dot
           raise Interrupt
         rescue EOFError
           raise UsageError, "the input ended before every question was answered, so nothing was written; " \
-                            "pass --flow curated or minimal, --answers FILE, or -y"
+                            "pass --flow (any but manual), --answers FILE, or -y"
         end
       end
     end
