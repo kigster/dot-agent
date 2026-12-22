@@ -23,6 +23,7 @@ module Dot
           @local = local
           @installed = {}
           @claimed = {}
+          @refused = []
         end
 
         # @return [Manifest]
@@ -66,6 +67,19 @@ module Dot
         # @return [Boolean] whether this run installed it
         def installed?(dest) = installed.key?(dest)
 
+        # Whether the configuration still asks for what is at dest, although
+        # this run may have had to leave it alone: it was refused, or it is a
+        # skill inside a bundle that was.
+        #
+        # @param dest [String]
+        # @return [Boolean]
+        def wanted?(dest)
+          return true if installed?(dest) || refused.include?(dest)
+
+          target = File.readlink(dest) if File.symlink?(dest)
+          !target.nil? && refused.any? { target.start_with?("#{it}/") }
+        end
+
         private
 
         # @return [Reporter]
@@ -82,6 +96,9 @@ module Dot
 
         # @return [Hash{String => String}] dest => owner, this run
         attr_reader :installed
+
+        # @return [Array<String>] what this run would have installed, had something else not been there
+        attr_reader :refused
 
         # The same dest, and what it was pointed at, so that two things trying
         # to install under one name can be told apart from one thing installed
@@ -105,6 +122,7 @@ module Dot
         # @param dest [String]
         # @return [nil]
         def refuse(dest)
+          refused << dest
           why = manifest.owner(dest) ? "was changed after dota installed it" : "was not put there by dota"
           reporter.warn("#{File.basename(dest)} already exists and #{why}; left alone")
           nil

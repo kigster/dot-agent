@@ -23,6 +23,8 @@
 - `dota local clone` refuses a repository whose `config` folder is a symbolic link.
 - `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES`: an empty value counts as unset, and a relative one is refused with exit status 64.
 - `dota agents` and `dota executables` print their list on STDOUT, like `dota list`. They refuse `--reinstall` outside `install` and `-n` with `list` (exit 64), and suggest `dota agents install NAME` when NAME was typed in place of a verb. Naming an entry that has no `installer:` or `update:` line to run exits 78 instead of 0.
+- Fix a second `dota install` that removed every skill and plugin when the home or work directory is reached through a symlink. A run no longer removes anything the configuration still asks for, whatever it takes it for.
+- Fix every install after a `kill -9` refusing with "already there and dota has no record of making it": each checkout is recorded before it is moved into place, and each source as soon as it is placed.
 
 ## [1.0.1] - 2026-12-20
 

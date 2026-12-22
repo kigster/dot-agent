@@ -40,7 +40,8 @@ module Dot
           preflight!(manifest)
           # From here on, what this run makes is recorded even if the run
           # stops: a clone it made and did not record would read, next time,
-          # as somebody else's.
+          # as somebody else's. Nothing runs after a `kill -9`, so the record is
+          # also written before each new checkout and after each source.
           placing = !dry_run
           tools
           reporter.say
@@ -183,7 +184,7 @@ module Dot
           ordered.filter_map do |source|
             reporter.say
             reporter.say(bold(source.name))
-            reconcile(source, placement, fetcher, linker.manifest)
+            reconcile(source, placement, fetcher, linker.manifest).tap { linker.manifest.save unless dry_run }
           end
         end
 
@@ -206,10 +207,17 @@ module Dot
 
           checkout = checkout_for(source)
           return placement.place(checkout) if checkout.origin
-          return unless fetcher.fetch(checkout, refetch:)
+          return unless fetcher.fetch(checkout, refetch:) { record(source, manifest) }
 
-          manifest.checkouts[source.name] = true unless dry_run
           placement.place(checkout)
+        end
+
+        # @param source [Source] about to get a directory in staging
+        # @param manifest [Manifest]
+        # @return [void]
+        def record(source, manifest)
+          manifest.checkouts[source.name] = true
+          manifest.save
         end
       end
     end

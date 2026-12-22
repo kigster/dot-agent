@@ -14,7 +14,10 @@ module Dot
       #
       # Only owners this run actually enumerated are pruned, and only paths the
       # previous manifest claimed, so a source whose clone failed on a network
-      # blip keeps its skills instead of losing them.
+      # blip keeps its skills instead of losing them. Nor is anything the
+      # configuration still asks for, even when this run could not place it:
+      # a run that mistakes its own work for somebody else's refuses all of it,
+      # and must not then remove it as well.
       class Pruner
         # @param linker [Linker] what this run installed, and the manifest it writes
         # @param reporter [Reporter]
@@ -34,7 +37,7 @@ module Dot
         # @return [void]
         def prune(previous, reconciled)
           stale = previous.select do |dest, owner|
-            reconciled.include?(owner) && !linker.installed?(dest) && !linker.installed?(canonical(dest))
+            reconciled.include?(owner) && !linker.wanted?(dest)
           end
           return if stale.empty?
 
@@ -83,19 +86,6 @@ module Dot
             reporter.warn("#{short} is no longer installed by #{owner} but is not a symlink; left alone")
           end
           linker.manifest.forget(dest) unless dry_run
-        end
-
-        # The same link under the same name, spelled the way this run spells
-        # it. A manifest written through another spelling of the work directory
-        # (it is often reached through a symlink) holds the other spelling, and
-        # unlinking one of those would take the link this run had just made.
-        #
-        # @param path [String]
-        # @return [String]
-        def canonical(path)
-          File.join(File.realpath(File.dirname(path)), File.basename(path))
-        rescue Errno::ENOENT
-          path
         end
       end
     end
