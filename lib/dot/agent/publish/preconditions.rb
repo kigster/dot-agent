@@ -42,7 +42,7 @@ module Dot
           (plan.owner ? plan.name : "#{github_cli.login}/#{plan.name}").tap do |slug|
             next unless github_cli.exists?(slug)
 
-            raise ConfigError, "#{slug} already exists on GitHub; use `dota checkout <url>` to fetch it. Nothing was changed"
+            raise ConfigError, "#{slug} already exists on GitHub; use `dota local clone <url>` to fetch it. Nothing was changed"
           end
         end
       end

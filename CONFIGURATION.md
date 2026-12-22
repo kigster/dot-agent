@@ -16,10 +16,10 @@ schema_version: 1
 type: personal-profile
 ```
 
-Without a profile, `install` stops before it installs, copies or links anything, and names `dota generate`; without a configuration, it names `dota configure`.
+Without a profile, `install` stops before it installs, copies or links anything, and names `dota local generate`; without a configuration, it names `dota configure`.
 
 ```bash
-dota generate my-dot-agent-config    # create a profile and publish it as a private repository
+dota local generate                  # create a profile and publish it as a private repository
 dota configure                       # write its configuration from the example, block by block; see the README
 dota configure --edit --with vscode  # open the profile's configuration in an editor, then validate it
 dota config validate                 # check the profile's configuration with both validators
@@ -29,7 +29,7 @@ dota examples                        # print the example every configuration sta
 
 The example is [`resources/configuration.example.yml`](resources/configuration.example.yml) and the schema is [`resources/configuration.schema.json`](resources/configuration.schema.json) (JSON Schema 2020-12). Editors with the YAML language server read the schema and complete keys as you type.
 
-Validation happens twice, and the two agree: the JSON schema, and the same rules in Ruby, with messages that name the key and suggest the one you probably meant. `config validate` and `configure` run both; `install` runs the Ruby checks.
+Validation happens twice, and the two agree: the JSON schema, and the same rules in Ruby, with messages that name the key and suggest the one you probably meant. `config validate`, `configure` and `local commit` run both; `install` runs the Ruby checks.
 
 ## What install does with it
 

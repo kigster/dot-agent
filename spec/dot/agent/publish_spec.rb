@@ -25,6 +25,28 @@ RSpec.describe Dot::Agent::Publish do
   # @return [String] the subjects of its commits on main
   def log_of(directory) = Open3.capture2e(ProfileRepository::GIT, "-C", directory, "log", "--format=%s", "main").first
 
+  describe ".default_repo" do
+    subject(:default_repo) { described_class.default_repo(env: { "USER" => user }) }
+
+    let(:user) { "alan" }
+
+    it { is_expected.to eq("dot-agent-alan") }
+
+    describe "when USER is unset" do
+      let(:user) { nil }
+
+      it { expect { default_repo }.to raise_error(Dot::Agent::UsageError, /USER is not set.*`dota local generate NAME`/) }
+    end
+
+    ["alan turing", "alan/turing", "host:alan", "..", "alan.git", "a" * 91].each do |bad|
+      describe "when USER is #{bad[0, 20].inspect}" do
+        let(:user) { bad }
+
+        it { expect { default_repo }.to raise_error(Dot::Agent::UsageError, /is not a repository name; name it/) }
+      end
+    end
+  end
+
   describe "to GitHub" do
     before { publish }
 

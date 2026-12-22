@@ -23,7 +23,7 @@ RSpec.describe Dot::Agent::CLI::List, type: :aruba do
     let(:configuration) { nil }
 
     it { is_expected.to have_exit_status(78) }
-    it { is_expected.to have_output(/dota generate/) }
+    it { is_expected.to have_output(/dota local generate/) }
     it { expect(File).not_to exist(expand_path("work/configuration.yml")) }
   end
 end

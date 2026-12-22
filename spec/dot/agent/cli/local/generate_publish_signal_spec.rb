@@ -2,16 +2,16 @@
 
 require "rbconfig"
 require "timeout"
-require_relative "../../../support/fake_gh"
-require_relative "../checkout/profile_repository"
+require_relative "../../../../support/fake_gh"
+require_relative "../../checkout/profile_repository"
 
 # The real executable, started as a process: a signal sent to dota alone
 # cannot be tested from inside it. Each example ends by checking that nothing
 # it started is still running.
-RSpec.describe "dota generate REPO, signalled" do # rubocop:disable RSpec/DescribeClass
+RSpec.describe "dota local generate REPO, signalled" do # rubocop:disable RSpec/DescribeClass
   include_context "with a fake gh"
 
-  let(:exe) { File.expand_path("../../../../exe/dota", __dir__) }
+  let(:exe) { File.expand_path("../../../../../exe/dota", __dir__) }
   let(:stderr_file) { File.join(root, "dota.err") }
   let(:pid_file) { File.join(state, "create.pid") }
   let(:signals) { ["TERM"] }
@@ -21,7 +21,7 @@ RSpec.describe "dota generate REPO, signalled" do # rubocop:disable RSpec/Descri
   # @return [Integer] dota's pid, once the program it started is running under it
   let!(:dota) do
     FileUtils.touch(File.join(state, "create-hangs")) if hang_in_gh
-    Process.spawn(world_environment, RbConfig.ruby, exe, "generate", *arguments,
+    Process.spawn(world_environment, RbConfig.ruby, exe, "local", "generate", *arguments,
                   in: File::NULL, out: File::NULL, err: stderr_file, pgroup: true)
   end
   let(:child_pid) { Timeout.timeout(20) { FakeGit.pid_from(pid_file) } }

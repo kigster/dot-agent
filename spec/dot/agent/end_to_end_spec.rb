@@ -96,7 +96,7 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
     outcomes[name] = last_command_started
   end
 
-  # A profile made by `dota generate`, published to a bare repository on
+  # A profile made by `dota local generate`, published to a bare repository on
   # disk, then given the configuration above and one skill of its own,
   # committed and pushed: the repository the owner would have on GitHub.
   #
@@ -105,7 +105,7 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
     seed = File.join(scratch, "seed")
     bare = File.join(scratch, "my-agent-profile.git")
     ProfileRepository.git(scratch, "init", "--quiet", "--bare", bare)
-    run_command_and_stop("dota generate #{bare} #{seed}")
+    run_command_and_stop("dota local generate #{bare} #{seed}")
     File.write(File.join(seed, "config", "configuration.yml"), configuration)
     FileUtils.mkdir_p(File.join(seed, "src", "skills", "my-skill"))
     File.write(File.join(seed, "src", "skills", "my-skill", "SKILL.md"), "---\nname: my-skill\ndescription: mine\n---\nHello\n")
@@ -116,7 +116,7 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
 
   describe "setting up another machine" do
     before do
-      dota(:checkout, "checkout #{publish_profile}")
+      dota(:clone, "local clone #{publish_profile}")
       dota(:configure, "configure --edit --with vscode")
       snapshots[:before_dry_run] = tree_of(home)
       dota(:dry_run, "install --dry-run")
@@ -182,7 +182,7 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
 
     before do
       ProfileRepository.git(scratch, "init", "--quiet", "--bare", bare)
-      dota(:generate, "generate #{bare}")
+      dota(:generate, "local generate #{bare}")
       dota(:configure, "configure --flow minimal")
       dota(:edit, "configure --edit --with vscode")
       dota(:install, "install")

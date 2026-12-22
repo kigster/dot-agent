@@ -9,7 +9,7 @@ RSpec.describe "the README's commands", type: :aruba do
   # @return [Array<String>] the names the help under `command` lists, or the subcommands it names
   def listed_by(command)
     run_command_and_stop(command)
-    last_command_started.stdout.scan(/^  (\w[\w-]*)\s{2,}\S/).flatten
+    last_command_started.stdout.scan(/^  (\w[\w-]*)(?:, \w+)*\s{2,}\S/).flatten
   end
 
   # A group with a description of its own, such as `concept`, lists its
@@ -29,10 +29,10 @@ RSpec.describe "the README's commands", type: :aruba do
   it { expect(documented).not_to be_empty }
   it { expect(documented).to include("config validate", "install", "completion") }
   it { expect(documented).to eq(registered) }
-  it { expect(in_shell_blocks).to include("install", "checkout", "generate", "completion") }
+  it { expect(in_shell_blocks).to include("install", "local clone", "local generate", "completion") }
   it { expect(registered).to include(*in_shell_blocks) }
 
-  ReadmeGuide.usage_rows(groups: %w[concept config]).map { it.join(" ") }.each do |words|
+  ReadmeGuide.usage_rows(groups: %w[concept local config]).map { it.join(" ") }.each do |words|
     describe "dota #{words}" do
       subject(:command) { last_command_started }
 

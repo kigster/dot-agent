@@ -3,8 +3,8 @@
 module Dot
   module Agent
     # Publishes a freshly generated profile as a PRIVATE repository, so the
-    # profile reaches the owner's other machines through `dota checkout`.
-    # `dota generate REPO` always publishes: running it is the consent, so
+    # profile reaches the owner's other machines through `dota local clone`.
+    # `dota local generate REPO` always publishes: running it is the consent, so
     # nothing is asked.
     #
     # The owner's GitHub account is reached through the `gh` CLI, which keeps
@@ -18,6 +18,21 @@ module Dot
     #   end
     module Publish
       module_function
+
+      # The repository name `dota local generate` uses when none is given.
+      #
+      # @param env [Hash{String => String}] read for USER
+      # @return [String] `dot-agent-<user>`, a valid repository name
+      # @raise [UsageError] when USER is unset, or makes no valid name
+      def default_repo(env: ENV)
+        user = env["USER"].to_s
+        raise UsageError, "USER is not set, so REPO has no default; name it: `dota local generate NAME`" if user.empty?
+
+        name = "dot-agent-#{user}"
+        return name if Plan.repository_name?(name)
+
+        raise UsageError, "USER is #{user.inspect}, and #{name.inspect} is not a repository name; name it: `dota local generate NAME`"
+      end
 
       # Checks everything that can be checked before anything is written,
       # runs the block that creates the profile, then commits it, creates the

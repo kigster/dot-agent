@@ -18,11 +18,32 @@ RSpec.describe Dot::Agent::CLI, type: :aruba do
 
     it { is_expected.to have_exit_status(0) }
 
-    %w[generate examples configure version completion].each do |name|
+    %w[concept local install refresh list agents executables configure examples version completion].each do |name|
       it("lists #{name}") { is_expected.to have_output(/^\s+#{name}\s{2,}\S/) }
     end
 
     it("lists config, with validate only") { is_expected.to have_output(/^\s+config\s+Subcommands: validate$/) }
+  end
+
+  describe "the help's groups" do
+    subject(:layout) { command.stdout.scan(/^[A-Z][A-Z ]+$|^  [a-z]+(?=\s{2,}\S)/).map(&:strip) }
+
+    let(:argv) { "dota --help" }
+    let(:expected) do
+      ["USAGE", "COMMANDS", "concept", "YOUR PRIVATE PROFILE", "local",
+       "MANAGE AGENTIC ENVIRONMENT", "install", "refresh", "list", "agents", "executables",
+       "CONFIGURATION", "configure", "config", "examples", "OTHER", "version", "completion", "OPTIONS"]
+    end
+
+    it { is_expected.to eq(expected) }
+  end
+
+  ["generate my-dot-agent-config", "checkout git@example.com:alan/profile.git"].each do |old|
+    describe "`#{old}`, which `local` replaced" do
+      let(:argv) { "dota #{old}" }
+
+      it { is_expected.to have_exit_status(1) }
+    end
   end
 
   describe "version" do

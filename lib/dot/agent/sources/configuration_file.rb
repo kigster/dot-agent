@@ -76,11 +76,10 @@ module Dot
         #
         # @return [Boolean] whether config/configuration.yml differs from what git has committed
         def modified?
-          return false unless File.exist?(File.join(paths.profile, ".git"))
-
-          status, _err, result = runner.capture("git", "--no-optional-locks", "-C", paths.profile,
-                                                "status", "--porcelain", "--", "config/configuration.yml")
-          result.success? && !status.strip.empty?
+          git = ProfileGit.new(directory: paths.profile, runner:)
+          git.repository? && git.changes("config/configuration.yml").any?
+        rescue ConfigError
+          false
         end
 
         # The schema beside the configuration, which editors read through its
@@ -125,9 +124,9 @@ module Dot
         # @raise [ConfigError] saying how to create or fetch the profile
         def missing!
           raise ConfigError, "no profile at #{labels.tilde(paths.profile)}; " \
-                             "run `dota generate REPO` to create it as your private repository REPO, " \
+                             "run `dota local generate REPO` to create it as your private repository REPO, " \
                              "`dota configure` to write its configuration, then `dota install`; " \
-                             "or `dota checkout REPO` to fetch the profile you already have"
+                             "or `dota local clone REPO` to fetch the profile you already have"
         end
 
         # @return [void]

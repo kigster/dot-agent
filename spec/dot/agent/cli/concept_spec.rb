@@ -25,7 +25,7 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
 
   describe "in the help" do
     let(:argv) { "--help" }
-    let(:first_command) { command.stdout[/^COMMANDS\n(.*?)\n  \w+ {2,}(?!explain)/m, 1] }
+    let(:first_command) { command.stdout[/^COMMANDS\n(.*?)\n\n/m, 1] }
 
     it("comes first, with its description") { expect(first_command.squeeze(" ").strip).to eq("concept explain the 'dota' CLI concept visually") }
   end

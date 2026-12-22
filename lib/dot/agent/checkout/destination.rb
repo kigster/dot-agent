@@ -19,7 +19,7 @@ module Dot
           return unless File.exist?(path) || File.symlink?(path)
 
           SafePath.reject_link!(path)
-          raise ConfigError, "#{path} is a file; checkout never writes over it. Move it aside, or pass --profile DIR" unless File.directory?(path)
+          raise ConfigError, "#{path} is a file; clone never writes over it. Move it aside, or pass --profile DIR" unless File.directory?(path)
           return if Dir.empty?(path)
 
           raise ConfigError, occupied
@@ -30,9 +30,9 @@ module Dot
         # @return [String] the refusal for a directory that holds something
         def occupied
           if File.exist?(File.join(path, ".git"))
-            "#{path} is already a git checkout; update it with `git -C #{Shellwords.escape(path)} pull`. checkout never writes over it"
+            "#{path} is already a git checkout; update it with `git -C #{Shellwords.escape(path)} pull`. clone never writes over it"
           else
-            "#{path} already holds #{listing}; checkout never writes over it. Move it aside, or pass --profile DIR"
+            "#{path} already holds #{listing}; clone never writes over it. Move it aside, or pass --profile DIR"
           end
         end
 

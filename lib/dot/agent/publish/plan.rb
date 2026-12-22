@@ -33,7 +33,7 @@ module Dot
 
         # @param repo [String] REPO as typed
         # @return [Plan]
-        # @raise [UsageError] when REPO is neither a repository name nor an address `checkout` accepts
+        # @raise [UsageError] when REPO is neither a repository name nor an address `clone` accepts
         def self.parse(repo:)
           text = repo.to_s
           return new(name: nil, remote: address(text)) if address?(text)
@@ -51,7 +51,7 @@ module Dot
         #
         # @param text [String] REMOTE as typed
         # @return [Checkout::Repository]
-        # @raise [UsageError] when it is refused by the rules of `checkout`
+        # @raise [UsageError] when it is refused by the rules of `clone`
         def self.address(text)
           parsed = Checkout.repository(text)
           local_path?(parsed.location) ? Checkout.repository(File.expand_path(parsed.location)) : parsed
@@ -60,6 +60,15 @@ module Dot
         # @param text [String]
         # @return [Boolean] whether text is a path on this machine, not a URL, an scp-like address or a transport (`ext::`)
         def self.local_path?(text) = !text.include?("://") && !text.include?("::") && !SCP_LIKE.match?(text)
+
+        # @param text [String]
+        # @return [Boolean] whether text names a repository on GitHub, with no owner
+        def self.repository_name?(text)
+          plan = parse(repo: text)
+          plan.github? && plan.owner.nil?
+        rescue UsageError
+          false
+        end
 
         # @param text [String]
         # @return [String] text, when it is a repository name
