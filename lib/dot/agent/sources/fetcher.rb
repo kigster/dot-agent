@@ -104,6 +104,8 @@ module Dot
         def current_clone?(checkout)
           name = checkout.source.name
           if checkout.repo?
+            return false unless own_repository?(checkout)
+
             reporter.note("#{name}: updating #{labels.short(checkout.dir)}")
             return true if dry_run
 
@@ -115,6 +117,19 @@ module Dot
             FileUtils.mkdir_p(File.dirname(checkout.dir))
             git_succeeds?("clone", "--quiet", "--", checkout.source.repo, checkout.dir, name:, verb: "clone")
           end
+        end
+
+        # Asked before a pull, a dry run's included: the checkout sits under
+        # the home directory, which may be in git itself.
+        #
+        # @param checkout [Checkout]
+        # @return [Boolean] whether git would pull this checkout, and not a repository around it
+        def own_repository?(checkout)
+          OwnRepository.verify!(checkout.dir, runner:, remedy: "`dota install --refetch` clones it again")
+          true
+        rescue ConfigError => e
+          reporter.bad("#{checkout.source.name}: #{e.message}")
+          false
         end
 
         # Takes argv after `git` as its positional arguments.

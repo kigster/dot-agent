@@ -35,7 +35,10 @@ RSpec.describe Dot::Agent::GitEnvironment do
     HermeticGit.commit_all(unrelated, "Unrelated")
   end
 
-  it("holds every name git lists") { expect(described_class::NAMES).to include(*HermeticGit.git(root, "rev-parse", "--local-env-vars").split) }
+  it "holds every name git lists, but for the two that carry settings" do
+    listed = HermeticGit.git(root, "rev-parse", "--local-env-vars").split
+    expect(listed - described_class::NAMES).to contain_exactly("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS")
+  end
 
   describe "generating and publishing a profile" do
     let(:empty) { File.join(root, "empty.git") }

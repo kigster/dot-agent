@@ -9,8 +9,9 @@ module Dot
     # `dota local commit`, `push` and `pull` use it, and so does {ProfileSync}
     # after an install. git runs as the user, as an argument list, never
     # through a shell, and only once git itself says that the profile is the
-    # repository it would use: every method that runs git raises otherwise. A failure becomes a {ConfigError} that names the
-    # command to run by hand, with credentials masked.
+    # repository it would use: every method that runs git raises otherwise. A
+    # failure becomes a {ConfigError} that names the command to run by hand,
+    # with credentials masked.
     #
     # @example
     #   git = Dot::Agent::ProfileGit.new(directory: paths.profile)
@@ -107,17 +108,30 @@ module Dot
         expect!(result, "push", retry_with: behind ? "#{reconcile} && #{command(:push)}" : command(:push))
       end
 
+      # Refuses to pull where git would replace an ignored file without a
+      # word: before the first commit it ignores `--no-overwrite-ignore`.
+      #
+      # @return [void]
+      # @raise [ConfigError] when the profile has no commit
+      def pullable!
+        return if head
+
+        raise ConfigError, "your profile has no commit yet, and a pull could replace files in it. " \
+                           "Move #{directory} aside and fetch your profile with `dota local clone REPO`"
+      end
+
       # Moves the branch forward to `origin`'s, or fails: it never merges,
       # and never rebases, whatever git's configuration says. It is a fetch and
       # a fast-forward because `git pull` replaces an ignored file, such as
       # `.env`, when `origin` adds one of that name.
       #
       # @return [void]
-      # @raise [ConfigError] when no branch is checked out, it cannot be
+      # @raise [ConfigError] when it is not {#pullable!}, no branch is checked out, it cannot be
       #   fast-forwarded, or a file here is in the way
       def pull
+        pullable!
         expect!(git("fetch", "--quiet", "origin", branch), "pull", retry_with: command(:pull))
-        diverged = head && !git("merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD").last.success?
+        diverged = !git("merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD").last.success?
         expect!(git("merge", "--quiet", *FAST_FORWARD), "pull", retry_with: diverged ? reconcile : command(:pull))
       end
 
@@ -154,35 +168,16 @@ module Dot
       # @raise [ConfigError] when git is not installed, or would use another repository
       def git(*)
         own_repository!
-        run(*)
-      end
-
-      # @overload run(*arguments)
-      #   @param arguments [Array<String>] everything after `git -C <profile>`
-      # @return [Array(String, String, Process::Status)]
-      # @raise [ConfigError] when git is not installed
-      def run(*)
         runner.capture("git", "-C", directory, *)
-      rescue Errno::ENOENT
-        raise ConfigError, "git is not on PATH; a profile is a git repository"
       end
 
-      # Asks git which repository it would use. A `.git` that is empty or
-      # damaged sends git up to the next one, often the home directory's, and
-      # `git add --all` there takes everything in it.
-      #
       # @return [void]
-      # @raise [ConfigError] when that is not the profile
+      # @raise [ConfigError] when git would use another repository than the profile
       def own_repository!
         return if @own_repository
 
-        out, = expect!(run("rev-parse", "--show-toplevel"), "find the repository of")
-        root = out.chomp
-        unless File.identical?(root, directory)
-          raise ConfigError, "#{directory} is not a git repository of its own: git would use the one at #{root}. " \
-                             "Nothing was changed; repair #{File.join(directory, ".git")}, or move the profile aside and fetch it with `dota local clone REPO`"
-        end
-
+        OwnRepository.verify!(directory, runner:, remedy: "repair #{File.join(directory, ".git")}, or move the profile aside " \
+                                                          "and fetch it with `dota local clone REPO`")
         @own_repository = true
       end
 
