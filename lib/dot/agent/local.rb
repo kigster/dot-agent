@@ -34,13 +34,14 @@ module Dot
       # @raise [ConfigError] when there is no `origin` or no commit, or git cannot push
       def push(paths:, reporter:, dry_run: false) = Push.new(paths:, reporter:, dry_run:).call
 
-      # Fast-forwards the profile to `origin`.
+      # Brings the profile to the commit `origin` has, or merges the two when
+      # only the {SharedFiles} changed here.
       #
       # @param paths [Paths]
       # @param reporter [Reporter]
       # @param dry_run [Boolean] say what would be pulled; no network
       # @return [void]
-      # @raise [ConfigError] when the profile has local changes or no `origin`, or cannot be fast-forwarded
+      # @raise [ConfigError] when the profile has other local changes or no `origin`, or cannot be fast-forwarded
       def pull(paths:, reporter:, dry_run: false) = Pull.new(paths:, reporter:, dry_run:).call
     end
   end

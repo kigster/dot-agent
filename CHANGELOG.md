@@ -2,7 +2,7 @@
 
 - Add `dota local`, which holds everything about your private profile: `generate` (`g`), `commit` (`c`), `push` (`p`), `pull` and `clone` (`l`). **Breaking:** `dota generate` is now `dota local generate` and `dota checkout` is now `dota local clone`; the old names are gone.
 - `dota local generate` without REPO creates the private GitHub repository `dot-agent-$USER`.
-- Add `dota local commit` (runs the `config validate` checks first), `dota local push` and `dota local pull` (fast-forward only).
+- Add `dota local commit` (runs the `config validate` checks first), `dota local push` and `dota local pull` (fast-forward only, except for the files `dota` itself writes there, which it merges).
 - No git that `dota` starts follows `GIT_DIR` or the other variables that tie git to one repository, so a run from a git hook or alias works on the profile and its sources only.
 - `dota configure` first asks which configuration to start from: Ruby, Python, JS/TS, Claude Code, Codex, Gemini Neon, Minimal, Complete, or Select manually. `--flow` takes the same choice without a terminal. **Breaking:** `--flow custom` is now `--flow manual`, and `dota configure` no longer starts with the questions about each block.
 - `dota configure` then opens your context files (`context/*.md`) one by one in your editor and commits the ones you write in, and nothing else. `--no-context` skips this; without a terminal it is skipped.

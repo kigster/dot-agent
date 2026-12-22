@@ -170,13 +170,15 @@ module Integration
       ]
     },
     "pull" => {
-      "dota local pull exits 78" => [["lib/dot/agent/local/pull.rb", "if git.changed?", "if false"]],
-      "the profile did not move" => [["lib/dot/agent/local/pull.rb", "origin!\n", "origin!\n          git.pull if git.changed?\n"]],
-      "the edit is as it was" => [
-        ["lib/dot/agent/local/pull.rb", "origin!\n",
-         "origin!\n          File.write(File.join(paths.profile, \"context/how-i-like-to-work.md\"), \"x\") if git.changed?\n"]
+      "dota local pull exits 78" => [["lib/dot/agent/local/reunion.rb", "foreign.empty? ? files : raise(Foreign, foreign)", "files"]],
+      "the profile did not move" => [
+        ["lib/dot/agent/local/pull.rb", "git.pullable!\n", "git.pullable!\n          git.fast_forward(git.fetch_branch) if git.changed?\n"]
       ],
-      "the second machine has the commit" => [["lib/dot/agent/local/pull.rb", "          git.pull\n", ""]],
+      "the edit is as it was" => [
+        ["lib/dot/agent/local/pull.rb", "git.pullable!\n",
+         "git.pullable!\n          File.write(File.join(paths.profile, \"context/how-i-like-to-work.md\"), \"x\") if git.changed?\n"]
+      ],
+      "the second machine has the commit" => [["lib/dot/agent/local/reunion.rb", "git.fast_forward(commit, retry_with:)", ""]],
       "the changed skill is installed where it was changed" => [
         ["lib/dot/agent/cli/install.rb", "following: listing.following,", ""]
       ],
@@ -232,6 +234,22 @@ module Integration
       "the file manifest already says so, and the profile stays clean" => [
         ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:to_a))",
          "Table.generate(profile.include?('/laptop/') && rows.any? { it.path.include?('/lorenz/') } ? rows.reverse : rows.sort_by(&:to_a))"]
+      ]
+    },
+    "pull_past_manifest" => {
+      "the second machine has the commit, though its own manifest was not committed" => [
+        ["lib/dot/agent/local/reunion.rb", "git.fast_forward(commit, retry_with:)", "git.fast_forward(commit, retry_with:) if files.empty?"]
+      ],
+      "the manifest has the rows of both" => [["lib/dot/agent/shared_files/rows.rb", " | (here - base)", ""]],
+      "a refresh settles them, and leaves nothing to commit" => [
+        ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:to_a))",
+         "Table.generate(profile.include?('/laptop/') && rows.any? { it.path.include?('/typex/') } ? rows.reverse : rows.sort_by(&:to_a))"]
+      ],
+      "commits on both sides are merged, and both are kept" => [
+        ["lib/dot/agent/local/versions.rb", '"-p", "HEAD", "-p", theirs', '"-p", theirs, "-p", "HEAD"']
+      ],
+      "both machines have the same profile again" => [
+        ["lib/dot/agent/local/reunion.rb", "git.fast_forward(commit, retry_with:)", 'git.fast_forward(commit, retry_with:) unless profile.include?("/desk/")']
       ]
     },
     "gather" => {

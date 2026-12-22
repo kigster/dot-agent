@@ -536,7 +536,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
 
       it { is_expected.to have_exit_status(78) }
       it { expect(log_of(profile)).to eq(["Add a note", "Seed the profile"]) }
-      it { expect(command.stderr).to include("to retry: git -C #{profile} pull --rebase origin main") }
+      it { expect(command.stderr).to include("yours change context/note.md", "run: git -C #{profile} pull --rebase origin main") }
     end
 
     describe "when origin adds a file that is ignored here" do
