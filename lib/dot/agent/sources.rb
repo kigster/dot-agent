@@ -146,6 +146,21 @@ module Dot
       # @raise [ConfigError] when there is no configuration, or it is invalid
       def assembled = assembly(file.load)
 
+      # What a skill or plugin of the profile's own would take precedence over:
+      # what the last install put there, or a skill of the gem's.
+      #
+      # @param kind [Symbol] :skills or :plugins
+      # @param name [String]
+      # @return [String, nil] the name of the source that has one of that name, as far as this machine knows
+      # @raise [ConfigError] when there is no valid configuration, or the record of the last install is damaged
+      def provider(kind, name)
+        work = resolved
+        installed = manifest.owner(File.join(work.public_send(kind), name))
+        return installed if installed || kind != :skills || !File.directory?(File.join(work.skills_source, name))
+
+        file.load.sources.find { it.bundled && it.wants?("skills", name) }&.name
+      end
+
       # The `agents` and `executables` verbs: the same reconciliation a bare
       # install does, narrowed to the names asked for, and reporting only
       # unless the verb says otherwise.

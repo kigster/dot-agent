@@ -57,6 +57,14 @@ module Dot
         out.lines(chomp: true)
       end
 
+      # @param paths [Array<String>] only these, relative to the profile; all when empty
+      # @return [Array<String>] the files, relative to the profile, whose content a commit would take; a deleted one has none
+      # @raise [ConfigError] when git cannot tell
+      def changed_files(*paths)
+        out, = expect!(git("--no-optional-locks", *LITERAL, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", *paths), "read the status of")
+        out.split("\0").map { it[3..] }.select { File.file?(File.join(directory, it)) }
+      end
+
       # @return [Boolean] whether the working tree differs from the last commit
       # @raise [ConfigError] when git cannot tell
       def changed? = changes.any?

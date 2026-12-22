@@ -28,14 +28,14 @@ module Dot
         # @return [Candidate, nil] nil when nobody could answer
         # @raise [Interrupt] when the question is cancelled
         def call(copies)
-          copies = copies.uniq(&:sha256)
+          copies = copies.group_by(&:sha256).values.map { |first, *same| first.with_copies(same) }
           return copies.first if copies.one?
 
           newest, why = Versions.newest(copies)
           return newest.tap { say(it, copies, why) } if newest
 
-          favourites = copies.select { preferred.include?(it.directory) }
-          return favourites.first.tap { say(it, copies, "you prefer #{label.tilde(it.directory)}") } if favourites.one?
+          favourites = copies.select { it.directories.intersect?(preferred) }
+          return favourites.first.tap { say(it, copies, "you prefer #{label.tilde((it.directories & preferred).first)}") } if favourites.one?
 
           prompt ? ask(copies) : give_up(copies)
         end
@@ -74,10 +74,16 @@ module Dot
           what = copies.first.kind == :skills ? "skill" : "plugin"
           reporter.say
           reporter.say("#{copies.first.name} is there #{copies.size} times, and they differ:")
-          options.each { |letter, copy| reporter.say("  #{letter}. #{label.tilde(copy.path)}") }
+          options.each { |letter, copy| reporter.say("  #{letter}. #{label.tilde(copy.path)}#{also(copy)}") }
           reporter.say("  A capital letter also answers for every later #{what} from the same directory.")
           answer = answer("Which #{what} do you prefer to keep?", options.keys)
           options.fetch(answer.downcase).tap { preferred << it.directory if answer != answer.downcase }
+        end
+
+        # @param copy [Candidate]
+        # @return [String] where else it is, for the end of its line
+        def also(copy)
+          copy.seen.drop(1).then { |paths| paths.any? ? " (the same as #{paths.map { label.tilde(it) }.join(" and ")})" : "" }
         end
 
         # @param question [String]

@@ -8,7 +8,7 @@ module Dot
       class Incomplete < Error
         # @param names [Array<String>]
         def initialize(names)
-          super("not gathered: #{names.uniq.join(", ")}; the reasons are above")
+          super("not gathered: #{names.uniq.map { Sources::Labels.printable(it) }.join(", ")}; the reasons are above")
         end
       end
     end

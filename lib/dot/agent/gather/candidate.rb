@@ -27,6 +27,13 @@ module Dot
         # @return [String] the folder it is in, which a capital letter answers for
         def directory = File.dirname(path)
 
+        # @return [Array<String>] every folder it was found in
+        def directories = seen.map { File.dirname(it) }.uniq
+
+        # @param others [Array<Candidate>] with the same content
+        # @return [Candidate] this one, found wherever any of them was
+        def with_copies(others) = with(seen: [*seen, *others.flat_map(&:seen)].uniq)
+
         # Two of one key cannot both be installed; a case-insensitive disk holds one of `Tidy` and `tidy`.
         #
         # @return [Array]

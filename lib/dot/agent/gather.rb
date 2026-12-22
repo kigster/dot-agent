@@ -25,6 +25,7 @@ module Dot
         @runner = runner
         @label = Sources::Labels.new(work: paths.work, home: paths.home)
         @left = []
+        @present = []
         @added = []
       end
 
@@ -42,12 +43,12 @@ module Dot
         excluded = directories(except)
         ConfigurationCheck.call(paths:, reporter:)
         chosen = choose(find(excluded, skills), dry_run:)
-        warnings = Warnings.new(profile: paths.profile, reporter:, runner:, label:)
-        suspects = warnings.secrets?(chosen)
+        registration = Registration.new(paths:, reporter:, planned: chosen)
+        replaced(chosen)
         copy(chosen, dry_run:)
-        Registration.new(paths:, reporter:).call(planned: chosen, dry_run:)
-        offer(warnings, suspects) unless dry_run
-        reporter.note("dry run: nothing was written") if dry_run
+        registration.call(dry_run:)
+        registration.filtered(chosen + present)
+        dry_run ? preview(chosen) : offer
         raise Incomplete, left if left.any?
       end
 
@@ -70,6 +71,9 @@ module Dot
 
       # @return [Array<String>] what was asked for and not taken, for {Incomplete}
       attr_reader :left
+
+      # @return [Array<Candidate>] what an earlier run copied and is still the same
+      attr_reader :present
 
       # @return [Array<String>] the copies of this run, and of an earlier one that are still wanted, relative to the profile
       attr_reader :added
@@ -138,11 +142,28 @@ module Dot
         if copies.any? { it.sha256 == SafePath.content_fingerprint(existing) }
           reporter.note("#{name} is already in your profile")
           relative = existing.delete_prefix("#{paths.profile}/")
-          added << relative if relative.start_with?("#{Vault::FOLDER}/")
+          if relative.start_with?("#{Vault::FOLDER}/")
+            added << relative
+            present << copies.first
+          end
         else
           reporter.warn("#{name} not taken: your profile has a different one at #{label.tilde(existing)}, which is kept")
         end
         true
+      end
+
+      # A skill of the profile's own is installed instead of another source's
+      # of that name, which nobody should find out afterwards.
+      #
+      # @param chosen [Array<Candidate>]
+      # @return [void]
+      # @raise [ConfigError] when the record of the last install is damaged
+      def replaced(chosen)
+        sources = Sources.new(paths:, reporter:, runner:)
+        chosen.each do |item|
+          provider = sources.provider(item.kind, item.name)
+          reporter.warn("#{item.name}: `install` will take yours, from #{label.tilde(item.path)}, instead of the one from #{provider}") if provider
+        end
       end
 
       # @param chosen [Array<Candidate>]
@@ -168,29 +189,51 @@ module Dot
       # @return [void]
       def announce(row, what) = reporter.ok("#{label.tilde(row.path)} #{what} to #{Vault.relative(row)}")
 
+      # @param chosen [Array<Candidate>]
+      # @return [void]
+      def preview(chosen)
+        warnings.secrets?(warnings.files(chosen.map(&:real)))
+        reporter.note("dry run: nothing was written")
+      end
+
       # Offers to commit what was gathered and the configuration, and nothing
-      # else that may be under way in the profile. A person decides about
+      # else that may be under way in the profile. What counts is what the
+      # commit would hold, whichever run copied it. A person decides about
       # something that looks like a secret with the file open, not by pressing
       # Enter on a question that also pushes it.
       #
-      # @param warnings [Warnings]
-      # @param suspects [Boolean] whether something copied looks like a secret
       # @return [void]
-      def offer(warnings, suspects)
+      def offer
         warnings.ignored
-        reporter.warn("look at those files before you commit; dota does not offer to commit them for you") if suspects
-        ProfileSync.new(paths:, reporter:, prompt: (prompt unless suspects), runner:, finished: "gathering").call(only: changed)
+        only = changed
+        return ProfileSync.new(paths:, reporter:, prompt:, runner:, finished: "gathering").call(only:) unless warnings.secrets?(committed(only))
+
+        reporter.warn("dota does not offer to commit these. Take out what is secret; when nothing is, " \
+                      "`dota local commit` commits everything in your profile and `dota local push` sends it to origin")
       end
+
+      # @return [Warnings]
+      def warnings = @warnings ||= Warnings.new(paths:, reporter:, git:, label:)
+
+      # @return [ProfileGit]
+      def git = @git ||= ProfileGit.new(directory: paths.profile, runner:)
 
       # @return [Array<String>] what a commit of this takes: git refuses a path that has nothing to commit
       def changed
-        git = ProfileGit.new(directory: paths.profile, runner:)
         return [] unless git.repository? && added.any?
 
         [*added, "config/configuration.yml"].select { git.changes(it).any? }
       rescue ConfigError => e
         reporter.warn(e.message)
         []
+      end
+
+      # @param only [Array<String>] paths with changes, relative to the profile
+      # @return [Array<String>] the files a commit of them would hold; every copy when there is no commit to make
+      def committed(only)
+        return git.changed_files(*only).map { File.join(paths.profile, it) } if only.any?
+
+        git.repository? ? [] : warnings.files(added.map { File.join(paths.profile, it) })
       end
     end
   end

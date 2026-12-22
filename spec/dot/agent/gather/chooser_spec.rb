@@ -21,6 +21,21 @@ RSpec.describe Dot::Agent::Gather::Chooser do
     expect([taken, output]).to match([/one/, %r{taking ~/.claude/skills/blah, not ~/.codex/skills/blah: version 1.10.0 is newer than 1.9.0}])
   end
 
+  it "reads a version as it is written, not as a number" do
+    skill(".claude/skills/blah", "one", version: "1.10", description: "Blahs", time: old)
+    skill(".codex/skills/blah", "two", version: "1.9", description: "Blahs", time: new)
+    gather
+    expect([taken, output]).to match([/one/, /version 1.10 is newer than 1.9/])
+  end
+
+  it "reads the version under metadata the same way" do
+    { ".claude" => "1.10", ".codex" => "1.9" }.each do |folder, version|
+      file("#{folder}/skills/blah/SKILL.md", "---\ndescription: Blahs\nmetadata:\n  version: #{version}\n---\n#{folder}\n")
+    end
+    gather
+    expect(taken).to include(".claude")
+  end
+
   it "takes the later SKILL.md when no version tells" do
     skill(".claude/skills/blah", "one", description: "Blahs", time: old)
     skill(".codex/skills/blah", "two", description: "Blahs", time: new)
@@ -37,6 +52,11 @@ RSpec.describe Dot::Agent::Gather::Chooser do
 
   it "asks when one is a fork by somebody else" do
     %w[ada bob].zip([".claude", ".codex"]).each { |author, folder| skill("#{folder}/skills/blah", author, description: "Same", author:) }
+    expect(attempt).to be_a(Dot::Agent::Gather::Incomplete)
+  end
+
+  it "compares texts that are not UTF-8" do
+    { ".claude" => "\xFF one\n", ".codex" => "\xFE two\nmore\n" }.each { |folder, text| file("#{folder}/skills/blah/SKILL.md", text) }
     expect(attempt).to be_a(Dot::Agent::Gather::Incomplete)
   end
 
@@ -97,6 +117,28 @@ RSpec.describe Dot::Agent::Gather::Chooser do
       it "asks no more" do
         gather
         expect(prompt).to have_received(:ask).twice
+      end
+    end
+
+    context "when that directory's copy is also in another agent's" do
+      let(:prompt) { answering("B", "a") }
+
+      before do
+        FileUtils.rm_rf([".claude", ".codex"].map { at("#{it}/skills/third") })
+        [".claude", ".codex"].each { skill("#{it}/skills/other", "the same\nin both", description: "Same") }
+        skill(".grok/skills/other", "grok's\nown", description: "Three")
+      end
+
+      it "still answers for it" do
+        gather
+        expect(prompt).to have_received(:ask).once
+        expect(File.read(Dir.glob(File.join(profile, "src/vendor/skills/*/other/SKILL.md")).first)).to include("in both")
+      end
+
+      it "lists every place in the question" do
+        described_class.new(reporter:, label: Dot::Agent::Sources::Labels.new(work: paths.work, home:), prompt: answering("a"), dry_run: false)
+                       .call(Dot::Agent::Gather::Finder.new(paths:, runner: Dot::Agent::Sources::Runner.new).call.candidates.select { it.name == "other" })
+        expect(output).to include("a. ~/.claude/skills/other (the same as ~/.codex/skills/other)\n  b. ~/.grok/skills/other")
       end
     end
 

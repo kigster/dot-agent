@@ -51,9 +51,24 @@ module Dot
           def front(text)
             yaml = text[/\A---[ \t]*\r?\n(.*?)^---[ \t]*\r?$/m, 1]
             found = yaml && YAML.safe_load(yaml, permitted_classes: [Date, Time])
-            found if found.is_a?(Hash)
+            as_written(found, YAML.parse(yaml).root) if found.is_a?(Hash)
           rescue Psych::Exception, ArgumentError
             nil
+          end
+
+          # To YAML `version: 1.10` is the number 1.1, so a version is taken as
+          # the text that is there.
+          #
+          # @param found [Hash]
+          # @param mapping [Psych::Nodes::Mapping] what it was read from
+          # @return [Hash]
+          def as_written(found, mapping)
+            mapping.children.each_slice(2).with_object(found.dup) do |(key, value), said|
+              next unless key.is_a?(Psych::Nodes::Scalar)
+
+              said["version"] = value.value if key.value == "version" && value.is_a?(Psych::Nodes::Scalar)
+              said["metadata"] = as_written(said["metadata"], value) if key.value == "metadata" && said["metadata"].is_a?(Hash)
+            end
           end
 
           # @param directory [String]
@@ -74,7 +89,8 @@ module Dot
           # @param said [Array<Hash>]
           # @return [Gem::Version, nil]
           def version(said)
-            text = said.filter_map { it["version"] }.first.to_s.strip.delete_prefix("v")
+            # A number in a manifest has lost its last zero by now, so it says nothing certain.
+            text = said.map { it["version"] }.grep_v(Float).compact.first.to_s.strip.delete_prefix("v")
             Gem::Version.new(text) if !text.empty? && Gem::Version.correct?(text)
           end
 

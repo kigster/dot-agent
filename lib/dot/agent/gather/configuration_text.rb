@@ -98,7 +98,7 @@ module Dot
         # @return [String]
         def in_place_of_nothing(entries, key, list)
           line = key.start_line
-          head = lines[line].sub(/\A(\s*[^:]+:)[ \t]*(?:\[\s*\]|~|null|Null|NULL)?/, "\\1")
+          head = lines[line].sub(/\A(\s*[^:]+:)(?:[ \t]*(?:\[\s*\]|~|null|Null|NULL))?/, "\\1")
           rest = list.is_a?(Psych::Nodes::Sequence) && list.end_line != line ? nil : lines[(line + 1)..]
           return text unless rest
 
@@ -143,8 +143,8 @@ module Dot
         # @return [void]
         # @raise [ConfigError]
         def refuse!(entries)
-          raise ConfigError, "the configuration's `sources:` is written in a way dota will not edit. The copies are in your profile; " \
-                             "add these sources yourself:\n#{block(entries, 2).join}"
+          raise ConfigError, "the configuration's `sources:` is written in a way dota will not edit. Nothing was copied; " \
+                             "add these sources yourself, then run it again:\n#{block(entries, 2).join}"
         end
       end
     end

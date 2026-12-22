@@ -23,6 +23,12 @@ module Dot
           @profile = profile
         end
 
+        # @return [Array<String>] the folders of plugins, whose skills belong to the plugin
+        PLUGINS = ["src/plugins", folder(:plugins)].freeze
+
+        # @return [Integer] how many folders below src/ a skill may be
+        DEPTH = 8
+
         # Looks in all of src/, since two skills of one name cannot both be
         # installed, whichever source each is in.
         #
@@ -34,7 +40,7 @@ module Dot
         def plugin_vendors = present(:plugins).filter_map { it[%r{/#{FOLDER}/plugins/([^/]+)/[^/]+\z}, 1] }.uniq
 
         # @return [Boolean] whether any skill has been gathered
-        def skills? = Dir.glob("#{Vault.folder(:skills)}/**/SKILL.md", base: profile).any?
+        def skills? = outermost(Vault.folder(:skills)).any?
 
         # @param row [Inventory::Row]
         # @return [void]
@@ -59,9 +65,23 @@ module Dot
         # @param kind [Symbol]
         # @return [Array<String>] absolute paths
         def present(kind)
-          return Dir.glob("src/**/SKILL.md", base: profile).sort.map { File.join(profile, File.dirname(it)) } if kind == :skills
+          return outermost("src").map { File.join(profile, it) } if kind == :skills
 
           Dir.glob(["src/plugins/*/", "#{Vault.folder(:plugins)}/*/*/"], base: profile).sort.map { File.join(profile, it.chomp("/")) }
+        end
+
+        # What `install` finds: a SKILL.md inside a skill is one of its files,
+        # not a skill of its own.
+        #
+        # @param folder [String] relative to the profile
+        # @param depth [Integer]
+        # @return [Array<String>] the skills in it, relative to the profile
+        def outermost(folder, depth = DEPTH)
+          path = File.join(profile, folder)
+          return [] if depth.zero? || PLUGINS.include?(folder) || !File.directory?(path)
+          return [folder] if AgentHomes::Shape.skill?(path)
+
+          Dir.children(path).reject { it.start_with?(".") }.sort.flat_map { outermost("#{folder}/#{it}", depth - 1) }
         end
       end
     end

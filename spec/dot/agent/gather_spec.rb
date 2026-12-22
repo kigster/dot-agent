@@ -181,10 +181,42 @@ RSpec.describe Dot::Agent::Gather do
       expect { gather }.not_to(change { snapshot(File.join(profile, "src")) })
     end
 
+    it "does not take a SKILL.md inside another skill, or a plugin's, for one of that name" do
+      skill(".config/dot-agent/profile/src/skills/big")
+      skill(".config/dot-agent/profile/src/skills/big/examples/blah", "inner")
+      skill(".config/dot-agent/profile/src/plugins/pack/skills/blah", "plugin's")
+      gather
+      expect(vendored).to eq(%w[skills/claude/blah/SKILL.md])
+    end
+
     it "completes a run that stopped before the configuration was written" do
       skill(".config/dot-agent/profile/src/vendor/skills/claude/blah", "old")
       gather
       expect([sources.map { it["name"] }, output]).to match([%w[vendor-skills], /blah is already in your profile/])
+    end
+  end
+
+  describe "links to what is not somebody's own" do
+    it "passes over the profile's" do
+      skill(".config/dot-agent/profile/src/skills/mine")
+      link(".codex/skills/mine", File.join(profile, "src/skills/mine"))
+      gather
+      expect(output).to include("~/.codex/skills/mine not taken: it is in your profile")
+    end
+
+    it "passes over what dota assembled" do
+      skill(".local/share/dot-agent/.sources/up/x")
+      link(".codex/skills/x", at(".local/share/dot-agent/.sources/up/x"))
+      gather
+      expect([vendored, output]).to match([[], /dota assembled it/])
+    end
+
+    it "takes a plugin's skill with the plugin, not again by itself" do
+      bundle(".grok/plugins/tools", author: "Ada")
+      skill(".grok/plugins/tools/skills/inner")
+      link(".codex/skills/inner", "../../.grok/plugins/tools/skills/inner")
+      gather
+      expect([vendored.grep(%r{\Askills/}), output]).to match([[], /inner not taken: it is part of a plugin/])
     end
   end
 
@@ -210,6 +242,11 @@ RSpec.describe Dot::Agent::Gather do
         File.write(File.join(to, "SKILL.md"), "half")
       end
       expect([attempt&.message, vendored]).to match([/changed while it was being copied/, []])
+    end
+
+    it "prints no control characters from a name" do
+      skill(".claude/skills/bad\nname\e[2J")
+      expect([attempt.message, output]).to all(include('bad\nname\e[2J').and(not_include("\e[2J")))
     end
 
     it "refuses a folder that holds dota's own" do
@@ -263,15 +300,80 @@ RSpec.describe Dot::Agent::Gather do
 
     before do
       skill(".claude/skills/fine")
-      file(".claude/skills/fine/config.rb", "api_key = 'abcdefghijklmnop'\n")
+      file(".claude/skills/fine/config.rb", "api_key = 'k3yk3yk3yk3y'\n")
       file(".claude/skills/fine/.env", "A=1\n")
       gather
     end
 
-    it("names the files, not the secret") { expect(output).to include("~/.claude/skills/fine/config.rb looks like it holds a password").and(not_include("abcdefgh")) }
-    it("says what git will not take along") { expect(output).to include("git ignores src/vendor/skills/claude/fine/.env") }
+    it("names the file and the line, not the secret") { expect(output).to include("src/vendor/skills/claude/fine/config.rb:1 looks like it holds a password").and(not_include("k3yk3y")) }
+    it("says what git will not take along") { expect(output).to include("git ignores src/vendor/skills/claude/fine/.env,") }
     it("does not offer to commit them") { expect(prompt).not_to have_received(:yes?) }
-    it("says how to") { expect(output).to match(/git -C .* add/) }
+    it("says how to go on") { expect(output).to include("`dota local commit` commits everything in your profile") }
+
+    it "does not offer it the second time either" do
+      described_class.new(paths:, reporter:, prompt:).call
+      expect(prompt).not_to have_received(:yes?)
+      expect(output.scan("config.rb:1 looks like").size).to eq(2)
+    end
+
+    it "does not offer it with something new" do
+      skill(".claude/skills/later")
+      described_class.new(paths:, reporter:, prompt:).call
+      expect(prompt).not_to have_received(:yes?)
+    end
+
+    it "offers the rest once somebody has committed it on purpose" do
+      HermeticGit.commit_all(profile)
+      skill(".claude/skills/later")
+      described_class.new(paths:, reporter:, prompt:).call
+      expect(prompt).to have_received(:yes?).once
+    end
+  end
+
+  describe "a secret in the configuration" do
+    let(:prompt) { answering }
+    let(:configuration) { "agents: []\nsources:\n  - name: tools\n    type: skills\n    repo: https://ada:s3cret@example.com/ada/tools\n" }
+
+    it "counts, since the commit holds the configuration" do
+      skill(".claude/skills/fine")
+      gather
+      expect(prompt).not_to have_received(:yes?)
+      expect(output).to include("config/configuration.yml:5 looks like it holds a password in an address")
+    end
+  end
+
+  describe "secrets where nothing is committed" do
+    before { file(".claude/skills/fine/SKILL.md", "password: \"k3yk3yk3yk3y\"\n") }
+
+    it "names them in a dry run" do
+      described_class.new(paths:, reporter:, prompt: nil).call(dry_run: true)
+      expect(output).to include("~/.claude/skills/fine/SKILL.md:1 looks like")
+    end
+
+    it "does not look in a skill's own .git, which is not copied" do
+      file(".claude/skills/fine/.git/config", "url = https://ada:s3cret@example.com/x\n")
+      described_class.new(paths:, reporter:, prompt: nil).call(dry_run: true)
+      expect(output).not_to include(".git/config")
+    end
+
+    it "names them in a profile that is no repository" do
+      FileUtils.rm_rf(File.join(profile, ".git"))
+      gather
+      expect(output).to include("src/vendor/skills/claude/fine/SKILL.md:1 looks like")
+    end
+  end
+
+  describe "a skill full of files git ignores" do
+    before do
+      skill(".claude/skills/fine")
+      file(".claude/skills/fine/.gitignore", "node_modules\n*.log\n")
+      30.times { file(".claude/skills/fine/node_modules/#{it}.js") }
+      30.times { file(".claude/skills/fine/#{it}.log") }
+      gather
+    end
+
+    it("names an ignored folder once") { expect(output.scan("node_modules")).to eq(%w[node_modules]) }
+    it("counts what is too much to list") { expect(output).to include("... and 11 more") }
   end
 
   describe "the offer to commit" do
@@ -301,6 +403,7 @@ RSpec.describe Dot::Agent::Gather do
     end
 
     it "is not made when nothing was gathered" do
+      File.write(paths.config_file, "# under way\n#{configuration}")
       described_class.new(paths:, reporter:, prompt: nil).call(except: [at(".claude")])
       expect(output).not_to include("not committed")
     end
@@ -313,6 +416,71 @@ RSpec.describe Dot::Agent::Gather do
     it "does not undo the gathering when git cannot commit" do
       File.write(File.join(profile, ".git/index.lock"), "")
       expect([attempt&.message, vendored.size]).to match([/\Agathering finished, but/, 1])
+    end
+  end
+
+  describe "what this user may not read" do
+    before do
+      skill(".claude/skills/fine")
+      closed.each { File.chmod(0, it) }
+    end
+
+    after { closed.each { File.chmod(0o700, it) } }
+
+    context "when it is a folder" do
+      let(:closed) { [FileUtils.mkdir_p(at(".codex/skills/z")).first] }
+
+      it("takes the rest") { expect([attempt, vendored]).to match([have_attributes(message: /not gathered: z;/, exit_code: 1), %w[skills/claude/fine/SKILL.md]]) }
+
+      it "says so" do
+        attempt
+        expect(output).to include("~/.codex/skills/z not taken: this folder cannot be read")
+      end
+
+      it "passes over it with --except" do
+        described_class.new(paths:, reporter:, prompt:).call(except: ["~/.codex/skills/z"])
+        expect(vendored).to eq(%w[skills/claude/fine/SKILL.md])
+      end
+    end
+
+    context "when it is an agent's whole folder" do
+      let(:closed) { [FileUtils.mkdir_p(at(".codex/skills")).first && at(".codex")] }
+
+      it("takes the rest") { expect([attempt, vendored]).to match([have_attributes(message: /\.codex/), %w[skills/claude/fine/SKILL.md]]) }
+    end
+
+    context "when it is a file in a skill" do
+      let(:closed) { [skill(".codex/skills/half") && file(".codex/skills/half/notes.md")] }
+
+      it("takes the rest") { expect([attempt, vendored]).to match([have_attributes(message: /half/), %w[skills/claude/fine/SKILL.md]]) }
+
+      it "says which" do
+        attempt
+        expect(output).to match(%r{~/.codex/skills/half not taken: it cannot be read: .*notes.md})
+      end
+    end
+  end
+
+  describe "a skill another source has as well" do
+    before do
+      install_with_dota("tidy")
+      file(".local/share/dot-agent/.sources/manifest.json", JSON.generate(paths: { File.join(paths.skills, "tidy") => "upstream" }))
+    end
+
+    it "says that the gathered one will be installed instead" do
+      skill(".codex/skills/tidy", "mine")
+      gather
+      expect(output).to include("tidy: `install` will take yours, from ~/.codex/skills/tidy, instead of the one from upstream")
+    end
+
+    context "when the gem ships it and nothing was installed yet" do
+      let(:configuration) { "agents: []\nsources:\n  - name: dota\n    type: skills\n    bundled: true\n" }
+
+      it "says so too" do
+        skill(".codex/skills/#{Dir.children(paths.skills_source).min}")
+        gather
+        expect(output).to include("instead of the one from dota")
+      end
     end
   end
 

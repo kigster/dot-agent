@@ -22,6 +22,7 @@ module Dot
         # @param excluded [Array<String>] absolute directories to leave out
         # @return [Findings]
         def call(excluded: [])
+          unreadable(excluded).each { refused[it] = "this folder cannot be read" }
           kept = Sighting.all(homes).reject { |sighting| excluded.any? { sighting.under?(it) } }
           candidates = kept.group_by { [it.kind, it.real] }.values.filter_map { candidate(it) }
           Findings.new(candidates: outside_plugins(candidates), installed: installed.uniq, refused:, passed_over:)
@@ -50,12 +51,29 @@ module Dot
         # @return [Hash{String => String}]
         attr_reader :passed_over
 
+        # @param excluded [Array<String>]
+        # @return [Array<String>] folders that nobody can say the content of
+        def unreadable(excluded)
+          homes.all.flat_map(&:places).flat_map(&:unreadable).uniq.reject do |path|
+            excluded.any? { |directory| [path, File.realpath(path)].any? { "#{it}/".start_with?("#{directory}/") } }
+          end
+        end
+
         # @param group [Array<Sighting>] every path to one real folder
         # @return [Candidate, nil]
         def candidate(group)
           best = group.find(&:original?) || group.first
-          return if left_out?(best, group)
+          described(best, group) unless left_out?(best, group)
+        rescue SystemCallError => e
+          refused[best.path] = "it cannot be read: #{Sources::Labels.printable(e.message)}"
+          nil
+        end
 
+        # @param best [Sighting]
+        # @param group [Array<Sighting>]
+        # @return [Candidate]
+        # @raise [SystemCallError] when a file in it cannot be read
+        def described(best, group)
           metadata = Metadata.read(best.real)
           name = File.basename(best.path)
           Candidate.new(name:, kind: best.kind, seen: [best.path, *group.map(&:path)].uniq, real: best.real, metadata:,

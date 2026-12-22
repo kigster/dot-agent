@@ -6,65 +6,50 @@ module Dot
       # What to know before gathered files are committed: which look like they
       # hold a secret, and which git will leave out.
       class Warnings
-        # @return [Hash{Regexp => String}] file names that usually mean a secret
-        NAMES = {
-          /\A\.env(?!\.(?:example|sample|template)\z)/i => "an environment file",
-          /\.(?:pem|key|p12|pfx|jks|keystore)\z/i => "a key file",
-          /\Aid_(?:rsa|dsa|ecdsa|ed25519)\z/ => "an SSH key",
-          /\A(?:\.netrc|\.npmrc|\.pypirc|credentials(?:\.\w+)?|secrets?\.\w+)\z/i => "a credentials file"
-        }.freeze
+        # @return [Integer] how many lines a list has; the rest are counted
+        SHOWN = 20
 
-        # @return [Hash{Regexp => String}] text that usually is one
-        CONTENTS = {
-          /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY/n => "a private key",
-          /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/n => "an AWS key",
-          /\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40})/n => "a GitHub token",
-          /\bglpat-[\w-]{20}/n => "a GitLab token",
-          /\bsk-[A-Za-z0-9_-]{24}/n => "an API key",
-          /\b[sr]k_live_[A-Za-z0-9]{20}/n => "a Stripe key",
-          /\bxox[abeoprs]-[A-Za-z0-9-]{10}/n => "a Slack token",
-          /\bAIza[\w-]{35}/n => "a Google API key",
-          /\b(?:api[_-]?key|secret|token|password|passwd)\b["']?\s*[:=]\s*["'][^"'\s$<{]{12,}["']/in => "a password or token"
-        }.freeze
-
-        # @return [Integer] how much of each file is read
-        LIMIT = 2 * 1024 * 1024
-
-        # @param profile [String]
+        # @param paths [Paths]
         # @param reporter [Reporter]
-        # @param runner [Sources::Runner]
+        # @param git [ProfileGit]
         # @param label [Sources::Labels]
-        def initialize(profile:, reporter:, runner:, label:)
-          @profile = profile
+        def initialize(paths:, reporter:, git:, label:)
+          @profile = paths.profile
           @reporter = reporter
-          @runner = runner
+          @git = git
           @label = label
+          @secrets = Secrets.new(rules_file: paths.secret_rules)
         end
 
-        # Names each suspicious file, never what is in it.
+        # Names each suspicious file and line, never what is on it.
         #
-        # @param candidates [Array<Candidate>]
+        # @param files [Array<String>] absolute
         # @return [Boolean] whether there is any
-        def secrets?(candidates)
-          found = candidates.flat_map { |candidate| files(candidate.real).map { [candidate, it, suspicion(it)] } }.select(&:last)
-          found.each do |candidate, file, what|
-            reporter.warn("#{label.tilde(File.join(candidate.path, file.delete_prefix("#{candidate.real}/")))} looks like it holds #{what}, " \
-                          "and your profile is a git repository")
-          end
+        def secrets?(files)
+          found = files.flat_map { |file| secrets.scan(file).map { [file, it] } }
+          list(found) { |file, finding| "#{shown(file)}#{":#{finding.line}" if finding.line} looks like it holds #{finding.what}" }
           found.any?
         end
 
         # What the profile's .gitignore keeps out never reaches another machine.
+        # A folder that is ignored as a whole is one line.
         #
         # @return [void]
         def ignored
-          out, _err, status = runner.capture("git", "--no-optional-locks", "-C", profile, "ls-files", "-z",
-                                             "--others", "--ignored", "--exclude-standard", "--", Vault::FOLDER)
-          return unless status.success?
+          return unless git.repository?
 
-          out.split("\0").each { reporter.warn("git ignores #{it}, so other machines will not get it") }
-        rescue Errno::ENOENT
-          nil
+          out = git.read("--no-optional-locks", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", "--", Vault::FOLDER)
+          list(out.split("\0").sort_by { it.end_with?("/") ? 0 : 1 }) { "git ignores #{Sources::Labels.printable(it)}, so other machines will not get it" }
+        rescue ConfigError
+          nil # the offer to commit says what is wrong with the repository
+        end
+
+        # @param paths [Array<String>] files and folders, absolute
+        # @return [Array<String>] every file in them, links followed as the copy follows them
+        def files(paths)
+          paths.flat_map do |path|
+            File.directory?(path) ? files((Dir.children(path) - [".git"]).sort.map { File.join(path, it) }) : [path]
+          end
         end
 
         private
@@ -75,28 +60,26 @@ module Dot
         # @return [Reporter]
         attr_reader :reporter
 
-        # @return [Sources::Runner]
-        attr_reader :runner
+        # @return [ProfileGit]
+        attr_reader :git
 
         # @return [Sources::Labels]
         attr_reader :label
 
-        # @param path [String]
-        # @return [Array<String>] every file in it, links followed as the copy follows them
-        def files(path)
-          return [path] unless File.directory?(path)
-
-          (Dir.children(path) - [".git"]).sort.flat_map { files(File.join(path, it)) }
-        end
+        # @return [Secrets]
+        attr_reader :secrets
 
         # @param file [String]
-        # @return [String, nil]
-        def suspicion(file)
-          named = NAMES.find { |pattern, _| File.basename(file).match?(pattern) }
-          return named.last if named
+        # @return [String] from the profile's folder when it is in there
+        def shown(file) = file.start_with?("#{profile}/") ? Sources::Labels.printable(file.delete_prefix("#{profile}/")) : label.tilde(file)
 
-          text = File.binread(file, LIMIT).to_s
-          CONTENTS.find { |pattern, _| text.match?(pattern) }&.last
+        # @param things [Array]
+        # @yield each of the first {SHOWN}
+        # @yieldreturn [String] its line
+        # @return [void]
+        def list(things)
+          things.first(SHOWN).each { reporter.warn(yield(*it)) }
+          reporter.warn("... and #{things.size - SHOWN} more") if things.size > SHOWN
         end
       end
     end

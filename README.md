@@ -309,7 +309,8 @@ dota local gather --skills pdf,tidy                    # only these skills, and 
 - It looks in the folders where Claude Code, Codex, Amp, opencode, Grok and Pi keep skills and plugins you added, and in `~/.agents`. It passes over what `dota` installed, what the agents keep for themselves, and marketplace plugins. The originals stay where they are.
 - Copies go to `src/vendor/skills/<vendor>/<name>` and `src/vendor/plugins/<vendor>/<name>` in the profile, as real files without `.git`. The vendor is read from the skill's git remote, lock file or manifest; when none says, it is the folder it was in, such as `claude`. Nothing already in the profile is replaced.
 - When two skills have one name, the newer version is taken and you are told why. When they are different skills, or it cannot tell, it asks which to keep: `a` answers for this one, `A` also for every later one from the same directory. Without a terminal it copies neither and exits 1.
-- It adds the sources to `config/configuration.yml`, keeping your comments, after saving the old file beside it. Then it offers to commit what it added. When a file looks like it holds a secret, it names the file and leaves the commit to you.
+- It adds the sources to `config/configuration.yml`, keeping your comments, after saving the old file beside it. Then it offers to commit what it added. When a file in that commit looks like it holds a secret, it names the file and line and makes no offer, on this run and every later one: take the secret out, or run `dota local commit` when it is none.
+- It tells you when `install` would leave a gathered skill out, because you narrowed its source, or would take it instead of another source's skill of the same name. What it cannot read it names, goes on, and exits 1.
 
 ### Leaving
 
