@@ -1,17 +1,45 @@
-= How dota works
+= dot-agent CLI
+:icons: font
+:toc:
+:toclevels: 2
+:sectnums:
+:sectnumlevels: 2
+:type: book
 
-`dota` builds the agentic environment of a machine from one personal *profile*.
-You run it; your coding agents read what it installed.
+[IMPORTANT]
+====
+If you run `dota concept mermaid` or `dota concept show` you will see a diagram of the workflow in the browser or terminal respectively.
+====
+
+== The Problem
+
+Developers using multiple AI coding agents across multiple machines face configuration drift, fragmented instructions, and inconsistent access to skills and plugins. Each agent maintains its own configuration conventions, making it difficult to keep environments synchronized, track the origin of installed skills, preserve local customizations, and separate personal preferences from shared tooling. As the number of agents, machines, and skill repositories grows, maintaining a consistent, reproducible development environment becomes increasingly tedious and error-prone.
+
+== What is dota?
+
+`dota` is the command-line interface for the `dot-agent` gem. It helps you build, customize, and maintain a consistent, reproducible AI coding environment across one or many machines.
+
+If you're particular about which skills, plugins, instructions, and executables are available to your coding agents, `dota` is for you.
+
+`dota` ships with several opinionated default configurations designed to serve you as a starting point. You're strongly encouraged to make it your own.
+
+The workflow begins with `dota local generate`, which creates a local Git repository in `~/.config/dot-agent/profile`. Unless you configure your own `origin` remote, `dota local commit` and `dota local push` publishes your profile to a private GitHub repository named `dot-agent-$USER`.
+
+You can override these defaults using command-line flags and environment variables.
+
+== How it works
+
+`dota` builds the agentic environment of a machine from one personal *profile* (a private git repository). You run `dota local generate` to create it; you run `dota configure` to write the configuration; you run `dota install` to install the agents, skills, and executables that are defined in your private repo's configuration files; finally,you run `dota refresh` to update the skills and plugins from the github sources declared in the configuration.
+
+On another machine, you run `dota local clone REPO` to fetch and install the profile. After that, `dota install` does the rest, and your two machines are in sync.
 
 == The profile
 
 A profile is a private git repository. It holds:
 
 * `config/configuration.yml`, which lists the coding agents, executables, skills and plugins you want.
-* `config/AGENTS.md`, your own instructions, added to the generic ones the gem ships.
-* `context/`, files every agent may read.
-
-It lives in `~/.config/dot-agent/profile`. Fetch it on another machine with `dota local clone REPO`, run `dota install`, and that machine matches.
+* `config/AGENTS.md`, your own instructions, which are added to the generic ones the gem ships.
+* `context/`, files every agent may read, and you are meant to update with your personal touch.
 
 == The four steps
 
@@ -26,32 +54,35 @@ It lives in `~/.config/dot-agent/profile`. Fetch it on another machine with `dot
 === Install
 
 `dota install` installs the agents and executables you listed and copies the skills and plugins into `~/.agents`.
-It then links every agent's instructions file to `~/.agents/AGENTS.md`.
+
+It then symlinks every agent's instructions file to `~/.agents/AGENTS.md`, as well as skills and plugins to `~/.agents/skills` and `~/.agents/plugins`.
 
 === Refresh
 
 `dota refresh` pulls every source and updates the skills and plugins in `~/.agents`. It runs no installers.
 
-== A first machine
+== Keeping your local profile in step
 
 [source,bash]
 ----
-dota local generate
-dota configure
-dota install
-----
-
-== Keeping machines in step
-
-[source,bash]
-----
+# machine #1
+# refuses if the configuration is invalid
 dota local commit
+# pushes the profile to the remote repository
 dota local push
 ----
 
-`dota local commit` checks the configuration first and refuses while it is invalid.
-On the other machine, `dota local pull` brings the profile up to date, and `dota install` applies it.
+On another machine, run:
 
-NOTE: `dota install` never replaces a file you edited unless you pass `--overwrite`, and then it saves the old one first.
+[source,bash]
+----
+# machine #2
+# pulls the profile from the remote repository
+dota local pull
+# applies the profile
+dota install
+----
+
+## Further Reading
 
 Read more at https://github.com/kigster/dot-agent[the project page].

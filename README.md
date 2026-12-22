@@ -2,13 +2,21 @@
 
 [![Ruby](https://github.com/kigster/dot-agent/actions/workflows/main.yml/badge.svg)](https://github.com/kigster/dot-agent/actions/workflows/main.yml) ![Coverage](docs/badges/coverage_badge.svg)
 
+---
+
+> [!IMPORTANT]
+>
+> If you run `dota concept explain -p` it will generate and open a PDF explaining how the gem works. You can also run `dota concept show` or `dota concept mermaid` to see the graphical representation of the workflow.
+
+---
+
 `dot-agent` ships an opinionated configuration for coding agents, plus some skills of its own. Everyone who uses it is expected to make that configuration their own. Four commands get there, each with one job:
 
 ```bash
-dota local generate                 # create your profile, a private repository, and publish it
-dota configure                      # choose what it installs, from a small configuration or part by part
-dota install                        # install it on this machine
-dota refresh                        # later: pull every source and update what is installed
+dota local generate # create your profile, a private repository, and publish it
+dota configure      # choose what it installs, from a small configuration or part by part
+dota install        # install it on this machine
+dota refresh        # later: pull every source and update what is installed
 ```
 
 ## The problem
@@ -27,7 +35,7 @@ sources:
     type: skills
     repo: https://github.com/google/skills
     path: skills/cloud
-    include_skills: /\A(bigquery-|dbt-|datalineage-|cloud-databases-onboarding\z|google-cicd-pipeline-design\z)/
+    include_skills: /\A(bigquery-|dbt-|datalineage-|google-cicd-pipeline-design\z)/
 
   - name: ruby-marketplace
     type: skills
@@ -55,14 +63,18 @@ It belongs to a set of three gems:
 ## Install
 
 ```bash
-gem install dot-agent      # Ruby 4.0 or newer
+gem install dot-agent   # Ruby 4.0 or newer
 
-dota local generate                 # creates the profile repository in the profile folder and publishes it
-                                    # to your GitHub account as the private repository dot-agent-$USER
-dota configure                      # asks about each block of the shipped configuration, then writes yours
-dota install --dry-run              # see what it would do
-dota install                        # do it, then offer to commit and push the profile
-dota refresh                        # later: pull every source and update what is installed
+dota local generate     # creates the profile repository in the profile folder 
+                        # and publishes it to your GitHub account as the private
+                        # repository dot-agent-$USER
+
+dota configure          # asks about each block of the shipped configuration, 
+												# then writes yours
+
+dota install --dry-run  # see what it would do
+dota install            # do it, then offer to commit and push the profile
+dota refresh            # later: pull every source and update what is installed
 ```
 
 The command is `dota`. The gem also puts `pr-review-labels` on your `PATH`, a standalone helper that sets review-verdict labels on a pull request.
@@ -70,36 +82,40 @@ The command is `dota`. The gem also puts `pr-review-labels` on your `PATH`, a st
 On another machine, clone your profile instead of generating one:
 
 ```bash
-dota local clone git@github.com:you/my-agent-profile   # clones it into ${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile
+# clones it into ${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile
+dota local clone git@github.com:you/my-agent-profile   
 dota install
 ```
 
 > [!WARNING]
+>
 > `install` runs the installers your configuration lists, often `curl … | sh`. Read the file before you run it. `dota` never deletes anything it did not copy without saving it first, but the installers may.
 
 ## Usage
 
-| Command                                  | What it does                                                                                                   |
-| :--------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
-| `dota concept explain [OPTIONS]`         | Explain in words what `dota` does: on the terminal, or as Markdown or PDF in your own viewer                   |
-| `dota concept show`                      | Draw how you use `dota`, from a new machine to leaving, as boxes and arrows                                    |
-| `dota concept mermaid`                   | Open the same flowcharts in your browser, drawn by Mermaid                                                     |
+We strongly recommend that you run `dota concept mermaid` or `dota concept show` to understand the flow and how everything is wired together.
+
+| Command                                  | What it does                                                 |
+| :--------------------------------------- | :----------------------------------------------------------- |
+| `dota concept explain [OPTIONS]`         | Explain in words what `dota` does: on the terminal, or as Markdown or PDF in your own viewer (use -m or -p flags) |
+| `dota concept show`                      | Draw how you use `dota`, from a new machine to leaving, as boxes and arrows |
+| `dota concept mermaid`                   | Open the same flowcharts in your browser, drawn by Mermaid   |
 | `dota local generate [REPO] [DIRECTORY]` | Create your profile, a private git repository, and publish it to REPO, by default `dot-agent-$USER`. Alias `g` |
-| `dota local commit [-m MESSAGE]`         | Run the `config validate` checks, then commit every change in the profile. Alias `c`                           |
-| `dota local push`                        | Push the profile's commits to `origin`. Alias `p`                                                              |
-| `dota local pull`                        | Fast-forward the profile to `origin`; stops when it has local changes                                          |
-| `dota local clone REPO`                  | Clone your private profile repository into the profile directory. Alias `l`                                    |
-| `dota install`                           | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude`  |
-| `dota refresh`                           | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                    |
-| `dota list`                              | Show every source, how it is narrowed, and what it installed                                                   |
-| `dota agents [VERB] [NAME…]`             | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line         |
-| `dota executables [VERB] […]`            | The same, for the `executables:` block                                                                         |
-| `dota hooks [AGENT…]`                    | Install the hooks the configuration declares into each coding agent                                            |
-| `dota configure [--edit] [OPTIONS]`      | Write the profile's configuration from one the gem ships, or block by block; `--edit` opens it in your editor  |
-| `dota config validate [FILE]`            | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks             |
-| `dota examples`                          | Print the example configuration                                                                                |
-| `dota version`                           | Print the version                                                                                              |
-| `dota completion bash\|zsh`              | Print a shell completion script                                                                                |
+| `dota local commit [-m MESSAGE]`         | Run the `config validate` checks, then commit every change in the profile. Alias `c` |
+| `dota local push`                        | Push the profile's commits to `origin`. Alias `p`            |
+| `dota local pull`                        | Fast-forward the profile to `origin`; stops when it has local changes |
+| `dota local clone REPO`                  | Clone your private profile repository into the profile directory. Alias `l` |
+| `dota install`                           | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
+| `dota refresh`                           | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers |
+| `dota list`                              | Show every source, how it is narrowed, and what it installed |
+| `dota agents [VERB] [NAME…]`             | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line |
+| `dota executables [VERB] […]`            | The same, for the `executables:` block                       |
+| `dota hooks [AGENT…]`                    | Install the hooks the configuration declares into each coding agent |
+| `dota configure [--edit] [OPTIONS]`      | Write the profile's configuration from one the gem ships, or block by block; `--edit` opens it in your editor |
+| `dota config validate [FILE]`            | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks |
+| `dota examples`                          | Print the example configuration                              |
+| `dota version`                           | Print the version                                            |
+| `dota completion bash\|zsh`              | Print a shell completion script                              |
 
 Every command that changes your profile, your configuration or what is installed takes `-n` / `--dry-run`. `dota concept explain --markdown`, `--pdf` and `dota concept mermaid` have no such flag: each writes one file to a new temporary directory and opens it. Every command takes `--help`, and every command but `completion` takes `--profile DIR` and `-v` (full backtrace on failure).
 
