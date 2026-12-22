@@ -1,0 +1,33 @@
+name: Integration mutations
+
+# Proves that every check of the integration test can fail: breaks the gem one
+# way at a time, in copies of the checkout, and requires the check named for
+# each edit to go red. It takes minutes and its answer seldom changes, so it
+# runs weekly and on demand, not on pull requests. The specs, which do run
+# there, check that each edit still applies. It needs no secret.
+#
+# The same as `just integration-mutations`.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutations:
+    runs-on: ubuntu-latest
+    name: Break each check
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - name: Break the gem one way at a time
+        run: bundle exec bin/integration-mutations
