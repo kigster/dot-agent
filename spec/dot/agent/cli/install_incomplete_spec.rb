@@ -41,6 +41,64 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     it("installs the rest") { expect(File).to exist(copied) }
   end
 
+  # Every ✗ fails the run, whatever kind of source printed it.
+  {
+    "a filter of a local source takes too long" => ["  - name: slow\n    type: skills\n    local: src/skills\n    include_skills: /\\A(a+)+\\1\\z/\n", "sources: slow"],
+    "a local source holds no skill" => ["  - name: empty\n    type: skills\n    local: src/plugins\n", "sources: empty"],
+    "a local source holds no plugin" => ["  - name: empty\n    type: plugins\n    local: src/plugins\n", "sources: empty"],
+    "two skills have one name" => ["  - name: twice\n    type: skills\n    local: src/twice\n", "sources: twice"]
+  }.each do |what, (yaml, named)|
+    describe "when #{what}" do
+      let(:failing) { yaml }
+      let(:existing) do
+        source = ".config/dot-agent/profile/src"
+        { "#{source}/skills/#{"a" * 40}!/SKILL.md" => "x", "#{source}/plugins/README.md" => "x",
+          "#{source}/twice/one/dup/SKILL.md" => "1", "#{source}/twice/two/dup/SKILL.md" => "2" }
+      end
+
+      it { is_expected.to have_exit_status(1) }
+      it { expect(command.stderr).to match(/✗ .*dota: the install is incomplete: #{named}/m) }
+      it("installs the rest") { expect(File).to exist(copied) }
+
+      describe "in a dry run" do
+        let(:flags) { "-n" }
+
+        it { is_expected.to have_exit_status(1) }
+      end
+    end
+  end
+
+  describe "when a local folder is still as the profile template has it" do
+    let(:failing) { "  - name: mine-later\n    type: skills\n    local: src/skills\n" }
+    let(:existing) { { ".config/dot-agent/profile/src/skills/.gitkeep" => "" } }
+
+    it { is_expected.to have_exit_status(0) }
+    it { is_expected.to have_output(%r{· mine-later: src/skills is empty}) }
+  end
+
+  describe "when a filter leaves nothing of a source" do
+    let(:failing) { "  - name: none\n    type: skills\n    bundled: true\n    include_skills: /nothing-like-this/\n" }
+
+    it { is_expected.to have_exit_status(0) }
+    it { is_expected.to have_output(/· none: include_skills .* skipped/) }
+  end
+
+  describe "when the push of the profile fails too" do
+    let(:flags) { "-y" }
+    let(:failing) { "  - name: broken\n    type: skills\n    repo: /no/such/repository\n" }
+    let(:profile) { File.join(home, ".config", "dot-agent", "profile") }
+
+    before do
+      HermeticGit.git(profile, "init", "-q", "-b", "main")
+      HermeticGit.commit_all(profile)
+      HermeticGit.git(profile, "remote", "add", "origin", "/no/such/remote")
+      run_command_and_stop("dota install -y", fail_on_error: false)
+    end
+
+    it { is_expected.to have_exit_status(1) }
+    it { expect(command.stderr.lines.last(12).join).to include("dota: the install is incomplete: sources: broken", "git could not push your profile") }
+  end
+
   describe "when what is missing was left out on purpose" do
     let(:flags) { "--no-executables" }
     let(:failing) { "  - name: skipped\n    type: command\n    install: \"false\"\n" }

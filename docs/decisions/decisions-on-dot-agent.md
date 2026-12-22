@@ -113,8 +113,9 @@
 - The configuration is checked twice: by `configuration.schema.json` through json_schemer (editors and `config validate`), and by the Ruby parser in `Sources` (the messages `install` prints). `check_spec.rb` holds them to the same answers.
 - A run removes only what the configuration no longer asks for. What it wanted and had to leave alone stays, so a run that mistakes its own work for somebody else's removes nothing. An edited plugin stays as it is, and its skills are linked from it, through the filters.
 - A link or copy without a record counts as dota's own when it is exactly what the run would make.
-- A failed installer or source does not stop `install` or `refresh`: the rest is assembled, copied and linked, then the run exits 1, naming what failed (`Sources#complete!`). What was left out on purpose is no failure, and `-n` exits 0.
-- A plugin is copied like everything else: links resolved, `.git` left out, moved into place once complete.
+- A failed installer or source does not stop `install` or `refresh`: the rest is assembled, copied and linked, then the run exits 1, naming what failed (`Sources#complete!`). Every `✗` line fails the run, with `-n` too, and nothing prints a `✗` without failing it: two skills with one name and a source that holds no skill or plugin are failures. What was left out on purpose is a note: a flag, a filter that leaves nothing, a `local:` folder still empty as the profile template has it. When a later step fails as well, the error names both.
+- A plugin is copied like everything else: links resolved, `.git` left out. The old copy is renamed aside, the new one renamed in, then the old one deleted. A run starts by putting back what a killed one had set aside and removing its other leftovers (`Leftovers`).
+- When something else stands where a plugin goes, its skills are linked from the source instead. What no source and no record accounts for in the work directory is named and left alone.
 - Every path in the work directory is spelled the way the filesystem spells it (`SafePath.real`), also before it exists. The record is saved before each checkout is moved into place and after each source, since nothing runs after a `kill -9`.
 
 ## Code conventions

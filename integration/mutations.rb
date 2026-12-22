@@ -196,7 +196,7 @@ module Integration
         ["lib/dot/agent/copier/placer.rb", "return keep(name) unless overwrite", "return update(entry, item, dest, name) unless overwrite"]
       ],
       "install leaves it alone" => [
-        ["lib/dot/agent/cli/install.rb", "Copier.new(paths:, reporter:, dry_run:, overwrite: options[:overwrite], selection:)",
+        ["lib/dot/agent/cli/install.rb", "Copier.new(paths:, reporter:, dry_run:, overwrite:, selection:)",
          "Copier.new(paths:, reporter:, dry_run:, overwrite: true, selection:)"]
       ],
       "--overwrite saves the edit under ~/.agents/.backups, once" => [

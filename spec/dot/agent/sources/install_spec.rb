@@ -176,6 +176,38 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     it("leaves git's own files behind") { expect(children(File.join(paths.plugins, "up"))).to eq(%w[skills]) }
   end
 
+  describe "filters that take too long together, each match being short" do
+    let(:source) { super().merge("exclude_skills" => "/nothing/") }
+
+    before do
+      stub_const("Dot::Agent::Sources::FilterClock::LIMIT", 0.0)
+      sources.install
+    end
+
+    it { expect(output).to include("up: a filter took too long to match") }
+    it { expect(installed_skills).to be_empty }
+  end
+
+  # Upstream moved its skills: what was linked leads nowhere now.
+  describe "a source whose path is gone after a pull" do
+    before do
+      sources.install
+      File.rename(File.join(repo, "skills"), File.join(repo, "elsewhere"))
+      HermeticGit.commit_all(repo)
+      sources.install
+    end
+
+    it { expect(output).to include("up: .sources/up/skills does not exist") }
+    it("removes nothing") { expect(installed_skills).to eq(%w[alpha beta gamma]) }
+
+    it "lets the copy go on, and keeps what ~/.agents has" do
+      write_skill(File.join(paths.agents, "skills", "alpha"))
+      write_skill(File.join(paths.skills, "other"))
+      Dot::Agent::Copier.new(paths: paths.with(resources: Dot::Agent::Paths.default.resources), reporter:).call
+      expect(children(File.join(paths.agents, "skills"))).to eq(%w[alpha other])
+    end
+  end
+
   describe "a filter that takes too long to match" do
     let(:skills) { ["#{"a" * 40}!", "beta"] }
     let(:source) { super().merge("include_skills" => "/\\A(a+)+\\1\\z/") }

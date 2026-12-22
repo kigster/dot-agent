@@ -77,16 +77,24 @@ module Dot
         :installed
       end
 
-      # Asked last, once what could be installed is copied and linked: a source
-      # that failed keeps what it installed before, and must still fail the run.
+      # Runs the steps that follow, the copy and the links, and fails at the
+      # end when the run could not do all it was asked for. A step that raises
+      # does not hide that: the error then names both.
       #
       # @param run [String] "install" or "refresh", for the message
+      # @yield the steps that follow; none when no block is given
       # @return [void]
-      # @raise [Incomplete] when the last run could not do all it was asked for
+      # @raise [Incomplete] when an installer or a source failed
+      # @raise [Error] what a step raised, when nothing else had failed
       def complete!(run)
-        return if shortfall.empty?
+        yield if block_given?
+        raise Incomplete, incomplete(run) unless shortfall.empty?
+      rescue Incomplete
+        raise
+      rescue Error => e
+        raise if shortfall.empty?
 
-        raise Incomplete, "the #{run} is incomplete: #{shortfall}. The rest is in place; see the ✗ lines above, then run it again"
+        raise Incomplete, "#{incomplete(run)}\n#{e.message}"
       end
 
       # `git pull` every source and relink, running no agent, executable or
@@ -164,6 +172,10 @@ module Dot
       def sync_schema(dry_run:) = file.sync_schema(dry_run:)
 
       private
+
+      # @param run [String]
+      # @return [String]
+      def incomplete(run) = "the #{run} is incomplete: #{shortfall}. See the ✗ lines above, then run it again"
 
       # @return [Paths]
       attr_reader :paths

@@ -33,8 +33,10 @@
 - Fix Ctrl-Z suspending `dota`, and Ctrl-\\ killing it, when pressed while a question was being drawn. Ctrl-Z now ends the question, and Ctrl-\\ does nothing. Keys pasted behind an answer no longer answer the yes-or-no question after it.
 - Fix `create-worktree` and `setup-worktree` ending with status 141 and no message, on a busy machine or with a long list of worktrees. A worktree could be left without its `.env` and keys.
 - `dota install` and `dota refresh` exit 1 when an installer or a source failed, after installing everything else, and name what failed. They used to exit 0.
+- `dota install` and `dota refresh` exit 1 when an installer or a source failed, after installing everything else, and name what failed. They used to exit 0. Every `✗` line fails the run, with `-n` too.
 - Fix source fetching: a command source does not run when `git init` fails, a missing git fails each source instead of the whole run, a filter that takes over a second fails its source instead of hanging, and a plugin's symlinks are installed as the files they lead to. `.git` is no longer copied into `plugins/`.
-- A run killed while it placed a source no longer leaves links or half-copied plugins that later runs refuse to touch.
+- A run killed at any step of placing a source leaves the old plugin or the new one, whole, and the next run finishes the work.
+- What is in the work directory and comes from no source is named on every run, and a plugin that dota cannot replace no longer keeps its skills away.
 - Fix every agent and executable with `exists: command -v NAME` reading as missing on Linux, so each `dota install` ran its installer again: `exists:`, `installer:` and `update:` now always run through `/bin/sh`.
 
 ## [1.0.1] - 2026-12-20
