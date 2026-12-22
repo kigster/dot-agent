@@ -100,28 +100,22 @@ integration *gem:
 integration-mutations:
     {{ bundle }} bin/integration-mutations
 
-# Every check a release needs, then the gem build, and the smoke and integration tests of that very file. The second
-# guard run catches a tree that `just ci` left dirty (a refreshed coverage badge, say).
+# Stops when RubyGems has the version. Then the specs, the gem build, and the smoke and integration tests of that very file.
 _release-checks:
-    bin/release-guard check {{ version }}
+    bin/release-tag check {{ version }}
     {{ just_executable() }} ci
     bin/build-gem pkg
     bin/smoke-gem pkg/dot-agent-{{ version }}.gem
     bin/integration-test pkg/dot-agent-{{ version }}.gem
-    bin/release-guard check {{ version }}
 
-# Run this first: all release checks, the specs, the gem build, its smoke test and its integration test. It fetches and writes pkg/ and coverage/; it never tags, pushes or creates a release
+# Everything `just release` checks, and the gem in pkg/; it never tags, pushes or creates a release
 release-check: _release-checks
     @echo ""
-    @echo "release-check passed for {{ version }}. It fetched origin, wrote pkg/, coverage/ and docs/badges/coverage_badge.svg, and removed its scratch directories. It tagged, pushed and published nothing."
-    @echo "'just release' would:"
-    @echo "  1. check again, create the annotated tag v{{ version }} and push only that tag to origin"
-    @echo "  2. create the GitHub release v{{ version }} with generated notes, unless one exists"
-    @echo "  3. print the command that publishes pkg/dot-agent-{{ version }}.gem (it never runs gem push)"
+    @echo "release-check passed for {{ version }}: pkg/dot-agent-{{ version }}.gem is built and tested. Nothing was tagged, pushed or published."
 
-# Tag the version, push that one tag, create its GitHub release, and print the gem push command. Never overwrites or deletes anything on a remote.
+# Check, build and test the gem, tag HEAD, create the GitHub release, and print the gem push command. Run it again after any failure
 release: _release-checks
-    bin/release-guard tag {{ version }}
+    bin/release-tag tag {{ version }}
     bin/github-release {{ version }} --repo {{ repo }}
     @echo ""
     @echo "Tagged and released v{{ version }}. Publish the gem yourself; RubyGems asks for your MFA code:"
