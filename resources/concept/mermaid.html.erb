@@ -233,7 +233,7 @@ async function draw(section, id) {
   section.querySelector("details").open = false;
 }
 
-async function loaded() {
+async function drawAll() {
   mermaid.initialize({
     startOnLoad: false, theme: "base", fontFamily: "system-ui, sans-serif",
     flowchart: { useMaxWidth: false, wrappingWidth: 220 }, // full size, and no command breaks in two
@@ -250,6 +250,13 @@ async function loaded() {
   say(failures.length === 0
     ? "Filled boxes are commands you type. The other boxes are what happens around them."
     : `Mermaid could not draw these charts, so you see their source. ${failures.join("; ")}`);
+}
+
+function loaded() {
+  drawAll().catch((error) => {
+    console.error(error);
+    say(`Mermaid loaded but could not start, so you see the source of each chart. ${error.message}`);
+  });
 }
 
 function notLoaded() {
