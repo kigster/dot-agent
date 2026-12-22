@@ -136,6 +136,21 @@ RSpec.describe Dot::Agent::Removal do
     it("still removes the profile") { expect(File).not_to exist(profile) }
   end
 
+  describe "a file that a link took the place of" do
+    before do
+      File.delete(at(".gemini/AGENTS.md"))
+      File.write(at(".gemini/AGENTS.md"), "mine\n")
+      install
+      publish
+      removal
+    end
+
+    let(:backup) { Dir.glob(at(".gemini/AGENTS.md.backup.on.*")).first }
+
+    it("loses the link") { expect(File).not_to be_symlink(at(".gemini/AGENTS.md")) }
+    it("stays under its dated name, and is named") { expect([File.read(backup), output]).to match(["mine\n", include("#{backup} is a file of yours")]) }
+  end
+
   describe "a dry run" do
     let(:dry_run) { true }
     let(:yes) { false }

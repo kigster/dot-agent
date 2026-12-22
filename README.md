@@ -321,7 +321,7 @@ dota local remove      # list it, ask, then remove it
 dota local remove -y   # without asking
 ```
 
-- It removes the files `dota` copied into `~/.agents` and the links it made, then the local profile. A file you edited or added is kept and reported. A skill that was there before `dota` and is the same as your profile's is moved to `~/.agents/.backups`, since `dota` did not write it.
+- It removes the files `dota` copied into `~/.agents` and the links it made, then the local profile. A file you edited or added is kept and reported, and so is a file of yours that a link took the place of: it says where the dated backup is, beside the removed link. A skill that was there before `dota` and is the same as your profile's is moved to `~/.agents/.backups`, since `dota` did not write it.
 - It takes the hooks `dota hooks` added out of each agent's file first, after a dated backup; the file is rewritten as JSON indented by two spaces, with everything else in it kept. A hook that stays and runs something in the profile is named with its file, for you to delete. Not looked at are `settings.local.json`, a project's own settings, and plugins `dota` did not generate (it writes `dota-hooks.ts`).
 - It needs git 2.29 or newer.
 - It refuses, with exit status 78, unless your remote can give back everything in the profile. It contacts `origin` for the commits, and compares every file with a fresh checkout, so a file git ignores, a token a git filter redacts, a git hook or a git-lfs file stops it too. `-n` does not use the network. Old configurations `dota configure` moved aside are the exception: the list names them, and they go with the profile.

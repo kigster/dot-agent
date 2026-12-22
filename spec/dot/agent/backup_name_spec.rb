@@ -34,4 +34,20 @@ RSpec.describe Dot::Agent::BackupName do
 
     it { is_expected.to eq("#{target}.backup.on.#{Date.today.iso8601}") }
   end
+
+  describe ".taken" do
+    subject { described_class.taken(target).map { File.basename(it) } }
+
+    it("is empty when there are none") { is_expected.to eq([]) }
+    it("is empty when the folder is gone") { expect(described_class.taken(File.join(tmp, "gone/AGENTS.md"))).to eq([]) }
+
+    describe "with two, and names that only look like one" do
+      before do
+        %w[AGENTS.md.backup.on.2026-12-15-2 AGENTS.md.backup.on.2026-12-15 AGENTS.md AGENTS.md.backup.on.monday
+           MY-AGENTS.md.backup.on.2026-12-15].each { File.write(File.join(tmp, it), "") }
+      end
+
+      it { is_expected.to eq(%w[AGENTS.md.backup.on.2026-12-15 AGENTS.md.backup.on.2026-12-15-2]) }
+    end
+  end
 end
