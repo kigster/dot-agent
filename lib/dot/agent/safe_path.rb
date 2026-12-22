@@ -172,10 +172,12 @@ module Dot
       #
       # @param path [String]
       # @param text [String]
+      # @param mode [Integer, nil] the file's permissions, never wider even while it is written; nil takes the umask's
       # @return [void]
-      def write_atomically(path, text)
+      def write_atomically(path, text, mode: nil)
         scratch = scratch_beside(path)
-        File.write(scratch, text)
+        File.write(scratch, text, perm: mode || 0o666)
+        File.chmod(mode, scratch) if mode
         File.rename(scratch, path)
         scratch = nil
       ensure
