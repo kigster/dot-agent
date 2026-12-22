@@ -60,7 +60,8 @@ RSpec.describe Dot::Agent::MaskedStream do
 
   describe OutputGuard do
     ["STDOUT.puts x", "::STDERR.write(x)", "$stderr = File.open(x)", "$stdin, $stdout = a, b", "out.putc(x)", "err.pwrite(x, 0)",
-     "IO.copy_stream(file, out)", "out.__getobj__.puts(x)", "IO.for_fd(1).puts(x)"].each do |code|
+     "IO.copy_stream(file, out)", "out.__getobj__.puts(x)", "IO.for_fd(1).puts(x)",
+     "$stdout.to_io.puts(x)", "$stderr.to_io.puts(x)", "$stdout.reopen(file)", "$stderr.reopen(file)"].each do |code|
       it("reports #{code}") { expect(described_class.offences(code)).not_to be_empty }
     end
 
