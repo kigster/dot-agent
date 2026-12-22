@@ -28,8 +28,9 @@ dota refresh                        # later: pull every source and update what i
 > - `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` must be absolute paths. A relative one exits 64, and an empty one counts as unset.
 > - `dota local clone` refuses an address with white space in it, unless it is a path, and a repository whose `config` folder is a symbolic link. `--profile` refuses a URL.
 > - `dota install` and `dota refresh` exit 1 when an installer or a source failed, after installing everything else. They used to exit 0. Two skills with one name, a source that holds no skill or plugin, and a filter that takes longer than a second count as failures.
+> - `dota install` no longer updates an installed skill or plugin that comes from another repository, a command or the gem; run `dota refresh`. It still installs what is new, and what your profile holds itself (`AGENTS.md`, `context/`, `local:` sources) still follows on every `install`.
 >
-> Installed files: `~/.agents/.dot-agent-installed.csv` replaces `~/.agents/.dot-agent-copies.json`, and nothing is migrated. The first `dota install` records every copy that still matches its source and reports any other as a conflict; `dota install --overwrite` replaces those and saves the old ones under `~/.agents/.backups`.
+> Installed files: `~/.agents/.dot-agent-installed.csv` replaces `~/.agents/.dot-agent-copies.json`, and nothing is migrated. The first `dota install` records every copy that still matches its source and leaves any other as it is; `dota install --overwrite` replaces those and saves the old ones under `~/.agents/.backups`.
 >
 > Your `config/configuration.yml`: `dota install` and every other command that reads it now exit 78, before they change anything, for what `dota config validate` refuses. Run that command to see what yours has:
 >
