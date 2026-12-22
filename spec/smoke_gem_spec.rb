@@ -12,7 +12,7 @@ load File.expand_path("../bin/smoke-gem", __dir__) unless defined?(SmokeGem)
 # These examples install a tiny stand-in dot-agent 1.0.0 (no files, no
 # dependencies) and put a 9.9.9 in a directory that plays the real gems.
 RSpec.describe SmokeGem do
-  subject(:smoke) { described_class.new(scratch:, gem_file:, out:, gem_path: [elsewhere]) }
+  subject(:smoke) { described_class.new(room: Integration::CleanRoom.new(scratch:, gem_file:, out:, gem_path: [elsewhere])) }
 
   let(:root) { Dir.mktmpdir("smoke-gem") }
   let(:scratch) { File.join(root, "scratch") }
@@ -35,7 +35,6 @@ RSpec.describe SmokeGem do
   end
 
   before do
-    FileUtils.mkdir_p(%w[home xdg codex gems].map { File.join(scratch, it) })
     FileUtils.mkdir_p([File.join(elsewhere, "specifications"), File.join(elsewhere, "gems")])
   end
 

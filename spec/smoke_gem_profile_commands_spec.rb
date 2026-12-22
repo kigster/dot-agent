@@ -25,7 +25,7 @@ RSpec.describe SmokeGem, ".profile_commands", type: :aruba do
   end
 
   before do
-    world_environment.merge(SmokeGem::IDENTITY).each { |key, value| set_environment_variable(key, value) }
+    world_environment.merge(Integration::CleanRoom::IDENTITY).each { |key, value| set_environment_variable(key, value) }
     HermeticGit.git(root, "init", "--quiet", "--bare", bare)
   end
 
