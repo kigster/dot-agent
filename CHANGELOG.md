@@ -26,6 +26,7 @@
 - `dota agents` and `dota executables` print their list on STDOUT, like `dota list`. They refuse `--reinstall` outside `install` and `-n` with `list` (exit 64), and suggest `dota agents install NAME` when NAME was typed in place of a verb. Naming an entry that has no `installer:` or `update:` line to run exits 78 instead of 0.
 - Fix a second `dota install` that removed every skill and plugin when the home or work directory is reached through a symlink. A run no longer removes anything the configuration still asks for, whatever it takes it for, and machines the bug has already hit get their skills back.
 - Fix every install after a `kill -9` refusing with "already there and dota has no record of making it": each checkout is recorded before it is moved into place, and each source as soon as it is placed.
+- Add the skill `unload-unused`: it switches off every Claude Code plugin and skill that no session transcript records as used, to shorten the context each session starts with. It deletes none of them, backs up `settings.json`, and `--restore-backup` undoes a run.
 
 ## [1.0.1] - 2026-12-20
 
