@@ -206,7 +206,7 @@ module Dot
       def offer
         warnings.ignored
         only = changed
-        return ProfileSync.new(paths:, reporter:, prompt:, runner:, finished: "gathering").call(only:) unless warnings.secrets?(committed(only))
+        return ProfileSync.new(paths:, reporter:, prompt:, runner:, finished: "gathering finished").call(only:) unless warnings.secrets?(committed(only))
 
         reporter.warn("dota does not offer to commit these. Take out what is secret; when nothing is, " \
                       "`dota local commit` commits everything in your profile and `dota local push` sends it to origin")
