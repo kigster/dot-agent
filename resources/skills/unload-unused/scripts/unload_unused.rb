@@ -4,7 +4,8 @@
 # Turns off every Claude Code plugin and standalone skill that no session
 # transcript records as used. Nothing is deleted: a plugin is switched off in
 # `enabledPlugins`, a skill in `skillOverrides`, and settings.json is backed up
-# first. Standard library only, so it runs wherever the skill is installed.
+# first. Without any record of use it changes nothing. Standard library only, so
+# it runs wherever the skill is installed.
 
 require "fileutils"
 require "json"
@@ -13,6 +14,33 @@ require "optparse"
 require "time"
 
 module UnloadUnused
+  # What stops a run, told in one line.
+  class Error < StandardError; end
+
+  module_function
+
+  # @param text [String]
+  # @param file [String] where it came from
+  # @return [Hash]
+  # @raise [Error] naming the file, when it does not hold a JSON object
+  def parse_object(text, file)
+    raise Error, "#{file} is empty" if text.strip.empty?
+
+    parsed = JSON.parse(text)
+    parsed.is_a?(Hash) ? parsed : raise(Error, "#{file} does not hold a JSON object")
+  rescue JSON::ParserError => e
+    raise Error, "#{file} is not valid JSON: #{e.message.lines.first.strip}"
+  end
+
+  # @param settings [Hash]
+  # @param key [String] a section; null counts as absent
+  # @return [Hash]
+  # @raise [Error] when it is something else
+  def section(settings, key)
+    value = settings[key] || {}
+    value.is_a?(Hash) ? value : raise(Error, "#{key} in settings.json is not a JSON object")
+  end
+
   # Every skill, slash command, agent type and MCP server the transcripts
   # record as invoked, with how often.
   class Usage
@@ -32,14 +60,27 @@ module UnloadUnused
       new(ripgrep_matches(projects_dir) || ruby_matches(projects_dir))
     end
 
-    # ripgrep reads gigabytes of transcripts in seconds; nil when it is absent.
+    # @param projects_dir [String]
+    # @return [Array<String>] every transcript, in a linked directory too
+    # @raise [Error] when a directory cannot be read: its transcripts would be missing evidence
+    def self.transcripts(projects_dir)
+      directories = ["."] + Dir.glob("*/**/", base: projects_dir)
+      closed = directories.map { |name| File.join(projects_dir, name) }
+                          .find { |path| File.exist?(path) && !(File.readable?(path) && File.executable?(path)) }
+      raise Error, "cannot read the transcripts in #{closed}" if closed
+
+      Dir.glob(["*.jsonl", "*/**/*.jsonl"], base: projects_dir).map { |name| File.join(projects_dir, name) }
+    end
+
+    # ripgrep reads gigabytes of transcripts in seconds; nil when it is absent
+    # or fails, since what it printed by then may be only part of the evidence.
     #
     # @return [Array<String>, nil]
     def self.ripgrep_matches(projects_dir)
       patterns = PATTERNS.values.flat_map { |pattern| ["-e", pattern.source] }
-      output, = Open3.capture2("rg", "--no-filename", "-o", "-N", "--no-ignore", "-g", "*.jsonl",
-                               *patterns, projects_dir)
-      output.lines
+      output, _errors, status = Open3.capture3("rg", "--no-config", "--no-filename", "-o", "-N", "--no-ignore", "--follow",
+                                               "--text", "-g", "*.jsonl", *patterns, projects_dir)
+      output.scrub.lines if [0, 1].include?(status.exitstatus) # 1: nothing matched
     rescue Errno::ENOENT
       nil
     end
@@ -47,8 +88,10 @@ module UnloadUnused
     # @return [Array<String>]
     def self.ruby_matches(projects_dir)
       any_pattern = Regexp.union(PATTERNS.values)
-      Dir.glob(File.join(projects_dir, "**", "*.jsonl")).flat_map do |transcript|
+      transcripts(projects_dir).flat_map do |transcript|
         File.foreach(transcript).flat_map { |line| line.scrub.to_enum(:scan, any_pattern).map { Regexp.last_match[0] } }
+      rescue Errno::ENOENT # a live session rotated it
+        []
       end
     end
 
@@ -58,6 +101,11 @@ module UnloadUnused
       matches.each do |match|
         PATTERNS.each { |kind, pattern| (name = match[pattern, 1]) && @counts[kind][name] += 1 }
       end
+    end
+
+    # @return [Boolean] whether the transcripts record nothing at all
+    def empty?
+      @counts.values.all?(&:empty?)
     end
 
     # @param name [String] a skill, command or agent name
@@ -100,8 +148,8 @@ module UnloadUnused
     # @param settings [Hash] parsed settings.json
     def initialize(claude_dir, settings)
       @claude_dir = claude_dir
-      @enabled = settings.fetch("enabledPlugins", {})
-      @overrides = settings.fetch("skillOverrides", {})
+      @enabled = UnloadUnused.section(settings, "enabledPlugins")
+      @overrides = UnloadUnused.section(settings, "skillOverrides")
     end
 
     # @return [Array<Plugin>]
@@ -118,6 +166,17 @@ module UnloadUnused
         !name.start_with?(".") && !SKIPPED_SKILL_ENTRIES.include?(name) && @overrides[name] != "off" &&
           File.exist?(File.join(skills_dir, name, "SKILL.md"))
       end
+    end
+
+    # Both names invoke a skill: its directory's, and the `name` in its
+    # frontmatter when that differs.
+    #
+    # @param name [String] a standalone skill
+    # @return [Array<String>] the directory name first
+    def skill_names(name)
+      text = File.read(File.join(@claude_dir, "skills", name, "SKILL.md"), encoding: "UTF-8").scrub
+      frontmatter = text[/\A---\s*\n(.*?)^---\s*$/m, 1].to_s
+      [name, frontmatter[/^name:[ \t]*["']?([^"'\s#]+)/, 1]].compact.uniq
     end
 
     # @param name [String] a standalone skill
@@ -142,7 +201,7 @@ module UnloadUnused
     private
 
     def marketplace_plugins
-      records = read_json(File.join(@claude_dir, "plugins", "installed_plugins.json")).fetch("plugins", {})
+      records = read_json(File.join(@claude_dir, "plugins", "installed_plugins.json"))["plugins"] || {}
       records.filter_map do |id, installs|
         user_install = installs.find { |install| install["scope"] == "user" }
         next unless @enabled[id] == true || (!@enabled.key?(id) && user_install)
@@ -171,8 +230,8 @@ module UnloadUnused
     end
 
     def read_json(file)
-      File.exist?(file) ? JSON.parse(File.read(file)) : {}
-    rescue JSON::ParserError
+      File.exist?(file) ? UnloadUnused.parse_object(File.read(file, encoding: "UTF-8"), file) : {}
+    rescue Error
       {}
     end
   end
@@ -237,10 +296,11 @@ module UnloadUnused
     end
 
     def skill_verdict(name)
-      calls = @usage.calls_by_name(name)
+      names = @inventory.skill_names(name)
+      calls = names.sum { |spelling| @usage.calls_by_name(spelling) }
       reason = if calls.positive? then "used #{calls} times"
-               elsif (sibling = used_sibling(name)) then "belongs to #{sibling}, which is used"
-               else too_new(@inventory.skill_installed_at(name)) || @protection.reason(name)
+               elsif (sibling = used_sibling(names)) then "belongs to #{sibling}, which is used"
+               else too_new(@inventory.skill_installed_at(name)) || @protection.reason(*names)
                end
       Verdict.new(:skill, name, reason.nil?, reason || "never used")
     end
@@ -254,14 +314,18 @@ module UnloadUnused
     end
 
     # `openlanes-run` is part of `openlanes`: a used skill keeps its family.
-    def used_sibling(name)
-      @usage.used_names.find { |used| name.start_with?("#{used}-") }
+    def used_sibling(names)
+      @usage.used_names.find { |used| names.any? { |name| name.start_with?("#{used}-") } }
     end
   end
 
-  # Reads, backs up and rewrites settings.json.
+  # Reads, backs up and rewrites settings.json. Each run leaves a record of the
+  # entries it changed and what they held, so an undo touches nothing else.
   class Settings
     BACKUP_INFIX = ".unload-unused-backup."
+    RECORD_INFIX = ".unload-unused-run."
+    UNDONE_SUFFIX = ".undone"
+    OFF = { "enabledPlugins" => false, "skillOverrides" => "off" }.freeze
 
     attr_reader :path
 
@@ -272,36 +336,119 @@ module UnloadUnused
 
     # @return [Hash]
     def read
-      File.exist?(@path) ? JSON.parse(File.read(@path)) : {}
+      parse(content)
     end
 
     # @param verdicts [Array<Verdict>] the items to switch off
-    # @return [String] the backup written before the change
+    # @return [String, nil] the backup written before the change; nil when there was no file to save
     def unload(verdicts)
-      settings = read
-      backup = "#{@path}#{BACKUP_INFIX}#{Time.now.strftime('%Y-%m-%d.%H%M%S')}"
-      FileUtils.cp(@path, backup) if File.exist?(@path)
-      verdicts.each do |verdict|
-        key, value = verdict.kind == :plugin ? ["enabledPlugins", false] : %w[skillOverrides off]
-        (settings[key] ||= {})[verdict.id] = value
+      before = content
+      settings = parse(before)
+      previous = switch_off(settings, verdicts)
+      stamp = Time.now.strftime("%Y-%m-%d.%H%M%S.%6N")
+      backup = "#{@path}#{BACKUP_INFIX}#{stamp}" if before
+      record = "#{@path}#{RECORD_INFIX}#{stamp}"
+      removing_on_failure(backup, record) do
+        create(backup, before) if backup
+        create(record, "#{JSON.pretty_generate(previous)}\n")
+        write(settings, before)
       end
-      write(settings)
       backup
     end
 
-    # @return [String, nil] the backup that was put back, if there was one
-    def restore_backup
-      backup = Dir.glob("#{@path}#{BACKUP_INFIX}*").max
-      FileUtils.cp(backup, @path) if backup
-      backup
+    # @return [String, nil] the record of the last run not undone yet
+    def last_run
+      saved(RECORD_INFIX).reject { |file| file.end_with?(UNDONE_SUFFIX) }.max
+    end
+
+    # @return [String, nil] the last saved copy of the whole file
+    def last_backup
+      saved(BACKUP_INFIX).max
+    end
+
+    # What an undo puts back: the entries of a run that still hold what the
+    # run wrote. One changed since is a later choice, and stays.
+    #
+    # @param record [String]
+    # @param settings [Hash]
+    # @return [Array<Array(String, String, Object)>] section, id and earlier value, nil for an absent entry
+    def undoable(record, settings = read)
+      previous = UnloadUnused.parse_object(File.read(record, encoding: "UTF-8"), record)
+      OFF.flat_map do |key, off|
+        current = UnloadUnused.section(settings, key)
+        UnloadUnused.section(previous, key).filter_map { |id, value| [key, id, value] if current[id] == off }
+      end
+    end
+
+    # @param record [String]
+    # @return [Array] what was put back, as {#undoable} lists it
+    def undo(record)
+      before = content
+      settings = parse(before)
+      entries = undoable(record, settings)
+      entries.each do |key, id, value|
+        value.nil? ? settings[key].delete(id) : settings[key][id] = value
+      end
+      entries.map(&:first).uniq.each { |key| settings.delete(key) if settings[key].empty? }
+      write(settings, before) if entries.any?
+      File.rename(record, "#{record}#{UNDONE_SUFFIX}")
+      entries
     end
 
     private
 
-    def write(settings)
-      temporary = "#{@path}.tmp"
-      File.write(temporary, "#{JSON.pretty_generate(settings)}\n")
-      File.rename(temporary, @path)
+    # @return [String, nil] nil when there is no file
+    def content
+      File.read(@path, encoding: "UTF-8") if File.exist?(@path)
+    end
+
+    def parse(text)
+      text ? UnloadUnused.parse_object(text, @path) : {}
+    end
+
+    # @return [Hash] section => id => the value it held, nil for none
+    def switch_off(settings, verdicts)
+      verdicts.each_with_object({}) do |verdict, previous|
+        key = verdict.kind == :plugin ? "enabledPlugins" : "skillOverrides"
+        settings[key] = UnloadUnused.section(settings, key)
+        (previous[key] ||= {})[verdict.id] = settings[key][verdict.id]
+        settings[key][verdict.id] = OFF.fetch(key)
+      end
+    end
+
+    # Writes beside the file itself, so a link to it stays a link.
+    def write(settings, before)
+      target = File.realdirpath(@path)
+      temporary = "#{target}.unload-unused.#{Process.pid}"
+      create(temporary, "#{JSON.pretty_generate(settings)}\n")
+      raise Error, "#{@path} changed while this ran. Nothing was changed; run it again" unless content == before
+
+      File.rename(temporary, target)
+    ensure
+      FileUtils.rm_f(temporary) if temporary
+    end
+
+    # A new file with the mode of settings.json, whose `env` often holds tokens.
+    def create(file, text)
+      File.open(file, File::WRONLY | File::CREAT | File::EXCL, 0o600) do |io|
+        io.chmod(File.stat(@path).mode & 0o777) if File.exist?(@path)
+        io.write(text)
+      end
+    end
+
+    def removing_on_failure(*files)
+      done = false
+      yield
+      done = true
+    ensure
+      FileUtils.rm_f(files.compact) unless done
+    end
+
+    def saved(infix)
+      directory, name = File.split(@path)
+      return [] unless Dir.exist?(directory)
+
+      Dir.children(directory).select { |file| file.start_with?("#{name}#{infix}") }.map { |file| File.join(directory, file) }
     end
   end
 
@@ -309,10 +456,25 @@ module UnloadUnused
   class CLI
     # @param arguments [Array<String>]
     # @param output [IO]
+    # @param errors [IO]
+    # @return [Integer] exit status: 0 done, 1 stopped, 64 a wrong command line
+    def self.start(arguments, output: $stdout, errors: $stderr)
+      new(arguments, output: output).run
+    rescue OptionParser::ParseError => e
+      errors.puts "unload_unused.rb: #{e.message} (see --help)"
+      64
+    rescue Error, SystemCallError => e
+      errors.puts "unload_unused.rb: #{e.message}"
+      1
+    end
+
+    # @param arguments [Array<String>]
+    # @param output [IO]
     def initialize(arguments, output: $stdout)
       @output = output
       @options = { claude_dir: ENV.fetch("CLAUDE_CONFIG_DIR", File.expand_path("~/.claude")), keep: [], instructions: [], grace_days: 14 }
-      parser.parse!(arguments.dup)
+      extra = parser.parse(arguments)
+      raise OptionParser::NeedlessArgument, extra.first if extra.any?
     end
 
     # @return [Integer] exit status
@@ -326,8 +488,9 @@ module UnloadUnused
       if @options[:dry_run] || unloaded.empty?
         @output.puts "\nNothing changed#{' (dry run)' if @options[:dry_run]}."
       else
+        backup = settings.unload(unloaded)
         @output.puts "\nUnloaded #{unloaded.size} items in #{settings.path}",
-                     "Backup: #{settings.unload(unloaded)}",
+                     backup ? "Backup: #{backup}" : "No backup: there was no settings.json before.",
                      "Takes effect in new sessions. Undo with --restore-backup."
       end
       0
@@ -345,21 +508,38 @@ module UnloadUnused
           @options[:grace_days] = days
         end
         opts.on("--claude-dir DIR", "Claude Code directory (default ~/.claude)") { |dir| @options[:claude_dir] = dir }
-        opts.on("--restore-backup", "Put back the settings.json saved by the last run") { @options[:restore_backup] = true }
+        opts.on("--restore-backup", "Undo the last run, keeping every later edit") { @options[:restore_backup] = true }
       end
     end
 
     def classify(settings)
       claude_dir = @options[:claude_dir]
+      missing = @options[:instructions].find { |file| !File.exist?(file) }
+      raise Error, "no such file: #{missing}" if missing
+
       keep_file = File.join(claude_dir, "unload-unused.keep")
       kept = @options[:keep] + (File.exist?(keep_file) ? File.readlines(keep_file, chomp: true).grep(/\A[^#\s]/) : [])
       instructions = [File.join(claude_dir, "CLAUDE.md"), File.expand_path("~/.agents/AGENTS.md")] + @options[:instructions]
-      Classifier.new(Inventory.new(claude_dir, settings.read), Usage.scan(File.join(claude_dir, "projects")),
+      Classifier.new(Inventory.new(claude_dir, settings.read), evidence,
                      Protection.new(instructions, kept), grace_days: @options[:grace_days]).verdicts
     end
 
+    # @return [Usage]
+    # @raise [Error] when no use is recorded: that shows nothing about what is unused
+    def evidence
+      usage = Usage.scan(projects_dir)
+      return usage unless usage.empty?
+
+      raise Error, "the #{Usage.transcripts(projects_dir).size} transcripts under #{projects_dir} record no use of anything, " \
+                   "which does not show what is unused. Nothing changed"
+    end
+
+    def projects_dir
+      File.join(@options[:claude_dir], "projects")
+    end
+
     def report(verdicts)
-      transcripts = Dir.glob(File.join(@options[:claude_dir], "projects", "**", "*.jsonl"))
+      transcripts = Usage.transcripts(projects_dir)
       since = transcripts.filter_map { |file| modified_at(file) }.min&.strftime("%Y-%m-%d") || "never"
       @output.puts "Evidence: #{transcripts.size} transcripts, oldest #{since}. Older use is invisible."
       verdicts.group_by { |verdict| [verdict.unload ? "UNLOAD" : "KEEP", verdict.kind] }.sort.reverse_each do |(action, kind), group|
@@ -376,11 +556,24 @@ module UnloadUnused
     end
 
     def restore(settings)
-      backup = settings.restore_backup
-      @output.puts(backup ? "Restored #{settings.path} from #{backup}" : "No backup found beside #{settings.path}")
-      backup ? 0 : 1
+      record = settings.last_run
+      return nothing_to_undo(settings) unless record
+
+      entries = @options[:dry_run] ? settings.undoable(record) : settings.undo(record)
+      entries.each do |key, id, value|
+        @output.puts format("  %-55<id>s %<value>s", id: id, value: value.nil? ? "no entry in #{key}" : "#{key}: #{value.inspect}")
+      end
+      @output.puts "#{@options[:dry_run] ? 'Would put back' : 'Put back'} #{entries.size} entries in #{settings.path}, from #{record}"
+      0
+    end
+
+    def nothing_to_undo(settings)
+      backup = settings.last_backup
+      @output.puts "No run to undo beside #{settings.path}"
+      @output.puts "The last saved copy of the whole file is #{backup}" if backup
+      1
     end
   end
 end
 
-exit UnloadUnused::CLI.new(ARGV).run if $PROGRAM_NAME == __FILE__
+exit UnloadUnused::CLI.start(ARGV) if $PROGRAM_NAME == __FILE__
