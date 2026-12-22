@@ -249,7 +249,7 @@ module Integration
       ]
     },
     "hooks" => {
-      "Claude Code runs the profile's script, beside what the user set" => [
+      "Claude Code runs the profile's script, beside the user's own hook and settings" => [
         ["lib/dot/agent/hooks/target.rb", 'File.join(paths.claude, "settings.json")', 'File.join(paths.claude, "hooks.json")'],
         ["lib/dot/agent/hooks/settings_file.rb", "document = Document.parse(before, label)", "document = Document.parse(nil, label)"],
         ["lib/dot/agent/hooks/scripts.rb", 'File.join(profile, handler["script"])', 'handler["script"]']
@@ -272,7 +272,7 @@ module Integration
       "a second run changes nothing" => [
         ["lib/dot/agent/hooks/settings_file.rb", "return if document == Document.parse(before, label)", "return if document == Document.parse(before, label) && !claim"]
       ],
-      "dropped from the configuration, it is gone from every agent" => [
+      "dropped from the configuration, it is gone from every agent, and the user's own hook is not" => [
         ["lib/dot/agent/hooks/settings_file.rb", "document.remove(entry)\n", "\n"],
         ["lib/dot/agent/hooks/plugin_file.rb", "text ? replace(before, text) : delete(before)", "replace(before, text) if text"]
       ]
@@ -287,6 +287,10 @@ module Integration
       ],
       "every file and link dota installed is gone" => [
         ["lib/dot/agent/removal.rb", "Eraser.new(plan:, paths:, reporter:).call", ""]
+      ],
+      "every hook dota added is gone, and the user's own is still there" => [
+        ["lib/dot/agent/removal.rb", "          plan.hooks.remove\n", ""],
+        ["lib/dot/agent/removal.rb", "          plan.hooks.remove\n", "          plan.hooks.remove\n          File.write(File.join(paths.claude, \"settings.json\"), \"{}\")\n"]
       ],
       "the profile is gone" => [
         ["lib/dot/agent/removal/profile.rb", "          erase\n          reporter.ok(\"removed the profile", "          File.rename(doomed, path)\n          reporter.ok(\"removed the profile"]

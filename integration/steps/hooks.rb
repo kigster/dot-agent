@@ -15,14 +15,16 @@ Integration::Journey.step "hooks puts a hook into every agent, and takes it out 
   configuration["agents"] += %w[claude codex grok amp opencode pi].map { { "name" => it } }
   handler = { "type" => "command", "timeout" => 5 }
   hooks = ->(handler) { { "PreToolUse" => [{ "matcher" => "Bash", "hooks" => [handler] }] } }
-  desk.write(file, YAML.dump(configuration.merge("hooks" => hooks[handler.merge("script" => "src/hooks/guard.sh")])))
+  with = YAML.dump(configuration.merge("hooks" => hooks[handler.merge("script" => "src/hooks/guard.sh")]))
+  desk.write(file, with)
   theirs = JSON.parse(desk.read(settings))
   before = desk.read(settings)
 
   desk.dota("hooks", "--typescript")
 
   installed = hooks[handler.merge("command" => script)]
-  expect "Claude Code runs the profile's script, beside what the user set", JSON.parse(desk.read(settings)) == theirs.merge("hooks" => installed)
+  beside = theirs.merge("hooks" => { "PreToolUse" => theirs["hooks"]["PreToolUse"] + installed["PreToolUse"] })
+  expect "Claude Code runs the profile's script, beside the user's own hook and settings", JSON.parse(desk.read(settings)) == beside
   saved = Dir.children(desk.path(".claude")).grep(/\Asettings\.json\.backup\.on\./)
   expect "the settings that were there are saved beside them, once", saved.map { desk.read(".claude/#{it}") } == [before]
   desk.moved(settings, ".claude/#{saved.first}")
@@ -37,9 +39,13 @@ Integration::Journey.step "hooks puts a hook into every agent, and takes it out 
   expect "a second run changes nothing", changes.empty?, because: changes.join(", ")
 
   desk.write(file, without)
-  FileUtils.rm(script)
   desk.dota("hooks", "--typescript")
-  expect("dropped from the configuration, it is gone from every agent",
+  expect("dropped from the configuration, it is gone from every agent, and the user's own hook is not",
          JSON.parse(desk.read(settings)) == theirs && [".codex/hooks.json", *plugins].none? { File.exist?(desk.path(it)) })
-  desk.keep(settings)
+
+  # Back again, and on the remote, for `local remove` to take out.
+  desk.write(file, with)
+  desk.dota("hooks", "--typescript")
+  desk.dota("local", "commit", "-m", "Guard the shell")
+  desk.dota("local", "push")
 end

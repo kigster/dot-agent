@@ -7,7 +7,8 @@ module Dot
     class Hooks
       # A file hooks go into. {SettingsFile} shares one with other programs;
       # {PluginFile} owns a whole one. Both plan a {Change} and write nothing
-      # until it is carried out.
+      # until it is carried out, and both say what is still dota's: `installed`,
+      # and `edited` for what is not any more.
       class Destination
         # @param path [String]
         # @param claim [Claim] what the record says dota added there

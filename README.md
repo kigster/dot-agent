@@ -142,7 +142,7 @@ We strongly recommend that you run `dota concept mermaid` or `dota concept show`
 | `dota local push`                        | Push the profile's commits to `origin`. Alias `p`            |
 | `dota local pull`                        | Fast-forward the profile to `origin`; stops when it has local changes |
 | `dota local clone REPO`                  | Clone your private profile repository into the profile directory. Alias `l` |
-| `dota local remove`                      | Remove what `dota` installed on this machine, its links and the local profile. Alias `r` |
+| `dota local remove`                      | Remove what `dota` installed on this machine, its links, its hooks and the local profile. Alias `r` |
 | `dota install`                           | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
 | `dota refresh`                           | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers |
 | `dota list`                              | Show every source, how it is narrowed, and what it installed |

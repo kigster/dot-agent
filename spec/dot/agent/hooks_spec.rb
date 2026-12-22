@@ -92,6 +92,8 @@ RSpec.describe Dot::Agent::Hooks do
       write(settings, JSON.generate(edited))
     end
 
+    it("is not what a removal takes") { expect([hooks.installed, hooks.edited]).to eq([[], ["~/.claude/settings.json: PreToolUse(Bash) guard"]]) }
+
     it "is not added a second time" do
       install
       expect(json(settings)).to eq(edited)
@@ -444,6 +446,8 @@ RSpec.describe Dot::Agent::Hooks do
 
       it("is not replaced") { expect { install(configuration: changed, typescript: true) }.not_to(change { File.read(pi_file) }) }
       it("is not removed") { expect { hooks.remove }.not_to(change { File.read(pi_file) }) }
+
+      it { expect([hooks.installed, hooks.edited]).to eq([[], ["~/.pi/agent/extensions/dota-hooks.ts"]]) }
 
       it "is still known to be edited on the run after" do
         2.times { install(configuration: changed, typescript: true) }

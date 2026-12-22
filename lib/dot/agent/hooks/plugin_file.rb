@@ -23,6 +23,12 @@ module Dot
                      write: -> { text ? replace(before, text) : delete(before) })
         end
 
+        # @return [Array<String>] the file, when it is still as dota generated it
+        def installed = content.then { it && own?(it) ? [label] : [] }
+
+        # @return [Array<String>] the file, when somebody changed it
+        def edited = content.then { it && !own?(it) ? [label] : [] }
+
         private
 
         # @param texts [Array<String, nil>]
