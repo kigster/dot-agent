@@ -27,7 +27,7 @@
 - A part (`skills/`, `plugins/`) with no rows yet is listed without a warning.
 - A skill or plugin it does not list gets one bold yellow warning with its source, is installed, and is added.
 - Installed skills that are not what it lists are named once, at the end, with `dota refresh` and `dota install --overwrite`. What comes with the gem, the profile or a source's command is named apart, since `refresh` does not change it. `install` also gives the number of updates that `refresh` would bring.
-- A source or skill dropped from the configuration loses its rows. A source this machine could not fetch keeps them, and so does an item that this machine's gem or command does not have, since another's may. A run narrowed by `--skills` and the like changes only the rows of the parts it covers.
+- A source or skill dropped from the configuration loses its rows. A source this machine could not fetch, or that printed a ✗, keeps them, and so does an item that this machine's gem or command does not have, since another's may. A run narrowed by `--skills` and the like changes only the rows of the parts it covers.
 - It is written once, after everything was copied. `--dry-run` writes nothing, and says that it would change.
 - `install` offers to commit it, with the rest of the profile.
 

@@ -45,7 +45,7 @@ module Dot
         end
 
         # @return [Hash{String => Symbol}] what became of each skill and plugin, `skills/tidy` => `:new`,
-        #   `:same`, `:updated`, `:replaced`, `:kept`, or one of {SKIPPED}
+        #   `:same`, `:gone` (its source failed), `:updated`, `:replaced`, `:kept`, or one of {SKIPPED}
         attr_reader :outcomes
 
         # @param entry [Entry, Bundle, Instructions]
@@ -345,7 +345,11 @@ module Dot
               write_file(entry, target)
             end
           end
-          entry.directory? ? entry.items.each { note(entry, it, :new) } : outcomes[entry.label] = :updated
+          if entry.directory?
+            entry.items.each { note(entry, it, gone?(entry, it) ? :gone : :new) }
+          else
+            outcomes[entry.label] = :updated
+          end
           reporter.ok("#{entry.label} #{dim("<- #{entry.origin}")}")
           Summary.zero.with(copied: 1)
         end

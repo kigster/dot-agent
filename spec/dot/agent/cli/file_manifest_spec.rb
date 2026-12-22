@@ -546,6 +546,31 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
     end
   end
 
+  # The pull works, and leaves the source with nothing to install: its link in the work directory leads nowhere.
+  describe "a source that printed a ✗" do
+    before do
+      dota("install")
+      FileUtils.rm_rf(File.join(upstream, "skills/tidy"))
+      File.write(File.join(upstream, "README.md"), "empty\n")
+      HermeticGit.commit_all(upstream, "Drop everything")
+    end
+
+    %w[install refresh].each do |command|
+      it "keeps its rows, and what it installed, on #{command}", :aggregate_failures do
+        expect { dota(command) }.not_to(change { File.read(manifest) })
+        expect(last_command_started).to have_exit_status(1)
+        expect(last_command_started.stderr).to include("the #{command} is incomplete: sources: up")
+        expect(installed("tidy")).to eq("first")
+      end
+    end
+
+    it "keeps its rows when --overwrite replaces the whole folder" do
+      FileUtils.rm_rf(File.join(home, ".agents/skills"))
+      FileUtils.ln_s(upstream, File.join(home, ".agents/skills"))
+      expect { dota("install --overwrite") }.not_to(change { File.read(manifest) })
+    end
+  end
+
   # Both stay in the configuration: a filter moves the skill from one to the other.
   describe "a skill that moves between two sources" do
     let(:replacement) { expand_path("replacement") }

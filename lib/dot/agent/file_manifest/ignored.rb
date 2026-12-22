@@ -18,7 +18,8 @@ module Dot
         # @return [Array<String>] the paths of the ignored files in them, spelled as in {Row#path}
         def in(entries)
           entries.select { it.present? && it.directory? }.flat_map do |entry|
-            entry.items.flat_map { of("#{entry.label}/#{File.basename(it)}", it) }
+            # A source that failed can leave a link that leads nowhere.
+            entry.items.select { File.exist?(it) }.flat_map { of("#{entry.label}/#{File.basename(it)}", it) }
           end
         end
 

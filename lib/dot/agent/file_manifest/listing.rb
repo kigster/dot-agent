@@ -108,6 +108,8 @@ module Dot
         # @return [Array<Row>]
         def rows_for(key, outcome)
           known = listed.fetch(key, [])
+          return one_per_path(known) if outcome == :gone
+
           # Two rows for a path are two machines' versions, merged by git: one of them has to be chosen, and whole.
           return known if known.any? && !WRITTEN.include?(outcome) && known.uniq(&:path).size == known.size
           return one_per_path(known) unless known.any? ? readable?(key) : listable?(key)
