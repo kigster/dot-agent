@@ -163,7 +163,18 @@ h1, h2 {
 }
 
 h1 { font-size: clamp(2.5rem, 7vw, 4rem); }
-h2 { margin-block: 3rem 1rem; font-size: 1.875rem; }
+
+/* The headings of `dota concept show`, yellow capitals. Yellow needs a dark band to be readable on a light page. */
+h2 {
+  width: fit-content;
+  margin-block: 3rem 1.25rem;
+  padding: 0.375rem 0.875rem;
+  background: #1d3136;
+  color: #ffd91a;
+  font-size: 1.875rem;
+  text-transform: uppercase;
+}
+
 header p { max-width: 65ch; margin-block: 0.75rem 0; color: var(--quiet); }
 code, pre { font: 0.9375rem/1.5 ui-monospace, monospace; }
 

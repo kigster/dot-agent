@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
+require_relative "../../../support/wcag_contrast"
+
 RSpec.describe Dot::Agent::Concept::Page do
+  include WcagContrast
+
   subject(:html) { described_class.new(template: paths.concept_page, flowcharts:).html }
 
   let(:paths) { Dot::Agent::Paths.default(env: {}, home: "/home/alan") }
@@ -47,6 +51,15 @@ RSpec.describe Dot::Agent::Concept::Page do
 
     it { expect(font).to start_with("wOF2") }
     it("comes with its licence") { is_expected.to include("SIL OPEN FONT LICENSE Version 1.1", "The Barlow Project Authors") }
+  end
+
+  describe "the chart headings" do
+    let(:rule) { html[/^h2 \{(.*?)^\}/m, 1] }
+    let(:colors) { rule.scan(/^  (?:background|color): (#\h{6});$/).flatten }
+
+    it("are capitals, by style alone") { expect(rule).to include("text-transform: uppercase;") }
+    it("are yellow on a dark band that needs no theme") { expect(colors).to eq(["#1d3136", "#ffd91a"]) }
+    it("meet WCAG AA") { expect(contrast(*colors)).to be >= 4.5 }
   end
 
   describe "the kinds of boxes" do
