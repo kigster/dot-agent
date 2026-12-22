@@ -15,6 +15,13 @@ module Dot
     # @example
     #   MaskedStream.new($stderr).puts("https://alan:secret@host/x") # prints https://***@host/x
     class MaskedStream < SimpleDelegator
+      # What it does not offer, though the stream it wraps does: `putc` writes
+      # one character at a time and `pwrite` past the stream's buffer, so
+      # neither shows a URL whole.
+      #
+      # @return [Array<Symbol>]
+      WITHHELD = %i[putc pwrite].freeze
+
       # @param stream [IO]
       # @param addresses [Array<String>] addresses to mask wherever they are quoted, however they are typed
       def initialize(stream, addresses: [])
@@ -66,6 +73,20 @@ module Dot
         write(format(template, *values))
         nil
       end
+
+      # @param name [Symbol]
+      # @return [Object] what the wrapped stream answers
+      # @raise [NoMethodError] for what is {WITHHELD}
+      def method_missing(name, ...)
+        raise NoMethodError, "#{self.class} does not offer #{name}, which would print unmasked" if WITHHELD.include?(name)
+
+        super
+      end
+
+      # @param name [Symbol]
+      # @param include_private [Boolean]
+      # @return [Boolean]
+      def respond_to_missing?(name, include_private) = !WITHHELD.include?(name) && super
 
       private
 

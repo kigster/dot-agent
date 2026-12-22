@@ -23,10 +23,19 @@ module Dot
         private
 
         # @param env [Hash{String => String}]
+        # @param profile [String, nil] `--profile`, or the DIRECTORY of `local generate`, as typed
         # @return [Paths] where this run reads and writes
+        # @raise [UsageError] when profile reads as an address; it is not repeated, since it may hold a password
         def paths(env: ENV, profile: nil)
           base = Paths.default(env:)
-          profile ? base.with(profile: File.expand_path(profile)) : base
+          return base unless profile
+
+          if Checkout.address?(profile)
+            raise UsageError, "--profile (or DIRECTORY) names a directory on this machine, and this reads as an address, " \
+                              "so it is not repeated here. Pass a path; one with a `:` and an `@` in it starts with /, ./, ../ or ~/"
+          end
+
+          base.with(profile: File.expand_path(profile))
         end
 
         # @return [Reporter] progress lines on this command's error stream

@@ -49,12 +49,30 @@ module Dot
       # @param document [Object]
       # @return [Array<String>] one line per violation
       def violations(document)
+        found = beyond_json(document)
+        return found if found.any?
+
         found = schemer.validate(document).map { "#{it["data_pointer"].then { |at| at.empty? ? "/" : at }} #{it["type"]}" }
         found << "/sources duplicate-name" if found.empty? && duplicate_names?(document)
         found
       end
 
       private
+
+      # YAML writes `.inf`, `-.inf` and `.nan`; JSON has no such numbers, and
+      # the schema library raises FloatDomainError on one instead of refusing it.
+      #
+      # @param node [Object] a document, or a part of it
+      # @param pointer [String] where node sits, as a JSON pointer
+      # @return [Array<String>] one line per number JSON cannot express
+      def beyond_json(node, pointer = "")
+        case node
+        when Hash then node.flat_map { |key, value| beyond_json(value, "#{pointer}/#{key.to_s.gsub("~", "~0").gsub("/", "~1")}") }
+        when Array then node.each_with_index.flat_map { |value, index| beyond_json(value, "#{pointer}/#{index}") }
+        when Float then node.finite? ? [] : ["#{pointer.sub(/\A\z/, "/")} #{node} is not a JSON number"]
+        else []
+        end
+      end
 
       # JSON Schema's uniqueItems compares whole entries, and two entries with
       # one name and different repositories are still one staging directory.

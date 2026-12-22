@@ -84,6 +84,27 @@ RSpec.describe Dot::Agent::ConfigurationSchema do
     end
   end
 
+  # YAML has them and JSON does not. The library raises FloatDomainError on
+  # one where the schema says "integer", which a schema of our own shows.
+  describe "a number JSON cannot express" do
+    let(:schema_path) { File.join(tmp, "schema.json") }
+
+    before { File.write(schema_path, '{ "additionalProperties": { "items": { "properties": { "a/b": { "type": "integer" } } } } }') }
+
+    { ".inf" => "Infinity", "-.inf" => "-Infinity", ".nan" => "NaN" }.each do |yaml, name|
+      it "is a violation at its place: #{yaml}" do
+        File.write(config_path, "hooks:\n  - a/b: 3\n  - a/b: #{yaml}\n")
+        expect(schema.errors(config_path)).to eq(["/hooks/1/a~1b #{name} is not a JSON number"])
+      end
+    end
+  end
+
+  describe "a file with such a number, against the real schema" do
+    before { File.write(config_path, "sources:\n  - name: up\n    type: skills\n    repo: .inf\n") }
+
+    it { expect { schema.check!(config_path) }.to raise_error(Dot::Agent::ConfigError, %r{/sources/0/repo Infinity is not a JSON number}) }
+  end
+
   describe "#check!" do
     subject(:check) { schema.check!(config_path) }
 
