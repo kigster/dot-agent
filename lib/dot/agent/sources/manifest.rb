@@ -19,7 +19,7 @@ module Dot
           data = File.file?(file) ? JSON.parse(File.read(file)) : {}
           raise ConfigError, damaged(file) unless well_formed?(data)
 
-          new(file, data.merge(%w[paths fingerprints].to_h { [it, respelled(data.fetch(it, {}))] }))
+          new(file, data.merge(%w[paths fingerprints intended].to_h { [it, respelled(data.fetch(it, {}))] }))
         rescue JSON::ParserError
           raise ConfigError, damaged(file)
         end
@@ -46,11 +46,11 @@ module Dot
         # @return [Boolean] an object whose three sections are each an object of strings or booleans
         def self.well_formed?(data)
           data.is_a?(Hash) && SECTIONS.all? { data.fetch(it, {}).is_a?(Hash) } &&
-            data.fetch("paths", {}).values.all?(String) && data.fetch("fingerprints", {}).values.all?(String)
+            data.fetch("paths", {}).values.all?(String) && %w[fingerprints intended].all? { data.fetch(it, {}).values.all?(String) }
         end
 
         # @return [Array<String>] the sections a manifest may hold
-        SECTIONS = %w[paths fingerprints checkouts].freeze
+        SECTIONS = %w[paths fingerprints intended checkouts].freeze
 
         # @param file [String] where {#save} writes
         # @param data [Hash] the parsed manifest
@@ -72,18 +72,32 @@ module Dot
         def record(dest, owner)
           (data["paths"] ||= {})[dest] = owner
           (data["fingerprints"] ||= {})[dest] = SafePath.fingerprint(dest)
+          data["intended"]&.delete(dest)
         end
 
-        # Whether `dest` is still exactly what this installer put there, and so
-        # is its to replace or remove.
+        # Saved before dest is written: a run killed after that and before
+        # {#record} would leave a copy that reads as edited.
+        #
+        # @param dest [String]
+        # @param owner [String]
+        # @param fingerprint [String] what dest is about to hold
+        # @return [void]
+        def intend(dest, owner, fingerprint)
+          (data["paths"] ||= {})[dest] = owner
+          (data["intended"] ||= {})[dest] = fingerprint
+          save
+        end
+
+        # Whether `dest` is still exactly what this installer put there, or was
+        # putting there when it was killed, and so is its to replace or remove.
         #
         # @param dest [String]
         # @return [Boolean]
         def unchanged?(dest)
-          recorded = data.dig("fingerprints", dest)
-          return false unless owner(dest) && recorded
+          recorded = %w[fingerprints intended].filter_map { data.dig(it, dest) }
+          return false unless owner(dest) && recorded.any?
 
-          recorded == SafePath.fingerprint(dest)
+          recorded.include?(SafePath.fingerprint(dest))
         end
 
         # @return [Hash{String => Boolean}] source name => whether this installer made its staging directory
@@ -112,6 +126,7 @@ module Dot
         def forget(dest)
           data["paths"]&.delete(dest)
           data["fingerprints"]&.delete(dest)
+          data["intended"]&.delete(dest)
         end
 
         # @return [Hash{String => Integer}] owner => how many paths it holds

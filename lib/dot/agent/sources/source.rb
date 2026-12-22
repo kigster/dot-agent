@@ -40,8 +40,10 @@ module Dot
       #   @return [Array<String>, nil] the only agents it is for
       # @!attribute [r] exclude_agents
       #   @return [Array<String>, nil] the agents it is not for
+      # @!attribute [r] clock
+      #   @return [FilterClock] the time its filters have left
       Source = Data.define(:name, :type, :repo, :local, :bundled, :path, :install, :adopt,
-                           :skill_filters, :plugin_filters, :agents, :exclude_agents) do
+                           :skill_filters, :plugin_filters, :agents, :exclude_agents, :clock) do
         # @param hash [Hash] the raw YAML entry
         # @return [Source]
         # @raise [ConfigError] when the entry says something the installer will not guess past
@@ -103,12 +105,13 @@ module Dot
         # @param kind [String] "skills" or "plugins"
         # @param installed_name [String]
         # @return [Boolean]
+        # @raise [Regexp::TimeoutError] when one match, or all of them together, take too long
         def wants?(kind, installed_name)
           rules = filters_for(kind)
           return true if rules.empty?
 
           verdict = rules.first.first != :include
-          rules.each { |mode, re| verdict = (mode == :include) if re.match?(installed_name) }
+          rules.each { |mode, re| verdict = (mode == :include) if clock.time { re.match?(installed_name) } }
           verdict
         end
 

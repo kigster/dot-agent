@@ -42,6 +42,7 @@ module Dot
           return report_missing(checkout) unless checkout.content?
           return unless contained?(checkout)
 
+          report_empty(checkout) unless holds_anything?(checkout)
           case source.type
           when "skills" then place_skills(checkout)
           when "plugin" then bundles.copy(checkout.content_dir, source.name, source)
@@ -49,6 +50,10 @@ module Dot
           when "command" then place_command(checkout)
           end
           source.name
+        rescue Regexp::TimeoutError
+          reporter.bad("#{checkout.source.name}: a filter took too long to match (#{checkout.source.filter_summaries.join("; ")}); " \
+                       "write a simpler one. What the source installed before stays")
+          nil
         end
 
         private
@@ -93,9 +98,37 @@ module Dot
         # @return [void]
         def place_skills(checkout)
           source = checkout.source
-          found = fanout.find(checkout.content_dir)
-          reporter.note("#{source.name}: no SKILL.md found anywhere under #{source.local || source.path || "."}") if found.empty?
-          fanout.link(source, found)
+          fanout.link(source, fanout.find(checkout.content_dir))
+        end
+
+        # Asked before any filter: a source whose filters leave nothing was
+        # asked for that, and one that holds nothing was not.
+        #
+        # @param checkout [Checkout]
+        # @return [Boolean] whether there is a skill or a plugin in it
+        def holds_anything?(checkout)
+          case checkout.source.type
+          when "skills" then fanout.find(checkout.content_dir).any?
+          when "plugin" then (Dir.children(checkout.content_dir) - %w[.git .gitkeep .DS_Store]).any?
+          when "plugins" then bundles.found(checkout.content_dir).any?
+          else fanout.find(checkout.skills_root).any? || bundles.found(checkout.plugins_root).any?
+          end
+        end
+
+        # What it installed before stays in ~/.agents until the profile is put
+        # right. A `local:` folder nobody has put anything in yet is no
+        # mistake: the profile starts with empty ones, and every shipped
+        # configuration names them. Hidden files in it do not count: a
+        # `.gitkeep`, or what Finder leaves.
+        #
+        # @param checkout [Checkout]
+        # @return [void]
+        def report_empty(checkout)
+          source = checkout.source
+          return reporter.note("#{source.name}: #{source.local} is empty") if source.local && Dir.children(checkout.content_dir).all? { it.start_with?(".") }
+
+          what = { "skills" => "no SKILL.md found", "plugin" => "nothing found", "plugins" => "no plugin found" }.fetch(source.type, "no skill or plugin found")
+          reporter.bad("#{source.name}: #{what} anywhere under #{source.local || source.path || "."}")
         end
 
         # What a command wrote, adopted. The command has already run by the

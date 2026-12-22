@@ -32,10 +32,11 @@ module Dot
         def directory? = File.directory?(source)
 
         # The independent items inside, each of which may already be installed
-        # on its own: a skill, a command, a bundle.
+        # on its own: a skill, a command, a bundle. A name dota was working
+        # under when a run was killed is none of them.
         #
         # @return [Array<String>] absolute paths, sorted
-        def items = (Dir.children(source) - [".gitkeep"]).sort.map { File.join(source, it) }
+        def items = (Dir.children(source) - [".gitkeep"]).grep_v(Leftovers::NAME).sort.map { File.join(source, it) }
 
         # @return [String] where it comes from, for the line that reports the copy
         def origin = source

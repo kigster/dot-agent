@@ -53,6 +53,14 @@ RSpec.describe Dot::Agent::CLI::Refresh, type: :aruba do
     it { is_expected.to match(%r{^\.agents/AGENTS\.md,file,\h{64},$}) }
   end
 
+  describe "when a source cannot be fetched" do
+    let(:configuration) { "sources:\n  - name: broken\n    type: skills\n    repo: /no/such/repository\n" }
+
+    it { is_expected.to have_exit_status(1) }
+    it { expect(command.stderr).to include("dota: the refresh is incomplete: sources: broken") }
+    it { expect(File).to be_symlink(File.join(home, ".claude", "CLAUDE.md")) }
+  end
+
   # A refresh before the first install made AGENTS.md: the skills still
   # refresh and link, the instructions wait.
   describe "when no install has made AGENTS.md yet" do
