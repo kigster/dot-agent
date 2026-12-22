@@ -30,10 +30,14 @@ const listed = (some) => some.map(({ path }) => place(site + path));
 const bar = (page) => page.document.querySelector("header:has(nav)") ?? page.document.querySelector("nav");
 const linksIn = (page) => [...bar(page).querySelectorAll("a[href]")].filter((link) => link.getAttribute("href") !== "#main");
 
-// What a page hides, or scrolls inside itself, to look as if it fits. Code may scroll sideways.
+// What a page hides, or scrolls inside itself, to look as if it fits. Code may scroll sideways, and
+// text for screen readers only is clipped to a pixel on purpose.
 const hiding = (page) =>
   [...page.document.querySelectorAll("html, body, main, main *")].filter((element) => {
-    const { overflowY } = page.getComputedStyle(element);
+    if (element.clientWidth <= 1 && element.clientHeight <= 1) return false;
+
+    const { overflowY, position } = page.getComputedStyle(element);
+    if (position === "fixed" && element.getBoundingClientRect().bottom > page.innerHeight + 1) return true;
     if (overflowY === "visible") return false;
     return !element.closest("main") || element.localName === "main" || element.scrollHeight > element.clientHeight + 1;
   });
@@ -41,7 +45,11 @@ const hiding = (page) =>
 const isFixed = (page, element) =>
   element !== null && (page.getComputedStyle(element).position === "fixed" || isFixed(page, element.parentElement));
 
-const fades = (rules) => [...rules].some((rule) => rule.constructor.name === "CSSViewTransitionRule" || (rule.cssRules && fades(rule.cssRules)));
+const fades = (rules) =>
+  [...rules].some((rule) => {
+    const inner = rule.cssRules ?? rule.styleSheet?.cssRules;
+    return rule.constructor.name === "CSSViewTransitionRule" || (inner !== undefined && fades(inner));
+  });
 
 describe("pages", () => {
   before(() => {
@@ -86,14 +94,20 @@ describe("pages", () => {
       cy.visit(path);
       cy.window().then((page) => {
         const menus = [...page.document.querySelectorAll("nav details")];
+        const items = [...page.document.querySelectorAll("nav a, nav summary, nav button")];
+        const seen = new Set();
+
         [null, ...menus].forEach((open) => {
           menus.forEach((menu) => (menu.open = menu === open));
-          const outside = [...page.document.querySelectorAll("nav a, nav summary, nav button")].filter((element) => {
-            const { left, right, width } = element.getBoundingClientRect();
-            return width > 0 && (left < 0 || right > phone[0]);
+          const shown = items.filter((item) => item.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+          shown.forEach((item) => seen.add(item));
+          const outside = shown.filter((item) => {
+            const { left, right, top, bottom } = item.getBoundingClientRect();
+            return left < 0 || right > phone[0] || top < 0 || bottom > phone[1];
           });
-          expect(outside.map((element) => element.textContent.trim()), "nav items off the screen").to.be.empty;
+          expect(outside.map((item) => item.textContent.trim()), "nav items off the screen").to.be.empty;
         });
+        expect(items.filter((item) => !seen.has(item)).map((item) => item.textContent.trim()), "nav items nobody can open").to.be.empty;
       });
     });
 

@@ -14,6 +14,7 @@
 /* min-height, never height: a page grows when a reader enlarges the type. */
 body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* so that a long line of code cannot widen the page */
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
@@ -32,6 +33,7 @@ main {
 
 h1 { margin: 0 0 1rem; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.05; text-wrap: balance; }
 p { max-width: 65ch; margin: 0; }
+pre { overflow-x: auto; }
 
 .skip-link { position: fixed; left: -999px; z-index: 2; }
 .skip-link:focus { left: 1rem; top: 0.5rem; padding: 0.25rem 0.75rem; background: var(--accent); color: var(--on-accent); }
