@@ -30,6 +30,8 @@ const PLAIN_TEXT_IS_CONTEXT = ["SessionStart", "UserPromptSubmit"]
 const DEFAULT_TIMEOUT: Record<string, number> = { UserPromptSubmit: 30, SessionEnd: 1.5 }
 /** Milliseconds to wait for output that a program the hook left running keeps open. */
 const LINGER = 1000
+/** The longest delay a timer takes; anything above it fires at once. */
+const LONGEST = 2 ** 31 - 1
 
 /** Claude Code's rule: letters, digits, `_`, `-`, spaces, `,` and `|` name exact values; anything else is a regular expression. */
 function matches(matcher: string, subjects: string[]): boolean {
@@ -85,7 +87,7 @@ function run(handler: Handler, event: string, input: string, cwd: string): Promi
         // It ended by itself in the meantime.
       }
       linger()
-    }, seconds * 1000)
+    }, Math.min(seconds * 1000, LONGEST))
     stdout.setEncoding("utf8").on("data", (text: string) => (finished.stdout += text))
     stderr.setEncoding("utf8").on("data", (text: string) => (finished.stderr += text))
     child.on("error", (error: Error) => {

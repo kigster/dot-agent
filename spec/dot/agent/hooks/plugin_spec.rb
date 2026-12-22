@@ -79,6 +79,15 @@ RSpec.shared_examples "a plugin that runs hooks around a shell call" do
     end
   end
 
+  # Past both validators, which refuse it: Node turns a longer delay into a millisecond.
+  describe "when a timeout is longer than a timer can be" do
+    let(:body) { "sleep 1; echo no >&2; exit 2" }
+
+    before { File.write(files[agent], File.read(files[agent]).sub(/("command": "[^\n]*hook\.sh")/, '\1, "timeout": 2200000')) }
+
+    it("waits for the hook") { expect(answer).to eq(blocked["no"]) }
+  end
+
   describe "when the hook rewrites the call to nonsense" do
     let(:body) { %(echo '{"hookSpecificOutput": {"updatedInput": "ls"}}') }
 

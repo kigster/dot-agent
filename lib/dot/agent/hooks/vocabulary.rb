@@ -24,6 +24,10 @@ module Dot
         # @return [Array<String>] every event a configuration may name
         EVENTS = (CLAUDE_EVENTS | CODEX_EVENTS).freeze
 
+        # @return [Integer] the longest `timeout`, in seconds. A larger one is milliseconds by mistake,
+        #   and agents that count in milliseconds overflow on it.
+        LONGEST = 86_400
+
         # @return [Array<String>] keys a matcher group may carry
         GROUP_KEYS = %w[matcher hooks].freeze
 

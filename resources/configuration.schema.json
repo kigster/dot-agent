@@ -611,7 +611,8 @@
         "timeout": {
           "type": "integer",
           "minimum": 1,
-          "description": "Seconds."
+          "maximum": 86400,
+          "description": "Seconds, at most a day."
         },
         "statusMessage": {
           "type": "string",

@@ -13,7 +13,7 @@ module Dot
           texts: ["a list of strings", -> { it.is_a?(Array) && it.all?(String) }],
           boolean: ["true or false", -> { [true, false].include?(it) }],
           count: ["a whole number, 0 or more", -> { whole?(it) && !it.negative? }],
-          seconds: ["a whole number of seconds, 1 or more", -> { whole?(it) && it >= 1 }],
+          seconds: ["a whole number of seconds from 1 to #{Vocabulary::LONGEST}, a day", -> { whole?(it) && it.between?(1, Vocabulary::LONGEST) }],
           shell: ["bash or powershell", -> { %w[bash powershell].include?(it) }],
           on_failure: ["continue or block", -> { %w[continue block].include?(it) }],
           headers: ["a mapping of strings", -> { it.is_a?(Hash) && it.keys.all?(String) && it.values.all?(String) }],
