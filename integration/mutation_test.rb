@@ -70,11 +70,11 @@ module Integration
     def verdict(mutation)
       transcript, status = Dir.mktmpdir("dot-agent-mutation") do |copy|
         copy_checkout(copy)
-        file = File.join(copy, mutation.file)
-        text = File.read(file)
-        next "#{mutation.file} does not say #{mutation.from.inspect} exactly once" unless text.scan(mutation.from).one?
+        stale = mutation.stale(copy)
+        next stale if stale
 
-        File.write(file, text.sub(mutation.from) { mutation.to })
+        file = File.join(copy, mutation.file)
+        File.write(file, File.read(file).sub(mutation.from) { mutation.to })
         test(copy)
       end
       return report(mutation, transcript) unless status

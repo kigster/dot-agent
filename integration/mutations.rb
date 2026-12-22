@@ -13,7 +13,20 @@ module Integration
   #   @return [String] what it says now, exactly once
   # @!attribute [r] to
   #   @return [String] what it says when broken
-  Mutation = Data.define(:step, :check, :file, :from, :to)
+  Mutation = Data.define(:step, :check, :file, :from, :to) do
+    # @param root [String] a checkout
+    # @return [String, nil] why this edit cannot be made there, and what to do; nil when it can
+    def stale(root)
+      target = File.join(root, file)
+      count = File.read(target).scan(from).size if File.file?(target)
+      return if count == 1
+
+      "#{count ? "#{file} says #{from.inspect} #{count} times, not once" : "#{file} is gone"}.\n" \
+        "integration/mutations.rb replaces that text with #{to.inspect}, to prove that this check of the integration test can fail:\n  " \
+        "#{step}: #{check}\n" \
+        "Your change is not wrong: update that entry to an edit that still breaks what the check looks at, then run `just integration-mutations`."
+    end
+  end
 
   # @return [String] the check that ends every step. It is one piece of code, so breaking it once is enough
   INVARIANT = "every file the user made is as they left it"
