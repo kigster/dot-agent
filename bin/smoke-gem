@@ -55,7 +55,7 @@ class SmokeGem
   # @return [Array<Array<String>>] each command's words
   def self.profile_commands(remote:, profile:)
     [
-      ["dota", "generate", remote, profile],
+      ["dota", "local", "generate", remote, profile],
       ["dota", "configure", "--flow", "minimal", "--profile", profile],
       ["dota", "config", "validate", "--profile", profile],
       ["dota", "install", "-n", "--profile", profile]

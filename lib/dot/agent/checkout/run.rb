@@ -100,7 +100,7 @@ module Dot
         def move_into_place(scratch)
           File.rename(scratch, target)
         rescue Errno::ENOTEMPTY, Errno::ENOTDIR, Errno::EEXIST
-          raise ConfigError, "something appeared at #{target} while cloning; checkout leaves it alone and removes the clone"
+          raise ConfigError, "something appeared at #{target} while cloning; clone leaves it alone and removes the clone"
         rescue SystemCallError => e
           raise ConfigError, "cannot move the clone into #{target}: #{e.message}"
         end
@@ -120,7 +120,7 @@ module Dot
           reporter.note("Next: #{steps.join(", then ")}")
         end
 
-        # @return [Array<String>] the commands that follow a checkout
+        # @return [Array<String>] the commands that follow a clone
         def steps
           flag = paths.default_profile? ? "" : " --profile #{Shellwords.escape(target)}"
           ["dota config validate#{flag}", "dota install --dry-run#{flag}", "dota install#{flag}"].map { "`#{it}`" }

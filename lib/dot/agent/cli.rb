@@ -18,6 +18,11 @@ module Dot
         width [columns - 6, 120].min
         exit_code_without_arguments 0
 
+        group "Your private profile", "local"
+        group "Manage agentic environment", "install", "refresh", "list", "agents", "executables"
+        group "Configuration", "configure", "config", "examples"
+        group "Other", "version", "completion"
+
         styles do
           heading :bold, :cyan, case: :UPPERCASE
           usage :yellow
@@ -32,20 +37,25 @@ module Dot
         concept.register "show", Concept::Show
         concept.register "mermaid", Concept::Mermaid
       end
-      register "generate", Generate
+      register "local", Local do |local|
+        local.register "generate", Local::Generate, aliases: ["g"]
+        local.register "commit", Local::Commit, aliases: ["c"]
+        local.register "push", Local::Push, aliases: ["p"]
+        local.register "pull", Local::Pull
+        local.register "clone", Local::Clone, aliases: ["l"]
+      end
       register "install", Install
       register "refresh", Refresh
       register "list", List
       register "agents", Agents
       register "executables", Executables
-      register "examples", Examples
+      register "configure", Configure
       register "config" do |config|
         config.register "validate", Config::Validate
       end
+      register "examples", Examples
       register "version", Version, aliases: ["-V", "--version"]
       register "completion", Dry::CLI::Autocomplete::Command[self, program_name: "dota"]
-      register "checkout", Checkout
-      register "configure", Configure
     end
   end
 end

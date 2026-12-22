@@ -2,11 +2,11 @@
 
 require "fileutils"
 require "open3"
-require_relative "../../../support/fake_gh"
-require_relative "../checkout/profile_repository"
+require_relative "../../../../support/fake_gh"
+require_relative "../../checkout/profile_repository"
 
 # What is left, and what is said, when publishing goes wrong.
-RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
+RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aruba do
   subject(:command) { last_command_started }
 
   include_context "with a fake gh"
@@ -21,7 +21,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
   before do
     world_environment.each { |key, value| set_environment_variable(key, value) }
     switches.each { |marker| FileUtils.touch(File.join(state, marker)) }
-    run_command_and_stop("dota generate #{arguments}", fail_on_error: false)
+    run_command_and_stop("dota local generate #{arguments}", fail_on_error: false)
   end
 
   describe "when gh cannot create the repository" do
@@ -90,7 +90,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
       describe "and then the same command, with git fixed" do
         before do
           File.write(git_config, "[init]\n\tdefaultBranch = main\n[user]\n\tname = Alan Turing\n\temail = alan.turing@manchester.edu\n")
-          run_command_and_stop("dota generate #{arguments}", fail_on_error: false)
+          run_command_and_stop("dota local generate #{arguments}", fail_on_error: false)
         end
 
         it { is_expected.to have_exit_status(0) }
@@ -105,7 +105,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
 
     before do
       FileUtils.mkdir_p(expand_path("mine"))
-      run_command_and_stop("dota generate #{arguments}", fail_on_error: false)
+      run_command_and_stop("dota local generate #{arguments}", fail_on_error: false)
     end
 
     it { is_expected.to have_exit_status(78) }
@@ -118,14 +118,6 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish_failures", type: :aruba do
     it { is_expected.to have_exit_status(64) }
     it { expect(stderr).to include("put no credentials in the URL") }
     it { expect(stderr).not_to include("s3cret") }
-    it { expect(File).not_to exist(File.join(home, ".config")) }
-  end
-
-  describe "without a REPO" do
-    let(:arguments) { "" }
-
-    it { is_expected.not_to have_exit_status(0) }
-    it { expect(gh_calls).to be_empty }
     it { expect(File).not_to exist(File.join(home, ".config")) }
   end
 end

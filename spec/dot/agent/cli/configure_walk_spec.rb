@@ -47,7 +47,7 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
     let(:flags) { "-y" }
 
     it { is_expected.to have_exit_status(78) }
-    it { expect(command.stderr).to include("no profile at", "dota generate REPO") }
+    it { expect(command.stderr).to include("no profile at", "dota local generate REPO") }
   end
 
   describe "-y" do

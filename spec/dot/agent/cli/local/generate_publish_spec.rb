@@ -2,10 +2,10 @@
 
 require "fileutils"
 require "open3"
-require_relative "../../../support/fake_gh"
-require_relative "../checkout/profile_repository"
+require_relative "../../../../support/fake_gh"
+require_relative "../../checkout/profile_repository"
 
-RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
+RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
   subject(:command) { last_command_started }
 
   include_context "with a fake gh"
@@ -28,7 +28,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
   before do
     world_environment.each { |key, value| set_environment_variable(key, value) }
     switches.each { |marker| FileUtils.touch(File.join(state, marker)) }
-    run_command_and_stop("dota generate #{arguments}", fail_on_error: false)
+    run_command_and_stop("dota local generate #{arguments}", fail_on_error: false)
   end
 
   describe "with a name" do
@@ -37,7 +37,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
     it { expect(stderr).to include("published the profile to alan-turing/my-dot-agent-config (private)") }
     it { expect(stderr).to match(/\d+ files on branch main, from /) }
     it { expect(stderr).to include("next: `dota configure`, to choose what the profile installs") }
-    it { expect(stderr).to include("on another machine: `dota checkout https://github.com/alan-turing/my-dot-agent-config`") }
+    it { expect(stderr).to include("on another machine: `dota local clone https://github.com/alan-turing/my-dot-agent-config`") }
     it { expect(stderr).not_to include("commit it, then") }
     it { expect(gh_calls).to include("repo create alan-turing/my-dot-agent-config --private --source #{profile} --remote origin --push") }
     it { expect(gh_calls.grep(/--public|--internal/)).to be_empty }
@@ -117,7 +117,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
     let(:switches) { ["exists"] }
 
     it { is_expected.to have_exit_status(78) }
-    it { expect(stderr).to include("alan-turing/my-dot-agent-config already exists on GitHub; use `dota checkout <url>` to fetch it") }
+    it { expect(stderr).to include("alan-turing/my-dot-agent-config already exists on GitHub; use `dota local clone <url>` to fetch it") }
     it { expect(File).not_to exist(profile) }
     it { expect(gh_calls.grep(/repo create/)).to be_empty }
   end
@@ -154,7 +154,7 @@ RSpec.describe Dot::Agent::CLI::Generate, "#publish", type: :aruba do
     it { is_expected.to have_exit_status(0) }
     it { expect(gh_calls).to be_empty }
     it { expect(stderr).to include("published the profile to #{remote}") }
-    it { expect(stderr).to include("on another machine: `dota checkout #{remote}`") }
+    it { expect(stderr).to include("on another machine: `dota local clone #{remote}`") }
     it { expect(git_output(remote, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n") }
     it { expect(git_output(profile, "remote", "get-url", "origin").strip).to eq(remote) }
   end

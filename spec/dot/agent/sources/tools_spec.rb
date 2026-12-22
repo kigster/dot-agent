@@ -181,7 +181,7 @@ RSpec.describe Dot::Agent::Sources, "#tools" do
   describe "with no configuration at all" do
     let(:config) { nil }
 
-    it { expect { sources.tools("agents") }.to raise_error(Dot::Agent::ConfigError, /no profile .*dota generate/) }
+    it { expect { sources.tools("agents") }.to raise_error(Dot::Agent::ConfigError, /no profile .*dota local generate/) }
 
     it "seeds nothing, even for a report" do
       expect { sources.tools("agents", "install", dry_run: true) }.to raise_error(Dot::Agent::ConfigError)

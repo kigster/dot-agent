@@ -16,7 +16,7 @@ module Dot
         #   as an option, or carries credentials in the URL
         def self.parse(value)
           text = value.to_s.strip
-          raise UsageError, "checkout needs the repository to clone, for example git@github.com:you/my-agent-profile" if text.empty?
+          raise UsageError, "clone needs the repository to clone, for example git@github.com:you/my-agent-profile" if text.empty?
           raise UsageError, "#{text.inspect} starts with '-', so git would read it as an option; pass a URL or a path" if text.start_with?("-")
           raise UsageError, "put no credentials in the URL; use an ssh key, `gh auth setup-git` or a git credential helper" if Credentials.present?(text)
 

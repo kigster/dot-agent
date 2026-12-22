@@ -193,7 +193,7 @@ module Dot
         # @return [String] how another machine fetches this profile
         def checkout_step(slug)
           address = plan.github? ? github_cli.url(slug) : plan.remote.display
-          "`dota checkout #{address || "URL"}`#{" (URL: see `gh repo view #{slug}`)" unless address}"
+          "`dota local clone #{address || "URL"}`#{" (URL: see `gh repo view #{slug}`)" unless address}"
         end
       end
     end

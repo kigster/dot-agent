@@ -178,7 +178,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
 
     it { is_expected.to have_exit_status(78) }
     it { expect(command.stdout).to eq("") }
-    it { expect(command.stderr).to include("no profile at ~/.config/dot-agent/profile", "dota generate") }
+    it { expect(command.stderr).to include("no profile at ~/.config/dot-agent/profile", "dota local generate") }
     it { expect(arguments_of("vim")).to be_nil }
   end
 

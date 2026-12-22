@@ -27,8 +27,8 @@ version:
     @echo {{ version }}
 
 # Create and publish a personal profile as REPO, then write its configuration
-init repo:
-    {{ rbenv }} exe/dota generate {{ repo }}
+init repo="":
+    {{ rbenv }} exe/dota local generate {{ repo }}
     {{ rbenv }} exe/dota configure
 
 # Install what the configuration lists into ~/.agents, then link it into ~/.claude

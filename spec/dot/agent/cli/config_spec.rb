@@ -82,7 +82,7 @@ RSpec.describe Dot::Agent::CLI::Config, type: :aruba do
       let(:profile) { nil }
 
       it { is_expected.to have_exit_status(78) }
-      it { is_expected.to have_output(/no profile at .*dota generate/) }
+      it { is_expected.to have_output(/no profile at .*dota local generate/) }
     end
   end
 end

@@ -60,7 +60,7 @@ module Dot
         def spawn_git(argv, log)
           Process.spawn(*argv, in: File::NULL, out: File::NULL, err: log)
         rescue Errno::ENOENT
-          raise ConfigError, "git is not on PATH; checkout clones the profile with git"
+          raise ConfigError, "git is not on PATH; clone copies the profile with git"
         rescue SystemCallError => e
           raise ConfigError, "cannot run git: #{e.message}"
         end

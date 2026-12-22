@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+- Add `dota local`, which holds everything about your private profile: `generate` (`g`), `commit` (`c`), `push` (`p`), `pull` and `clone` (`l`). **Breaking:** `dota generate` is now `dota local generate` and `dota checkout` is now `dota local clone`; the old names are gone.
+- `dota local generate` without REPO creates the private GitHub repository `dot-agent-$USER`.
+- Add `dota local commit` (runs the `config validate` checks first), `dota local push` and `dota local pull` (fast-forward only).
+- `dota --help` groups the commands under headings.
 - Add `dota concept`, the first command in the help. `dota concept explain` prints what dota is for as coloured text, or opens it in `less` (`--less`), as Markdown (`--markdown`) or as a PDF (`--pdf`). `dota concept show` draws how the commands fit together as boxes and arrows, and `dota concept mermaid` opens the same flowcharts in your browser, drawn by Mermaid.
 - New runtime dependencies: `asciidoctor-pdf`, `asciidown` and `tty-markdown`, loaded only by `dota concept explain`. The gem also carries a copy of [merbmaid](https://github.com/peterc/merbmaid), which draws the diagrams.
 

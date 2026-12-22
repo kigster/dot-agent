@@ -5,7 +5,7 @@
 `dot-agent` ships an opinionated configuration for coding agents, plus some skills of its own. Everyone who uses it is expected to make that configuration their own. Four commands get there, each with one job:
 
 ```bash
-dota generate my-dot-agent-config   # create your profile, a private repository, and publish it
+dota local generate                 # create your profile, a private repository, and publish it
 dota configure                      # choose what it installs, block by block
 dota install                        # install it on this machine
 dota refresh                        # later: pull every source and update what is installed
@@ -57,8 +57,8 @@ It belongs to a set of three gems:
 ```bash
 gem install dot-agent      # Ruby 4.0 or newer
 
-dota generate my-dot-agent-config   # creates the profile repository in the profile folder and publishes it
-                                    # to your GitHub account as a private repository
+dota local generate                 # creates the profile repository in the profile folder and publishes it
+                                    # to your GitHub account as the private repository dot-agent-$USER
 dota configure                      # asks about each block of the shipped configuration, then writes yours
 dota install --dry-run              # see what it would do
 dota install                        # do it, then offer to commit and push the profile
@@ -67,10 +67,10 @@ dota refresh                        # later: pull every source and update what i
 
 The command is `dota`. The gem also puts `pr-review-labels` on your `PATH`, a standalone helper that sets review-verdict labels on a pull request.
 
-On another machine, check out your profile instead of generating one:
+On another machine, clone your profile instead of generating one:
 
 ```bash
-dota checkout git@github.com:you/my-agent-profile   # clones it into ${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile
+dota local clone git@github.com:you/my-agent-profile   # clones it into ${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile
 dota install
 ```
 
@@ -79,23 +79,26 @@ dota install
 
 ## Usage
 
-| Command                             | What it does                                                                                                  |
-| :---------------------------------- | :------------------------------------------------------------------------------------------------------------ |
-| `dota concept explain [OPTIONS]`    | Explain in words what `dota` does: on the terminal, or as Markdown or PDF in your own viewer                  |
-| `dota concept show`                 | Draw how you use `dota`, from a new machine to leaving, as boxes and arrows                                   |
-| `dota concept mermaid`              | Open the same flowcharts in your browser, drawn by Mermaid                                                    |
-| `dota generate REPO [DIRECTORY]`    | Create your profile, a private git repository, and publish it to REPO                                         |
-| `dota install`                      | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
-| `dota refresh`                      | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                   |
-| `dota list`                         | Show every source, how it is narrowed, and what it installed                                                  |
-| `dota agents [VERB] [NAME…]`        | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line        |
-| `dota executables [VERB] […]`       | The same, for the `executables:` block                                                                        |
-| `dota examples`                     | Print the example configuration                                                                               |
-| `dota config validate [FILE]`       | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks            |
-| `dota version`                      | Print the version                                                                                             |
-| `dota completion bash\|zsh`         | Print a shell completion script                                                                               |
-| `dota checkout REPO`                | Clone your private profile repository into the profile directory                                              |
-| `dota configure [--edit] [OPTIONS]` | Write the profile's configuration from the shipped one, block by block; `--edit` opens it in your editor      |
+| Command                                  | What it does                                                                                                   |
+| :--------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
+| `dota concept explain [OPTIONS]`         | Explain in words what `dota` does: on the terminal, or as Markdown or PDF in your own viewer                   |
+| `dota concept show`                      | Draw how you use `dota`, from a new machine to leaving, as boxes and arrows                                    |
+| `dota concept mermaid`                   | Open the same flowcharts in your browser, drawn by Mermaid                                                     |
+| `dota local generate [REPO] [DIRECTORY]` | Create your profile, a private git repository, and publish it to REPO, by default `dot-agent-$USER`. Alias `g` |
+| `dota local commit [-m MESSAGE]`         | Run the `config validate` checks, then commit every change in the profile. Alias `c`                           |
+| `dota local push`                        | Push the profile's commits to `origin`. Alias `p`                                                              |
+| `dota local pull`                        | Fast-forward the profile to `origin`; stops when it has local changes                                          |
+| `dota local clone REPO`                  | Clone your private profile repository into the profile directory. Alias `l`                                    |
+| `dota install`                           | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude`  |
+| `dota refresh`                           | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                    |
+| `dota list`                              | Show every source, how it is narrowed, and what it installed                                                   |
+| `dota agents [VERB] [NAME…]`             | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line         |
+| `dota executables [VERB] […]`            | The same, for the `executables:` block                                                                         |
+| `dota configure [--edit] [OPTIONS]`      | Write the profile's configuration from the shipped one, block by block; `--edit` opens it in your editor       |
+| `dota config validate [FILE]`            | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks             |
+| `dota examples`                          | Print the example configuration                                                                                |
+| `dota version`                           | Print the version                                                                                              |
+| `dota completion bash\|zsh`              | Print a shell completion script                                                                                |
 
 Every command that changes your profile, your configuration or what is installed takes `-n` / `--dry-run`. `dota concept explain --markdown`, `--pdf` and `dota concept mermaid` have no such flag: each writes one file to a new temporary directory and opens it. Every command takes `--help`, and every command but `completion` takes `--profile DIR` and `-v` (full backtrace on failure).
 
@@ -124,20 +127,22 @@ The page loads one exact version of [Mermaid](https://mermaid.js.org) from cdn.j
 ### Generating a profile
 
 ```bash
-dota generate my-dot-agent-config                  # a private repository under your GitHub account
-dota generate my-org/my-dot-agent-config           # under an organization you belong to
-dota generate git@git.example.com:you/profile.git  # push to an existing empty repository instead of GitHub
-dota generate ~/backups/profile.git                # a path starts with /, ./, ../ or ~
-dota generate my-dot-agent-config ~/src/me         # somewhere else; pass --profile ~/src/me to every command after
-dota generate my-dot-agent-config -n               # say what it would create, commit and push; touch nothing
+dota local generate                                      # the private repository dot-agent-$USER under your GitHub account
+dota local generate my-dot-agent-config                  # a private repository under your GitHub account
+dota local generate my-org/my-dot-agent-config           # under an organization you belong to
+dota local generate git@git.example.com:you/profile.git  # push to an existing empty repository instead of GitHub
+dota local generate ~/backups/profile.git                # a path starts with /, ./, ../ or ~
+dota local generate my-dot-agent-config ~/src/me         # somewhere else; pass --profile ~/src/me to every command after
+dota local generate my-dot-agent-config -n               # say what it would create, commit and push; touch nothing
 ```
 
 `generate` creates the profile repository and nothing else: `git init`, the files of the gem's profile template, the schema, one commit (`Start my dot-agent profile`), the remote, and a push. It writes no configuration and asks nothing: running it is the consent. For a GitHub REPO it runs `gh repo create OWNER/NAME --private --source DIR --remote origin --push`; for an address it runs `git remote add origin REPO` and `git push -u origin HEAD`. Its last line names the next step, `dota configure`.
 
 - It never writes over anything: it refuses a destination that exists unless it is an empty directory. It creates the directory private to you (mode 0700). It copies none of the gem's skills; those install through the profile's `bundled: true` source.
 - The repository is always private. There is no `--public`.
-- A GitHub REPO needs the GitHub CLI, signed in (`gh auth login`). `dota` never asks for, reads or stores a token; `gh` and git use your own credentials. An address with a password or token in it is refused, as with `checkout`. A path on this machine is made absolute first (a relative one would be read from inside the profile directory), so what it prints is what is pushed to.
-- A REPO name is `name` or `owner/name`: letters, digits, `.`, `_` and `-`, at most 100 characters (39 for the owner). A name ending in `.git` is refused: it is a path typed without `./`. It is checked, together with `gh`, git's identity and the repository's absence, before anything is written: a repository that already exists is refused with a pointer to `dota checkout`.
+- A GitHub REPO needs the GitHub CLI, signed in (`gh auth login`). `dota` never asks for, reads or stores a token; `gh` and git use your own credentials. An address with a password or token in it is refused, as with `clone`. A path on this machine is made absolute first (a relative one would be read from inside the profile directory), so what it prints is what is pushed to.
+- Without REPO the name is `dot-agent-$USER`; when `USER` is unset, or makes no valid name, it exits 64 and asks for a name. To choose a DIRECTORY and keep the default name, pass `--profile DIR`.
+- A REPO name is `name` or `owner/name`: letters, digits, `.`, `_` and `-`, at most 100 characters (39 for the owner). A name ending in `.git` is refused: it is a path typed without `./`. It is checked, together with `gh`, git's identity and the repository's absence, before anything is written: a repository that already exists is refused with a pointer to `dota local clone`.
 - git must have a `user.name` and `user.email` configured; `generate` never sets one and never lets git guess `login@hostname`. Without them it stops before writing and says how to set them. If the commit itself is refused (a hook, signing), the generated profile is removed again, so the same command can be run once git is fixed.
 - If creating or pushing fails after the commit, the profile and its commit stay where they are, the one command to retry is printed (when `gh` already created the repository, it pushes to it instead of creating it again), and it exits 78. A signal (Ctrl-C, `kill`) stops `gh` or git, prints how to finish by hand and exits 130.
 - DIRECTORY and `--profile` name the same thing; passing both exits 64.
@@ -176,15 +181,29 @@ executables:
 agents: [claude, codex]
 ```
 
-On another machine, run `checkout` instead of `generate`:
+On another machine, run `clone` instead of `generate`:
 
 ```bash
-dota checkout git@github.com:you/my-agent-profile             # into the default profile directory
-dota checkout ~/backups/my-agent-profile.git --profile ~/me   # any address git clone accepts, anywhere
-dota checkout git@github.com:you/my-agent-profile -n          # say what it would do; no network, nothing written
+dota local clone git@github.com:you/my-agent-profile             # into the default profile directory
+dota local clone ~/backups/my-agent-profile.git --profile ~/me   # any address git clone accepts, anywhere
+dota local clone git@github.com:you/my-agent-profile -n          # say what it would do; no network, nothing written
 ```
 
-`checkout` clones with your own git credentials (an SSH key, `gh auth setup-git`, or a git credential helper); `dota` never asks for, reads or stores one. A URL with a password or token in it (`https://TOKEN@host/...`) is refused with exit status 64 before git runs, so a secret cannot end up in `.git/config` or the keychain; everything dota prints masks the userinfo of a URL as well. It never writes over anything: it refuses a destination that holds files, and points at `git -C DIR pull` when that is already a checkout. It clones into a hidden, private scratch directory beside the destination and renames it into place, private to you (mode 0700), only when the clone has a `.dot-agent.yml` and a `config/configuration.yml`, both regular files rather than links. Anything else exits with status 78, naming what is wrong, and removes the scratch directory and any parent directory it created. A signal that reaches `dota` alone (`kill`, a closed terminal) stops git, which is waited for, and exits with status 130. It runs no installer and changes nothing in the repository.
+`clone` uses your own git credentials (an SSH key, `gh auth setup-git`, or a git credential helper); `dota` never asks for, reads or stores one. A URL with a password or token in it (`https://TOKEN@host/...`) is refused with exit status 64 before git runs, so a secret cannot end up in `.git/config` or the keychain; everything dota prints masks the userinfo of a URL as well. It never writes over anything: it refuses a destination that holds files, and points at `git -C DIR pull` when that is already a checkout. It clones into a hidden, private scratch directory beside the destination and renames it into place, private to you (mode 0700), only when the clone has a `.dot-agent.yml` and a `config/configuration.yml`, both regular files rather than links. Anything else exits with status 78, naming what is wrong, and removes the scratch directory and any parent directory it created. A signal that reaches `dota` alone (`kill`, a closed terminal) stops git, which is waited for, and exits with status 130. It runs no installer and changes nothing in the repository.
+
+### Keeping it in step
+
+```bash
+dota local commit                  # check the configuration, then commit every change in the profile
+dota local commit -m "Add a skill" # with your own message
+dota local push                    # push the commits to origin
+dota local pull                    # on another machine: fast-forward the profile, then run dota install
+```
+
+- `commit` runs the `config validate` checks before it touches git, and refuses until they pass. It also refuses while a merge conflict is unresolved. The message is `Update my dot-agent profile` unless `-m` gives another. git needs a `user.name` and `user.email`.
+- `push` sends commits only, and says so when there are changes you have not committed.
+- `pull` never merges or rebases, whatever your git configuration says. It stops when the profile has changes that are not committed, untracked files included, or when both sides have commits; then it prints the `git pull --rebase` to run.
+- Each takes `-n`, which reaches no network and changes nothing. A refusal, or a git failure, exits 78 and names the command to run.
 
 A profile holds:
 
@@ -198,7 +217,7 @@ A profile holds:
 | `src/skills`, `src/plugins`        | Skills and plugin bundles you write yourself, installed with `local:` sources           |
 | `README.md`, `.gitignore`          | A short guide to the profile, and the ignore rules that keep keys and `.env*` out of it |
 
-Machines stay in step by pulling the profile and running `install`; `dota` keeps no other shared state. `install` warns when `config/configuration.yml` has uncommitted changes, and installs the working copy. After a successful run that left the profile with changes, or with commits `origin` does not have, it lists the changed files and offers to commit them (`Update my dot-agent profile`) and push; `-y` accepts, and `-n` or a run with nobody at a terminal prints the two commands instead.
+Machines stay in step by pulling the profile (`dota local pull`) and running `install`; `dota` keeps no other shared state. `install` warns when `config/configuration.yml` has uncommitted changes, and installs the working copy. After a successful run that left the profile with changes, or with commits `origin` does not have, it lists the changed files and offers to commit them (`Update my dot-agent profile`) and push; `-y` accepts, and `-n` or a run with nobody at a terminal prints the two commands instead.
 
 ### Agents and executables
 

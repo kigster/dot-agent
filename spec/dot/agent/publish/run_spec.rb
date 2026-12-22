@@ -54,7 +54,7 @@ RSpec.describe Dot::Agent::Publish::Run do
     it { expect(created).to eq([true]) }
     it { expect(err.string).to include("published the profile to git@git.example.com:alan/config.git\n") }
     it { expect(err.string).to include("next: `dota configure --profile #{profile.shellescape}`") }
-    it { expect(err.string).to include("on another machine: `dota checkout git@git.example.com:alan/config.git`") }
+    it { expect(err.string).to include("on another machine: `dota local clone git@git.example.com:alan/config.git`") }
     it { expect(err.string).not_to include("(private)") }
   end
 
@@ -67,7 +67,7 @@ RSpec.describe Dot::Agent::Publish::Run do
 
     before { run }
 
-    it { expect(err.string).to include("on another machine: `dota checkout URL` (URL: see `gh repo view alan-turing/config`)") }
+    it { expect(err.string).to include("on another machine: `dota local clone URL` (URL: see `gh repo view alan-turing/config`)") }
     it { expect(err.string).to include("published the profile to alan-turing/config (private)") }
   end
 

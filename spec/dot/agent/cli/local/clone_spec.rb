@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require_relative "../checkout/profile_repository"
+require_relative "../../checkout/profile_repository"
 
-RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
+RSpec.describe Dot::Agent::CLI::Local::Clone, type: :aruba do
   subject(:command) { last_command_started }
 
   let(:scratch) { expand_path("scratch") }
@@ -12,7 +12,7 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
   let(:flags) { "" }
   # What is on disk before the run, set up by the example group that needs it.
   let(:given) { nil }
-  let(:argv) { "dota checkout #{remote} #{flags}" }
+  let(:argv) { "dota local clone #{remote} #{flags}" }
 
   before do
     FileUtils.mkdir_p([scratch, home])
@@ -72,7 +72,7 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
     end
 
     describe "when the repository does not exist" do
-      let(:argv) { "dota checkout #{scratch}/missing.git -n" }
+      let(:argv) { "dota local clone #{scratch}/missing.git -n" }
 
       it { is_expected.to have_exit_status(0) }
     end
@@ -88,7 +88,7 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
   end
 
   describe "into an existing empty directory" do
-    let(:argv) { "dota checkout #{remote} --profile #{empty}" }
+    let(:argv) { "dota local clone #{remote} --profile #{empty}" }
     let(:empty) { File.join(scratch, "empty") }
 
     let(:given) { FileUtils.mkdir_p(empty, mode: 0o755) }
@@ -106,7 +106,7 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
 
   describe "into a directory that holds files" do
     let(:taken) { File.join(scratch, "taken") }
-    let(:argv) { "dota checkout #{remote} --profile #{taken}" }
+    let(:argv) { "dota local clone #{remote} --profile #{taken}" }
 
     let(:given) do
       FileUtils.mkdir_p(taken)
@@ -114,7 +114,7 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
     end
 
     it { is_expected.to have_exit_status(78) }
-    it { is_expected.to have_output_on_stderr(/#{Regexp.escape(taken)} already holds notes\.txt; checkout never writes over it/) }
+    it { is_expected.to have_output_on_stderr(/#{Regexp.escape(taken)} already holds notes\.txt; clone never writes over it/) }
 
     it "leaves it untouched" do
       expect(Dir.children(taken)).to eq(["notes.txt"])
@@ -127,7 +127,7 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
 
   describe "into an existing git checkout" do
     let(:taken) { File.join(scratch, "checkout") }
-    let(:argv) { "dota checkout #{remote} --profile #{taken}" }
+    let(:argv) { "dota local clone #{remote} --profile #{taken}" }
 
     let(:given) do
       FileUtils.mkdir_p(taken)
@@ -171,7 +171,7 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
 
   describe "with a repository that starts with a dash" do
     let(:remote) { "--upload-pack=touch #{scratch}/pwned" }
-    let(:argv) { ["dota", "checkout", "--", remote].shelljoin }
+    let(:argv) { ["dota", "local", "clone", "--", remote].shelljoin }
 
     it { is_expected.to have_exit_status(64) }
     it { is_expected.to have_output_on_stderr(/starts with '-'/) }
@@ -194,7 +194,7 @@ RSpec.describe Dot::Agent::CLI::Checkout, type: :aruba do
   end
 
   describe "without a repository" do
-    let(:argv) { "dota checkout" }
+    let(:argv) { "dota local clone" }
 
     it { is_expected.to have_exit_status(1) }
   end

@@ -30,7 +30,7 @@ RSpec.describe Dot::Agent::Configure do
   describe "when there is no configuration" do
     before { FileUtils.rm(paths.config_file) }
 
-    it { expect { edit }.to raise_error(Dot::Agent::ConfigError, /no configuration at.*`dota configure` without --edit.*dota checkout REPO/) }
+    it { expect { edit }.to raise_error(Dot::Agent::ConfigError, /no configuration at.*`dota configure` without --edit.*dota local clone REPO/) }
     it { expect(arguments_of("vim")).to be_nil }
   end
 

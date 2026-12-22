@@ -104,7 +104,7 @@ module Dot
         # @return [String]
         def missing_message(file)
           "no configuration at #{file}; run `dota configure` without --edit to write one, " \
-            "or `dota checkout REPO` to fetch the profile you already have"
+            "or `dota local clone REPO` to fetch the profile you already have"
         end
       end
     end

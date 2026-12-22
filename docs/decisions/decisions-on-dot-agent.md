@@ -19,13 +19,14 @@
   - `concept explain`: print what dota is for, in words, from one AsciiDoc document; `--less`, `--markdown` and `--pdf` show it in a pager or another application.
   - `concept show`: draw how the commands fit together, as boxes and arrows in the terminal.
   - `concept mermaid`: open the flowcharts of `concept show` in the browser. The page is a template in the gem; only the charts are inserted at run time. It needs the internet: it loads one exact version of Mermaid 13 from a CDN, because the script is megabytes. It takes the classic single-file build, which loads nothing later, so one hash covers all of it; the ES module build fetches files no hash covers. Without it the page shows each chart's source.
-  - `generate REPO [DIRECTORY]`: create the personal profile, the private git repository every other command reads, and publish it to REPO. [decisions-on-profile-setup.md](decisions-on-profile-setup.md) holds the order of the four setup commands.
+  - `local generate [REPO] [DIRECTORY]`: create the personal profile, the private git repository every other command reads, and publish it to REPO. [decisions-on-profile-setup.md](decisions-on-profile-setup.md) holds the order of the four setup commands.
+  - `local commit`, `local push`, `local pull`: keep the profile in step with `origin`. [decisions-on-profile-setup.md](decisions-on-profile-setup.md) has the rules.
+  - `local clone REPO`: clone the private profile repository into the profile directory.
   - `install`: assemble skills and plugins from the profile's configuration (`Sources`), copy them into `~/.agents` with every link resolved (`Copier`), then link `~/.agents` into `~/.claude` and every agent's instructions file to `~/.agents/AGENTS.md` (`Linker`).
   - `refresh`: `git pull` every source, copy the changed skills and plugins over the ones in `~/.agents`, and relink. Runs no agent, executable or command installers.
   - `list`: every configured source, how it is narrowed, and what it installed. Reads only.
   - `agents [list|install|update] [NAME...]` and `executables ...`: report the entries of that block (the default), install what is missing (`--reinstall` reruns an installer for one already here), or run each `update:` line.
   - `examples`: print `configuration.example.yml`.
-  - `checkout REPO`: clone the private profile repository into the profile directory.
   - `configure`: write the profile's `config/configuration.yml` from the shipped one, block by block; `--edit` opens it in an editor and validates it.
   - `config validate [FILE]`: check that file (default: the profile's) against `configuration.schema.json` and the installer's own checks.
 - Flags name their action: `--overwrite` replaces what is in `~/.agents` and repoints links aimed elsewhere; `--refetch` fetches every source again, atomically. There is no `--force`. `-n` / `--dry-run` works on every command that changes the profile, the configuration or what is installed; `concept` commands that open a file in the temporary directory have no such flag.
@@ -48,30 +49,30 @@
 - The profile's git remote is the only shared state. A machine syncs by pulling the private profile repository and running `install`. There is no Redis, database or service behind it.
 - The gem keeps the provisioning engine, the generic global instructions, reusable skills, and neutral examples and templates. Context, preferences, the customized configuration, and private skills and plugins live in the profile.
 - `install` resolves the profile from any working directory and installs from its working tree, with no confirmation. It warns in yellow when the configuration has uncommitted changes.
-- Without a valid profile, `install` refuses and points at `generate`; without a configuration, at `configure`; both before any side effect.
+- Without a valid profile, `install` refuses and points at `local generate`; without a configuration, at `configure`; both before any side effect.
 - After a successful run that left the profile with changes or unpushed commits, `install` offers to commit them (`Update my dot-agent profile`) and push to `origin`. `-y` accepts; `-n` and a run without a terminal print the two commands.
 - The profile's configuration decides everything installed: the gem's bundled skills, the profile's private ones, and every executable.
 - Sources are bundled (the gem's skills), remote (git or a command) or local (a path under the profile's `src/`). All of them install the same way: real files in `~/.agents`, then links into `~/.claude` and every agent's instructions file.
 
 ## Publishing a generated profile
 
-- `generate REPO` creates the local profile, commits it (`Start my dot-agent profile`) and publishes it as a private repository. It writes no configuration.
-- The flow on a first machine is `gem install dot-agent`, `dota generate my-dot-agent-config`, `dota configure`, `dota install --dry-run`, `dota install`.
+- `local generate [REPO]` creates the local profile, commits it (`Start my dot-agent profile`) and publishes it as a private repository. It writes no configuration.
+- The flow on a first machine is `gem install dot-agent`, `dota local generate`, `dota configure`, `dota install --dry-run`, `dota install`.
 - A REPO that is `name` or `owner/name` is created through the `gh` CLI: `gh repo create OWNER/NAME --private --source DIR --remote origin --push`.
-- A REPO that holds a colon or starts with `/`, `./`, `../` or `~` is the address of an existing empty repository, and skips `gh`: `git remote add origin REPO`, `git push -u origin HEAD`. An address follows the rules of `checkout REPO`: no credentials, no leading `-`.
+- A REPO that holds a colon or starts with `/`, `./`, `../` or `~` is the address of an existing empty repository, and skips `gh`: `git remote add origin REPO`, `git push -u origin HEAD`. An address follows the rules of `local clone REPO`: no credentials, no leading `-`.
 - The repository is always private. There is no `--public` flag.
 - dota never asks for, reads or stores a token. `gh` and git use the user's own credentials; `gh` must be installed and signed in, and a missing or signed-out `gh` is a usage error (64) that says to run `gh auth login`.
 - `generate` asks nothing: running it is the consent, so it has no `-y`. It prints the repository, that it is private, the number of files and the branch before it pushes. `-n` prints the plan and does nothing.
-- Before anything is written it checks REPO (a name of at most 100 characters, 39 for the owner, or an address), git's identity, `gh`, and that the repository does not exist. An existing repository is refused (exit 78) with a pointer to `dota checkout`. `-n` runs the pure checks on REPO and nothing else: no commit, no `gh`, no network.
+- Before anything is written it checks REPO (a name of at most 100 characters, 39 for the owner, or an address), git's identity, `gh`, and that the repository does not exist. An existing repository is refused (exit 78) with a pointer to `dota local clone`. `-n` runs the pure checks on REPO and nothing else: no commit, no `gh`, no network.
 - An address that is a local path is made absolute before it is shown or used.
 - dota sets no git identity and accepts none that git would guess: it asks git with `user.useConfigOnly`, before writing and again inside the new repository, and with none configured it stops and points at `git config --global`.
 - A commit that git refuses (a hook, signing) removes the generated profile, so the same command can be run again. Only what the run made is removed.
 - A failure after the commit keeps the profile and its commit, prints the one command to retry and exits 78. When `gh` already created the repository, that command adds `origin` and pushes instead of creating it again. A signal stops the child process, prints how to finish by hand and exits 130.
 - Every external command runs as an argument list, never through a shell, and anything printed masks credentials in URLs.
 
-## Checkout and configure
+## Clone and configure
 
-- `checkout REPO` clones the private profile repository into the profile directory, through a scratch directory and one rename.
+- `local clone REPO` clones the private profile repository into the profile directory, through a scratch directory and one rename.
 - It runs git without a shell, as `git clone -- REPO DEST`, and rejects a `REPO` that starts with `-`.
 - It never writes over anything: a non-empty directory, a file or a symlink at the destination is refused. An empty directory is reused.
 - The directory is private to the user, mode 0700.
