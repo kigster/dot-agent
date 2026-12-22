@@ -15,6 +15,10 @@ module Dot
       # says what dota would have written, so it counts only while exactly that
       # is there.
       class Pending
+        # @param paths [Paths]
+        # @return [String] where it is kept
+        def self.path(paths) = File.join(paths.staging, "copying.json")
+
         # @param file [String]
         def initialize(file)
           @file = file

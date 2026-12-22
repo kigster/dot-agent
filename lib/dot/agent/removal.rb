@@ -46,7 +46,7 @@ module Dot
           return if dry_run
         end
         seen = profile.check!(offline: dry_run)
-        plan = Plan.new(record: InstallRecord.load(paths), backups: seen.backups.map { File.join(profile.path, it) }, paths:, reporter:)
+        plan = Plan.new(record: Copier.installed(paths), backups: seen.backups.map { File.join(profile.path, it) }, paths:, reporter:)
         plan.show(profile)
         return reporter.note("dry run: nothing was removed, and origin was not asked whether it has your commits and tags") if dry_run
         return reporter.note("nothing was removed") unless yes || confirmed?
@@ -76,7 +76,7 @@ module Dot
       def remove(plan, seen)
         now = profile.check!
         profile.unchanged!(seen.with(tags: now.tags), now)
-        unless InstallRecord.load(paths).rows == plan.recorded
+        unless Copier.installed(paths).rows == plan.recorded
           raise ConfigError, "nothing was removed: `dota install` ran since the list was shown; run it again"
         end
 
@@ -85,6 +85,7 @@ module Dot
         profile.delete(now) do
           plan.hooks.remove
           Eraser.new(plan:, paths:, reporter:).call
+          Copier.forget_unfinished(paths)
         end
         report_work if File.directory?(paths.work)
       end

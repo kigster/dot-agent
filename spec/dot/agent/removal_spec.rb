@@ -65,6 +65,34 @@ RSpec.describe Dot::Agent::Removal do
     HermeticGit.commit_all(dir, "Start")
   end
 
+  # What a kill during the first install leaves: copies, and no record yet of what they are.
+  describe "after a first install that was killed while it copied" do
+    let(:pending) { File.join(paths.staging, "copying.json") }
+
+    before do
+      File.delete(at(".agents/.dot-agent-installed.csv"))
+      write(at(".agents/skills/edited/SKILL.md"), "edited since\n")
+      write(pending, JSON.generate("skills/tidy" => Dot::Agent::SafePath.content_fingerprint(at(".agents/skills/tidy")), "skills/edited" => "dir:0"))
+    end
+
+    describe "in a dry run" do
+      let(:dry_run) { true }
+
+      it "lists what was copied, and changes nothing", :aggregate_failures do
+        removal
+        expect(output).to include("~/.agents/skills/tidy (2 files)")
+        expect([at(".agents/skills/tidy"), pending].all? { File.exist?(it) }).to be(true)
+      end
+    end
+
+    it "removes what was copied, and keeps what is not as it was", :aggregate_failures do
+      removal
+      expect(File).not_to exist(at(".agents/skills/tidy"))
+      expect(File.read(at(".agents/skills/edited/SKILL.md"))).to eq("edited since\n")
+      expect(File).not_to exist(pending)
+    end
+  end
+
   # @return [void]
   def install
     Dot::Agent::Copier.new(paths:, reporter: quiet).call

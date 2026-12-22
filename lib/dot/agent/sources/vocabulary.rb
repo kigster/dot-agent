@@ -36,7 +36,7 @@ module Dot
         LINE = /\A[^\u0000]*[^\s\p{Zs}\u0085\u2028\u2029\uFEFF\u0000][^\u0000]*\z/
 
         # @return [Array<String>] names that would collide with staging's own files
-        RESERVED_NAMES = %w[manifest.json].freeze
+        RESERVED_NAMES = %w[manifest.json copying.json].freeze
 
         # @return [Array<String>] the types a bundled or profile-local source may be
         PLACERS = %w[skills plugin plugins].freeze

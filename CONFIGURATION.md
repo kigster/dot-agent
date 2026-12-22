@@ -96,7 +96,7 @@ The `agents:` list is also what a source's `agents:` and `exclude_agents:` are m
 
 ## `sources:`
 
-Every source has a `name` and a `type`. A name is letters, digits, `.`, `_` and `-`, starts with a letter, digit or `_`, and is unique ignoring case; `manifest.json` is taken. `path:` and `local:` are relative paths with no `.` or `..` parts and no backslashes.
+Every source has a `name` and a `type`. A name is letters, digits, `.`, `_` and `-`, starts with a letter, digit or `_`, and is unique ignoring case; `manifest.json` and `copying.json` are taken. `path:` and `local:` are relative paths with no `.` or `..` parts and no backslashes.
 
 | Type        | What it installs                                                                                                                           |
 | :---------- | :----------------------------------------------------------------------------------------------------------------------------------------- |

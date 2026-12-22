@@ -213,7 +213,7 @@
       "properties": {
         "name": {
           "type": "string",
-          "pattern": "^(?![Mm][Aa][Nn][Ii][Ff][Ee][Ss][Tt]\\.[Jj][Ss][Oo][Nn]$)[A-Za-z0-9_][A-Za-z0-9._-]*$",
+          "pattern": "^(?!([Mm][Aa][Nn][Ii][Ff][Ee][Ss][Tt]|[Cc][Oo][Pp][Yy][Ii][Nn][Gg])\\.[Jj][Ss][Oo][Nn]$)[A-Za-z0-9_][A-Za-z0-9._-]*$",
           "description": "Its directory in staging and its owner in the manifest: one path component of letters, digits, `.`, `_` and `-`, compared ignoring case. Two sources may not share a name."
         },
         "type": {
