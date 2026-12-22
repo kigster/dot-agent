@@ -88,7 +88,7 @@ module ReleaseGuard
 
     # @return [Array<Result>] one result per check, in the order they are reported
     def results
-      [version_format, clean_tree, on_branch, same_address, fetched, in_sync, local_tag_free, remote_tag_free]
+      [version_format, clean_tree, changelog, on_branch, same_address, fetched, in_sync, local_tag_free, remote_tag_free]
     end
 
     # @return [Array<String>] the problems alone
@@ -136,6 +136,18 @@ module ReleaseGuard
       shown = paths.first(5).join(", ")
       more = paths.size > 5 ? " and #{paths.size - 5} more" : ""
       result(label, "the working tree has uncommitted changes: #{shown}#{more}")
+    end
+
+    # A gem carries its changelog, so one published before the entry was dated never gets it.
+    #
+    # @return [Result]
+    def changelog
+      label = "CHANGELOG.md has a heading for #{version}"
+      text = git.output("show", "HEAD:CHANGELOG.md")
+      return result(label, "HEAD has no CHANGELOG.md") unless text
+      return result(label) if text.match?(/^## \[#{Regexp.escape(version)}\](?=\s|$)/)
+
+      result(label, "CHANGELOG.md has no heading for #{version}: rename [Unreleased] to [#{version}] - YYYY-MM-DD")
     end
 
     # @return [Result]

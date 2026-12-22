@@ -21,6 +21,7 @@ require "fileutils"
 require "forwardable"
 require "open3"
 require_relative "../integration/clean_room"
+require_relative "../integration/permissions"
 
 # Runs the steps and prints the transcript.
 class SmokeGem
@@ -61,6 +62,7 @@ class SmokeGem
   # @raise [Failure] when any step fails
   def call
     room.install_gem
+    check_permissions
     check_contents
     check_commands
     check_concept
@@ -87,17 +89,33 @@ class SmokeGem
     room.run(*words, show:, env: { "XDG_CONFIG_HOME" => path("xdg"), "CODEX_HOME" => path("codex") })
   end
 
+  # @return [Hash{String => String}] the mode git holds of each file in the checkout
+  # @raise [Failure] when git cannot list them
+  def tracked
+    @tracked ||= begin
+      listed, err, status = Open3.capture3("git", "-C", Integration::CleanRoom::ROOT, "ls-files", "--stage", "-z")
+      raise Failure, "git ls-files failed: #{err}" unless status.success?
+
+      listed.split("\0").to_h { |line| line.split("\t", 2).then { |about, path| [path, about.split.first] } }
+    end
+  end
+
   # The skills the gemspec packages: the directories under resources/skills that git tracks.
   # Reading the directory would count a stray `.DS_Store` or an untracked skill.
   #
   # @return [Array<String>]
-  # @raise [Failure] when git cannot list them
-  def tracked_skills
-    @tracked_skills ||= begin
-      listed, err, status = Open3.capture3("git", "-C", Integration::CleanRoom::ROOT, "ls-files", "-z", "resources/skills")
-      raise Failure, "git ls-files failed: #{err}" unless status.success?
+  def tracked_skills = tracked.keys.grep(%r{\Aresources/skills/}).map { it.split("/")[2] }.uniq
 
-      listed.split("\0").map { it.split("/")[2] }.uniq
+  # Another user of the machine loads the gem root installed, so everybody has
+  # to be able to read all of it.
+  #
+  # @return [void]
+  def check_permissions
+    out.puts("\n# who may read the gem")
+    permissions = Integration::Permissions.new(artifact: room.artifact, executables: tracked.select { |_, mode| mode == "100755" }.keys)
+    { "in the gem" => permissions.packaged, "as installed" => permissions.installed(installed) }.each do |where, faults|
+      expect("everybody can read every file and folder #{where}, and run its executables", faults.empty?,
+             because: "#{faults.first(5).join(", ")}#{" and #{faults.size - 5} more" if faults.size > 5}")
     end
   end
 
