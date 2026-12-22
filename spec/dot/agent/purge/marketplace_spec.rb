@@ -29,6 +29,13 @@ RSpec.describe Dot::Agent::Purge::Marketplace do
       expect(output).to include("demo@market (marketplace plugin, removed by `claude`)", "team@market stays", "uninstalled 1 of 1")
     end
 
+    it "is said not to be in a backup, before the question", :aggregate_failures do
+      said = nil
+      allow(prompt).to receive(:yes?) { (said ||= output.dup) && false }
+      Dot::Agent::Purge.new(paths:, reporter:, prompt:, runner:).call(reset: true, backup: true)
+      expect(said).to include("claude: a backup keeps no marketplace plugin, only the command to install it again")
+    end
+
     it "is not believed when listing failed, whatever it printed" do
       File.write(File.join(bin, "claude"), "#!/bin/sh\necho '#{JSON.generate(claude)}'\nexit 1\n")
       purge

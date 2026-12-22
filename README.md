@@ -126,7 +126,7 @@ dota install
 
 > [!WARNING]
 >
-> `install` runs the installers your configuration lists, often `curl … | sh`. Read the file before you run it. `dota` never deletes anything it did not copy without saving it first, but the installers may.
+> `install` runs the installers your configuration lists, often `curl … | sh`. Read the file before you run it. `install` itself never deletes anything `dota` did not copy without saving it first, but the installers may.
 
 ## Usage
 
@@ -316,13 +316,19 @@ dota local gather --skills pdf,tidy                    # only these skills, and 
 
 ### Starting clean
 
+`purge` deletes your own skills, so take these steps in this order:
+
 ```bash
-dota local purge -n                                 # list what would be removed; change nothing
-dota local purge --reset-my-environment --backup    # move it aside
-dota local purge --reset-my-environment             # delete it
+dota local purge -n                                # 1. list what would go; change nothing
+dota local purge --reset-my-environment --backup   # 2. move it to a backup, and say how to put it back
+dota local purge --reset-my-environment            # 3. or delete it for good, with no backup
 ```
 
-- It removes the skills and plugins `dota` did **not** install, for the agents your configuration names and in `~/.agents`. A skill that was there first counts as yours, also when it is the same as one your profile installs. `--reset-my-environment` is the only thing that makes `dota` remove or move what it did not install; without it, or without a terminal, it changes nothing and exits 64. Run `dota local gather` first to keep what you want.
+> [!CAUTION]
+> Without `--backup` the skills and plugins you confirm are gone for good. `--backup` does not keep marketplace plugins either: it keeps only the commands to install them again, so what you changed inside one is lost.
+
+- It removes the skills and plugins `dota` did **not** install, for the agents your configuration names and in `~/.agents`. A skill that was there first counts as yours, also when it is the same as one your profile installs. `--reset-my-environment` is the only thing that makes `dota` remove or move what it did not install; without it, or without a terminal, it changes nothing and exits 64.
+- `dota local gather` keeps what you want in your profile, but it is no full copy. It leaves out marketplace plugins, plugins written for one agent only (Amp, opencode and Pi), Antigravity's plugins, the older of two versions of a skill, the `.git` history of a skill that is a repository, folders that are no skill or plugin, and what it cannot read. Files your profile's `.gitignore` covers are copied but never committed. Use `--backup` as well.
 - `-n` removes nothing and needs no flag. It asks each agent for its list of plugins (`claude plugin list`, and so on; at most 30 seconds each), and the agents may write files of their own while they answer, such as a log or a cache.
 - It lists everything for one agent, asks, and goes on to the next. The default is No and there is no `-y`. Nothing is removed until every question is answered.
 - `--backup` copies everything to `~/.local/share/dot-agent/purge-backup/<time>/` and compares the copy before it deletes anything; when that fails, nothing is deleted. To put everything back, run `sh RESTORE.txt` in that folder. It writes over nothing: when `dota install` has put a skill of the same name there since, it names it, and you move that away first.

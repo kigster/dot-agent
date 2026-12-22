@@ -281,7 +281,7 @@ module Integration
         ["lib/dot/agent/purge.rb", "saved = Backup.create(paths:, plans: chosen) if backup",
          "saved = Backup.create(paths:, plans: chosen) if backup\n        FileUtils.rm_rf(Dir.glob(File.join(saved.directory, \"**/tables\"), File::FNM_DOTMATCH))"]
       ],
-      "the ones that did not are as they were" => [["lib/dot/agent/purge.rb", "found.select { confirmed?(it) }", "found.each { confirmed?(it) }"]],
+      "the ones that did not are as they were" => [["lib/dot/agent/purge.rb", "found.select { confirmed?(it, backup:) }", "found.each { confirmed?(it, backup:) }"]],
       "RESTORE.txt puts it back" => [["lib/dot/agent/purge/backup.rb", "File.write(File.join(directory, RESTORE), script)", "File.write(File.join(directory, RESTORE), \"exit 0\\n\")"]]
     },
     "concept" => {

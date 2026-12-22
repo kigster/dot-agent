@@ -70,7 +70,12 @@ RSpec.describe Dot::Agent::Purge do
 
     it "asks once for each agent, and Enter means no" do
       purge
-      expect(prompt).to have_received(:yes?).with(%r{\ARemove what is listed \(\d\) from (claude|codex|~/.agents)}, default: false).exactly(3).times
+      expect(prompt).to have_received(:yes?).with(%r{\ADelete for good, with no backup, what is listed \(\d\) from (claude|codex|~/.agents)}, default: false).exactly(3).times
+    end
+
+    it "says in the question that a copy is kept, when one is" do
+      described_class.new(paths:, reporter:, prompt:, runner:).call(reset: true, backup: true)
+      expect(prompt).to have_received(:yes?).with(/\AMove to a backup what is listed/, default: false).exactly(3).times
     end
 
     context "when somebody says no" do
@@ -114,7 +119,7 @@ RSpec.describe Dot::Agent::Purge do
 
       it "lists the same" do
         purge
-        expect(output).to include("~/.claude/skills/mine", "dry run: nothing was removed")
+        expect(output).to include("~/.claude/skills/mine", "dry run: nothing was removed", "without it, it is gone for good")
       end
     end
 

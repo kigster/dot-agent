@@ -22,7 +22,7 @@ Integration::Journey.step "local purge removes only what got a yes" do
   expect "with nobody at a terminal it changes nothing, and neither does -n", desk.changes_since(before).empty?
 
   desk.dota_at_terminal("local", "purge", "--reset-my-environment", "--backup",
-                        answers: [["from claude? (y/N)", "n\r"], ["from codex? (y/N)", "y\r"], ["all agents share? (y/N)", "\r"]])
+                        answers: [["Move to a backup what is listed (1) from claude? (y/N)", "n\r"], ["from codex? (y/N)", "y\r"], ["all agents share? (y/N)", "\r"]])
 
   expect "the skill that got a yes is gone", !File.exist?(desk.path(".codex/skills/turingery"))
   backup = Dir.glob(".local/share/dot-agent/purge-backup/*", base: desk.root).first.to_s

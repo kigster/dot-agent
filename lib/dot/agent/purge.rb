@@ -21,7 +21,7 @@ module Dot
       EXPLANATION = "nothing was changed. This removes skills and plugins that dota did not install, and " \
                     "--reset-my-environment is the only way to make dota remove or move anything it did not install. " \
                     "Run `dota local gather` first to keep them in your profile, `dota local purge -n` to see what would go, " \
-                    "or pass --reset-my-environment, with --backup to move them aside instead of deleting them"
+                    "or pass --reset-my-environment, with --backup to move them aside; without it they are deleted for good"
 
       # @param paths [Paths]
       # @param reporter [Reporter]
@@ -50,7 +50,7 @@ module Dot
         found = plans
         return preview(found) if dry_run
 
-        chosen = found.select { confirmed?(it) }
+        chosen = found.select { confirmed?(it, backup:) }
         return reporter.note("nothing was removed") if chosen.empty?
 
         saved = Backup.create(paths:, plans: chosen) if backup
@@ -104,7 +104,8 @@ module Dot
       # @return [void]
       def preview(found)
         found.each { show(it) }
-        reporter.note("dry run: nothing was removed. To remove what is listed, pass --reset-my-environment at a terminal")
+        reporter.note("dry run: nothing was removed. To remove what is listed, pass --reset-my-environment at a terminal, " \
+                      "with --backup to keep a copy; without it, it is gone for good")
       end
 
       # @param plan [Plan]
@@ -112,13 +113,16 @@ module Dot
       def show(plan) = Listing.new(reporter:, label:).call(plan)
 
       # @param plan [Plan]
+      # @param backup [Boolean] whether a copy is kept; the question says what a yes does
       # @return [Boolean]
       # @raise [Interrupt] when the person cancels
-      def confirmed?(plan)
+      def confirmed?(plan, backup:)
         show(plan)
         return false if plan.empty?
 
-        prompt.yes?("Remove what is listed (#{plan.size}) from #{plan.title}?", default: false)
+        reporter.warn("#{plan.name}: a backup keeps no marketplace plugin, only the command to install it again") if backup && plan.plugins.any?
+        what = backup ? "Move to a backup" : "Delete for good, with no backup,"
+        prompt.yes?("#{what} what is listed (#{plan.size}) from #{plan.title}?", default: false)
       rescue ::TTY::Reader::InputInterrupt, EOFError
         raise Interrupt
       end
