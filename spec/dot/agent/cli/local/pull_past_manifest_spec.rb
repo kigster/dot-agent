@@ -178,6 +178,14 @@ RSpec.describe "dota local pull past the files dota writes", type: :aruba do
       expect([here("rev-parse", "HEAD"), here("status", "--porcelain")]).to eq([theirs, " M #{path}"])
     end
 
+    it "leaves both untracked again when an ignored file is in the way", :aggregate_failures do
+      write(other, "context/theirs.md", "new\n")
+      share("Write")
+      { ".git/info/exclude" => "theirs.md\n", "context/theirs.md" => "mine\n" }.each { |file, text| write(profile, file, text) }
+      expect(pull).to include("context/theirs.md")
+      expect([here("status", "--porcelain"), File.read(manifest)]).to eq([" M .gitattributes\n?? #{path}", table("lorenz" => "5")])
+    end
+
     it "refuses when the person added a rule of their own" do
       File.write(File.join(profile, ".gitattributes"), "*.png binary\n", mode: "a")
       expect(pull).to include("not committed: .gitattributes;")

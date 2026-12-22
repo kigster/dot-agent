@@ -50,8 +50,8 @@ module Dot
         # @return [void]
         # @raise [ConfigError] when git cannot write its index
         def stage(path, entry)
-          change = entry ? ["--add", "--cacheinfo", "#{entry.tr(" ", ",")},#{path}"] : ["--force-remove", "--", path]
-          git.read("update-index", *change, what: "stage #{path} in")
+          line = "#{entry || "0 #{"0" * git.head.size}"}\t#{path}\0"
+          git.read("update-index", "-z", "--index-info", stdin: line, what: "stage #{path} in")
         end
 
         # Merges a commit into HEAD without touching the working tree, the index
