@@ -6,8 +6,8 @@ require "tty-prompt"
 module Dot
   module Agent
     module Configure
-      # Walks the blocks of the shipped configuration, then the agents, and
-      # returns the {Answers}.
+      # Asks which configuration to start from (`flow`), then walks the
+      # blocks of the shipped one and the agents, and returns the {Answers}.
       #
       # The questions are not written down here: there is one per {Block},
       # worded from its {Topics} entry, and one multiple choice for the
@@ -16,16 +16,20 @@ module Dot
       #
       # | flow    | each block                     | agents           |
       # | :------ | :----------------------------- | :--------------- |
-      # | custom  | asked, at a terminal           | asked            |
+      # | manual  | asked, at a terminal           | asked            |
       # | curated | kept as shipped                | none, as shipped |
       # | minimal | dropped                        | none             |
       #
-      # An answer given in the answers file wins over all three. The custom
+      # An answer given in the answers file wins over all three. The manual
       # flow offers the saved answers as its defaults, and takes them without
-      # asking under `-y`.
+      # asking under `-y`. The other flows are {Starting} configurations: they
+      # have no blocks to walk, and ask only for the agents they do not name.
       class Questionnaire
-        # @return [Array<String>] the flows, the default at a terminal first
-        FLOWS = %w[custom curated minimal].freeze
+        # @return [Array<String>] the flows, in the order the first question offers them
+        FLOWS = [*Starting::NAMES, "minimal", "curated", "manual"].freeze
+
+        # @return [Array<String>] the flows that ask about no block
+        UNATTENDED = (FLOWS - ["manual"]).freeze
 
         # @return [String] the step that asks for the agents
         AGENTS = "agents"
@@ -43,7 +47,27 @@ module Dot
           @prompt = prompt
         end
 
-        # @param flow [String, nil] nil reads it from the answers file, else custom (curated under -y)
+        # Asks which configuration to start from.
+        #
+        # @param saved [Answers] the last run's answers, whose flow is the default
+        # @return [String] one of {FLOWS}
+        # @raise [UsageError] when there is no terminal
+        # @raise [Interrupt] when the person cancels
+        def flow(saved:)
+          default = FLOWS.index(saved.flow) || 0
+          menu = FLOWS.to_h { [topics.title(it), it] }
+          asking { prompt.select("Which configuration do you want to start from?", menu, default: default + 1, per_page: menu.size) }
+        end
+
+        # Asks which coding agents to install.
+        #
+        # @param saved [Answers] the last run's answers, whose agents are the default
+        # @return [Array<String>]
+        # @raise [UsageError] when there is no terminal
+        # @raise [Interrupt] when the person cancels
+        def agents(saved:) = ask_agents(saved_default(AGENTS, saved))
+
+        # @param flow [String] manual, curated or minimal
         # @param given [Answers] the answers file
         # @param saved [Answers] the last run's answers, the defaults
         # @param yes [Boolean] take each default instead of asking
@@ -51,8 +75,7 @@ module Dot
         # @raise [UsageError] when a question must be asked and there is no terminal
         # @raise [Interrupt] when the person cancels
         def call(flow:, given:, saved:, yes: false)
-          flow ||= given.flow || (yes ? "curated" : "custom")
-          collected = collect(given_answers(given), flow:, saved:, asking: flow == "custom" && !yes)
+          collected = collect(given_answers(given), flow:, saved:, asking: flow == "manual" && !yes)
           Answers.new(flow:, choices: collected.except(AGENTS), agents: collected.fetch(AGENTS, []))
         end
 
@@ -151,7 +174,7 @@ module Dot
         # @raise [UsageError] when there is nobody to ask
         # @raise [Interrupt] when the person cancels
         def asking
-          raise UsageError, "nobody at a terminal to answer: pass --flow curated or minimal, --answers FILE, or -y" unless prompt
+          raise UsageError, "nobody at a terminal to answer: pass --flow (any but manual), --answers FILE, or -y" unless prompt
 
           yield
         rescue ::TTY::Reader::InputInterrupt, EOFError

@@ -2,7 +2,7 @@
 
 module Dot
   module Agent
-    # Writes the profile's configuration from the one the gem ships, shaped
+    # Writes the profile's configuration from one the gem ships, shaped
     # by the person's answers (`write`), or opens it in an editor and
     # validates what was saved (`edit`). The facade of the `configure`
     # command: everything behind it is reached through these two, and `attend`, which
@@ -12,7 +12,7 @@ module Dot
         # @param paths [Paths] where the profile lives
         # @param reporter [Reporter]
         # @param prompt [#select, #multi_select, #yes?, nil] asks at a terminal; nil when there is none
-        # @param flow [String, nil] custom, curated or minimal
+        # @param flow [String, nil] which configuration to start from, one of {flows}; nil asks, or takes the complete one under -y
         # @param answers [String, nil] a YAML file of answers, or a whole configuration to use as it is
         # @param yes [Boolean] take the shipped configuration (or each saved answer), then open the editor
         # @param with [String, nil] the editor to open afterwards
@@ -78,7 +78,7 @@ module Dot
         # @return [Array<String>] the `--with` values, for help and messages
         def editor_names = Editors.names
 
-        # @return [Array<String>] the `--flow` values, the default at a terminal first
+        # @return [Array<String>] the `--flow` values, in the order the first question offers them
         def flows = Questionnaire::FLOWS
 
         private

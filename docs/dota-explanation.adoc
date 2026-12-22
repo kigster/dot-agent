@@ -21,7 +21,7 @@ It lives in `~/.config/dot-agent/profile`. Fetch it on another machine with `dot
 
 === Configure
 
-`dota configure` writes the configuration, asking about each block of the one the gem ships.
+`dota configure` writes the configuration: from a small one for your language or agent, from the complete one, or block by block.
 
 === Install
 

@@ -24,22 +24,27 @@ flowchart LR
 ## `dota configure`
 
 - It needs a profile and refuses without one, naming `dota local generate`.
-- It writes the profile's `config/configuration.yml` from the configuration the gem ships (`resources/configuration.example.yml`), shaped by the person's answers. The configuration file is validated against the schema and by `Sources` before it is written.
+- It writes the profile's `config/configuration.yml` from one of the configurations the gem ships, shaped by the person's answers. The configuration file is validated against the schema and by `Sources` before it is written.
+- At a terminal its first question is which configuration to start from: Ruby, Python, JS/TS, Claude Code, Codex, Gemini Neon, Minimal, Complete, or Select manually. `--flow` answers it: `ruby`, `python`, `javascript`, `claude-code`, `codex`, `gemini-neon`, `minimal`, `curated` (Complete) or `manual`. There is one flag, not one for the file and one for the questions, so no two can disagree.
+- The first six are files in `resources/configurations`, taken whole. Each is small, differs from the others, needs no credential, names nobody, and installs the profile's own `src/skills`. Sources come from the vendor or were already used here; each installer is the vendor's own line with its page cited. Specs run every one through both validators.
+- A configuration that names no coding agent (Ruby, Python, JS/TS) is followed by the agents question at a terminal. An answers file may name the agents of any of the six, and nothing else: their sources are not blocks, so choosing blocks there is refused.
+- Gemini Neon installs Google's Antigravity CLI (`agy`), which individual accounts use instead of Gemini CLI. A configuration cannot choose the model. Neon is what `agy` starts on where the plan includes it, so `configure` prints that, and that `/model` changes it.
+- Complete is `resources/configuration.example.yml`. Minimal is that file with every block dropped. Select manually walks it.
 - An existing `config/configuration.yml` that differs from the new one is copied first to its `BackupName` (`configuration.yml.backup.on.<YYYY-MM-DD>`); one that is already the same is left alone. The new file is written beside the old one and renamed over it.
-- When the existing configuration has sections the shipped one does not (added by hand), it names them before writing and says they stay only in the backup.
-- `-y` copies the whole shipped configuration as it is, then opens it in the editor (at a terminal; without one it only copies).
-- Without `-y`, it walks the shipped configuration block by block. For each block that installs something it says what the block is for, then asks one question:
+- When the existing configuration has sections no shipped configuration has (added by hand), it names them before writing and says they stay only in the backup.
+- `-y` copies the whole complete configuration as it is, then opens it in the editor (at a terminal; without one it only copies).
+- `manual` walks the complete configuration block by block. For each block that installs something it says what the block is for, then asks one question:
   1. keep it as it is,
   1. remove its filters and install everything it offers (only for a block with `include_*` or `exclude_*` filters),
   1. drop it entirely.
 - The blocks are each source, each skill of a source that lists its skills (the gem's own `bundled` source), and each executable. Agents are one multiple-choice question, "which coding agents do you use?", whose answers fill `agents:` with their `name`, `exists` and `installer` lines.
 - After the last block it asks whether to add more sections. YES opens the editor on the configuration it just wrote, already narrowed.
-- Explanations come from a mapping file in the gem (`resources/configuration.topics.yml`): one entry per source, skill, executable and agent, with a one-line purpose and, for agents, the `exists` and `installer` lines. The questions are derived from the shipped configuration and this file, never written by hand. A block with no entry in the file fails a spec.
-- `--flow` chooses how the walk runs: `custom` (the default at a terminal) asks every question; `curated` keeps every block as shipped; `minimal` drops every block. `--answers FILE` answers from a file, and a file that is a whole configuration is used as it is.
+- Explanations come from a mapping file in the gem (`resources/configuration.topics.yml`): one entry per source, skill, executable and agent, with a one-line purpose and, for agents, the `exists` and `installer` lines. It also words the first question. The questions are derived from the complete configuration and this file, never written by hand. A block with no entry in the file fails a spec.
+- `--answers FILE` answers from a file, whose `flow` is one of the `--flow` values (`manual` when it names none and nor does the flag, `curated` under `-y`), and a file that is a whole configuration is used as it is.
 - The answers are saved in the profile as `.dota.customizations.yml`, in the `--answers` format. A later `dota configure` asks again, with the saved answers as the defaults. `-y` without `--flow` answers nothing, so it leaves the saved answers alone.
 - `--edit` skips the walk: it opens the existing configuration in the editor and validates it, as `configure` did before. `--with EDITOR` chooses the editor in every mode.
 - `configure` never commits.
-- Without a terminal and without `-y`, `--flow` or `--answers`, it stops with a usage error that names what works there: `-y`, `--flow curated` or `minimal`, and `--answers FILE`.
+- Without a terminal and without `-y`, `--flow` or `--answers`, it stops with a usage error that names what works there: `-y`, any `--flow` but `manual`, and `--answers FILE`.
 
 ## `dota install`
 

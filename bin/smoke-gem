@@ -36,7 +36,7 @@ class SmokeGem
   TOP_LEVEL = %w[CHANGELOG.md LICENSE.txt README.md docs exe lib resources vendor].freeze
 
   # @return [Array<String>] what the installed gem must hold under resources/
-  RESOURCES = %w[bin concept config profile skills configuration.example.yml configuration.schema.json].freeze
+  RESOURCES = %w[bin concept config profile skills configurations configuration.example.yml configuration.schema.json].freeze
 
   # @return [Hash{String => String}] the git identity generate commits the profile with; the
   #   scratch HOME has no git configuration, and generate never lets git guess one

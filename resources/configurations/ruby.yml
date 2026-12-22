@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../configuration.schema.json
+#
+# Ruby: conventions for gems, command-line tools, specs and Active Record.
+# It names no coding agent, so `dota configure` asks which ones you use.
+
+agents: []
+
+executables: []
+
+sources:
+  # The gem's own Ruby skills.
+  - name: bundled
+    type: skills
+    bundled: true
+    include_skills: /\A(ruby-conventions|ruby-rspec-conventions|ruby-cli-tools|rails-credentials-structure)\z/
+
+  # Active Record: models, queries, migrations. https://github.com/hoblin/claude-ruby-marketplace
+  - name: ruby-marketplace
+    type: skills
+    repo: https://github.com/hoblin/claude-ruby-marketplace
+    path: plugins
+    include_skills: /\Aactiverecord\z/
+
+  # Skills you check into the profile itself.
+  - name: private-skills
+    type: skills
+    local: src/skills

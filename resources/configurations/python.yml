@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../configuration.schema.json
+#
+# Python: uv, with skills for uv, ruff, ty and Pydantic from the people who
+# make them. It names no coding agent, so `dota configure` asks which ones
+# you use.
+
+agents: []
+
+executables:
+  # https://docs.astral.sh/uv/getting-started/installation/
+  - name: uv
+    exists: command -v uv
+    installer: curl -LsSf https://astral.sh/uv/install.sh | sh
+
+sources:
+  # The gem's own Python conventions.
+  - name: bundled
+    type: skills
+    bundled: true
+    include_skills: /\Apython-conventions\z/
+
+  # uv, ruff and ty, from Astral. https://github.com/astral-sh/agent-plugins
+  - name: astral
+    type: skills
+    repo: https://github.com/astral-sh/agent-plugins
+    path: plugins/astral/skills
+
+  # Pydantic and PydanticAI. https://github.com/pydantic/skills
+  - name: pydantic
+    type: skills
+    repo: https://github.com/pydantic/skills
+    path: skills
+    include_skills: /\A(pydantic|building-pydantic-ai-agents)\z/
+
+  # Skills you check into the profile itself.
+  - name: private-skills
+    type: skills
+    local: src/skills

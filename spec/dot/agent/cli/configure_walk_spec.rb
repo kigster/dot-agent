@@ -37,8 +37,8 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
 
   describe "with nobody at a terminal and nothing to go on" do
     it { is_expected.to have_exit_status(64) }
-    it { expect(command.stderr).to include("-y", "--flow curated or minimal", "--answers FILE") }
-    it("suggests no flow that would ask") { expect(command.stderr).not_to include("custom") }
+    it { expect(command.stderr).to include("-y", "--flow ruby, python, javascript, claude-code, codex, gemini-neon, minimal or curated", "--answers FILE") }
+    it("suggests no flow that would ask") { expect(command.stderr).not_to include("manual") }
     it { expect(File).not_to exist(config_file) }
   end
 
@@ -82,10 +82,10 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
       it { expect(Dir.glob(File.join(profile, "config", "configuration.yml.backup.on.*")).map { YAML.safe_load_file(it) }).to eq([example]) }
     end
 
-    describe "and then --flow custom -y, which takes the saved answers" do
+    describe "and then --flow manual -y, which takes the saved answers" do
       before do
         File.write(File.join(profile, ".dota.customizations.yml"), "sources:\n  google-cloud-data: drop\nagents: [codex]\n")
-        run_command_and_stop("dota configure --flow custom -y", fail_on_error: false)
+        run_command_and_stop("dota configure --flow manual -y", fail_on_error: false)
       end
 
       it { is_expected.to have_exit_status(0) }
@@ -94,13 +94,13 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
     end
   end
 
-  describe "-y over the answers of a custom walk" do
+  describe "-y over the answers of a manual walk" do
     let(:flags) { "-y" }
-    let(:custom) { "flow: custom\nsources:\n  google-cloud-data: drop\n" }
-    let(:prepare) { File.write(File.join(profile, ".dota.customizations.yml"), custom) }
+    let(:manual) { "flow: manual\nsources:\n  google-cloud-data: drop\n" }
+    let(:prepare) { File.write(File.join(profile, ".dota.customizations.yml"), manual) }
 
     it { is_expected.to have_exit_status(0) }
-    it("leaves them as they were") { expect(File.read(File.join(profile, ".dota.customizations.yml"))).to eq(custom) }
+    it("leaves them as they were") { expect(File.read(File.join(profile, ".dota.customizations.yml"))).to eq(manual) }
   end
 
   describe "over a configuration with a source added by hand" do
@@ -120,8 +120,63 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
     it { expect(configuration).to eq(example) }
   end
 
-  describe "--flow custom with nobody at a terminal" do
-    let(:flags) { "--flow custom" }
+  Dot::Agent::Configure::Starting::NAMES.each do |name|
+    describe "--flow #{name}" do
+      let(:flags) { "--flow #{name}" }
+      let(:shipped) { YAML.safe_load_file(File.join(Dot::Agent::Paths.default.starting_configurations, "#{name}.yml")) }
+
+      it { is_expected.to have_exit_status(0) }
+      it("writes it as it ships") { expect(configuration).to eq(shipped) }
+      it { expect(saved).to eq("flow" => name, "agents" => shipped.fetch("agents").map { it.fetch("name") }) }
+    end
+  end
+
+  describe "--flow gemini-neon, which cannot choose the model itself" do
+    let(:flags) { "--flow gemini-neon" }
+
+    it { expect(command.stderr).to include("agy starts on Gemini Neon when your plan includes it", "/model") }
+  end
+
+  describe "--flow ruby and then --flow python" do
+    let(:flags) { "--flow ruby" }
+
+    before { run_command_and_stop("dota configure --flow python", fail_on_error: false) }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(source_names).to eq(%w[bundled astral pydantic private-skills]) }
+    it { expect(command.stderr).to include("saved the configuration that was there") }
+    it("takes nothing it shipped itself for something added by hand") { expect(command.stderr).not_to include("sections the shipped one does not") }
+  end
+
+  describe "--flow ruby -n" do
+    let(:flags) { "--flow ruby -n" }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(command.stderr).to include("dry run: nothing written", "name: ruby-marketplace") }
+    it { expect(File).not_to exist(config_file) }
+  end
+
+  describe "--answers that name a starting configuration and the agents" do
+    let(:flags) { "--answers #{expand_path("answers.yml")}" }
+    let(:answers) { "flow: python\nagents: [claude, antigravity]\n" }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(source_names).to include("astral") }
+    it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[claude antigravity]) }
+    it { expect(saved).to eq("flow" => "python", "agents" => %w[claude antigravity]) }
+  end
+
+  describe "--answers for the blocks of the complete configuration, with --flow ruby" do
+    let(:flags) { "--answers #{expand_path("answers.yml")} --flow ruby" }
+    let(:answers) { "sources:\n  bundled: drop\n" }
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(command.stderr).to include("ruby is a configuration of its own", "manual, curated or minimal") }
+    it { expect(File).not_to exist(config_file) }
+  end
+
+  describe "--flow manual with nobody at a terminal" do
+    let(:flags) { "--flow manual" }
 
     it { is_expected.to have_exit_status(64) }
     it { expect(command.stderr).to include("nobody at a terminal to answer") }
@@ -165,7 +220,8 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
     "a source the configuration does not ship" => ["sources:\n  nowhere: keep\n", /sources: nowhere: the shipped configuration has no such sources/],
     "a choice a block does not take" => ["sources:\n  bundled: unfilter\n", /"unfilter" is not one of keep, drop/],
     "an agent it does not know" => ["agents: [eliza]\n", /agents: eliza: expected some of claude/],
-    "a flow it does not know" => ["flow: maximal\n", /flow: "maximal" is not one of custom, curated, minimal/],
+    "a flow it does not know" => ["flow: maximal\n", /flow: "maximal" is not one of ruby, python,.* minimal, curated, manual/],
+    "the flow that used to be called custom" => ["flow: custom\n", /flow: "custom" is not one of/],
     "a mapping where a list of agents goes" => ["agents: {claude: true}\n", /agents: expected a list/],
     "a list where a mapping of skills goes" => ["skills: [a]\n", /skills: expected a mapping/]
   }.each do |what, (body, message)|
@@ -196,7 +252,7 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
   end
 
   describe "with saved answers an older release wrote" do
-    let(:flags) { "--flow custom -y" }
+    let(:flags) { "--flow manual -y" }
     let(:prepare) { File.write(File.join(profile, ".dota.customizations.yml"), "sources:\n  retired: keep\n  bundled: drop\n") }
 
     it { is_expected.to have_exit_status(0) }
@@ -204,7 +260,7 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
   end
 
   describe "with saved answers that are not a mapping" do
-    let(:flags) { "--flow custom -y" }
+    let(:flags) { "--flow manual -y" }
     let(:prepare) { File.write(File.join(profile, ".dota.customizations.yml"), "- nonsense\n") }
 
     it { is_expected.to have_exit_status(0) }

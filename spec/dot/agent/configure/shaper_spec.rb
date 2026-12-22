@@ -10,7 +10,7 @@ RSpec.describe Dot::Agent::Configure::Shaper do
   let(:topics) { Dot::Agent::Configure::Topics.new("agents" => {}) }
   let(:dropped) { %w[postgres-lax postgres-strict] }
   let(:answers) do
-    Dot::Agent::Configure::Answers.new(flow: "custom", choices: dropped.to_h { ["skills/#{it}", "drop"] }, agents: [])
+    Dot::Agent::Configure::Answers.new(flow: "manual", choices: dropped.to_h { ["skills/#{it}", "drop"] }, agents: [])
   end
   let(:exclusion) { configuration.fetch("sources").first.fetch("exclude_skills") }
 

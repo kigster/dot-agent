@@ -6,7 +6,7 @@
 
 ```bash
 dota local generate                 # create your profile, a private repository, and publish it
-dota configure                      # choose what it installs, block by block
+dota configure                      # choose what it installs, from a small configuration or part by part
 dota install                        # install it on this machine
 dota refresh                        # later: pull every source and update what is installed
 ```
@@ -94,7 +94,7 @@ dota install
 | `dota list`                              | Show every source, how it is narrowed, and what it installed                                                   |
 | `dota agents [VERB] [NAME…]`             | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line         |
 | `dota executables [VERB] […]`            | The same, for the `executables:` block                                                                         |
-| `dota configure [--edit] [OPTIONS]`      | Write the profile's configuration from the shipped one, block by block; `--edit` opens it in your editor       |
+| `dota configure [--edit] [OPTIONS]`      | Write the profile's configuration from one the gem ships, or block by block; `--edit` opens it in your editor  |
 | `dota config validate [FILE]`            | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks             |
 | `dota examples`                          | Print the example configuration                                                                                |
 | `dota version`                           | Print the version                                                                                              |
@@ -150,8 +150,10 @@ dota local generate my-dot-agent-config -n               # say what it would cre
 ### Configuring it
 
 ```bash
-dota configure                        # at a terminal: one question per block, then the agents you use
-dota configure -y                     # take the shipped configuration as it is, then open it in your editor
+dota configure                        # at a terminal: ask which configuration to start from
+dota configure --flow ruby            # start from that one; see the table below
+dota configure --flow manual          # one question per block of the complete configuration, then the agents you use
+dota configure -y                     # take the complete configuration as it is, then open it in your editor
 dota configure --flow curated         # every block kept as shipped, no questions
 dota configure --flow minimal         # every block dropped; add what you want later
 dota configure --answers answers.yml  # answers from a file, or a whole configuration to use as it is
@@ -159,18 +161,36 @@ dota configure -n                     # ask and check, then print the configurat
 dota configure --edit --with vscode   # skip the questions: edit the configuration, then validate it
 ```
 
-`configure` writes the profile's `config/configuration.yml` from the configuration the gem ships, shaped by your answers. It walks the shipped configuration block by block: each source, each skill of the gem's own `bundled` source, and each executable. For each it says what the block is for, then asks whether to keep it as it is, remove its filters and install everything it offers (only for a block with `include_*` or `exclude_*` filters), or drop it. Then it asks which coding agents you use (Claude Code, Codex, Amp, opencode) and fills `agents:` with each one's `exists` line and the vendor's own `installer` line. The last question offers your editor, to add more sections.
+`configure` writes the profile's `config/configuration.yml` from one of the configurations the gem ships. At a terminal it first asks which; `--flow` answers that question:
 
-- The configuration is validated against the schema and by the installer's own checks before it is written. A different configuration already there is copied first to `configuration.yml.backup.on.<YYYY-MM-DD>`, which the profile's `.gitignore` keeps out of git; an identical one is left alone. If it holds sections the shipped configuration does not (ones you added by hand), `configure` names them before writing: they stay only in that backup, so copy them back with `dota configure --edit`.
-- Your answers are saved in the profile as `.dota.customizations.yml`, in the `--answers` format below. The next `dota configure` asks again, with them as the defaults; `--flow custom -y` takes them without asking. `-y` alone answers nothing, so it leaves them as they are.
+| `--flow`      | In the menu     | What it installs                                                                                  |
+| :------------ | :-------------- | :------------------------------------------------------------------------------------------------ |
+| `ruby`        | Ruby            | The gem's Ruby skills, and one for Active Record                                                  |
+| `python`      | Python          | `uv`, the gem's Python skill, and skills for uv, ruff, ty (Astral) and Pydantic                   |
+| `javascript`  | JS/TS           | Skills for React and interface review (Vercel), and browser tests (Anthropic)                     |
+| `claude-code` | Claude Code     | Claude Code, `agent-lock`, and skills for sub-agents, reviews, and writing skills and MCP servers |
+| `codex`       | Codex           | Codex CLI, and skills for pull requests, Markdown and OpenAI's Agents SDK                         |
+| `gemini-neon` | Gemini Neon     | Google's Antigravity CLI (`agy`), and a skill for the Gemini API                                  |
+| `minimal`     | Minimal         | Nothing but the instructions and your context                                                     |
+| `curated`     | Complete        | Everything in [`configuration.example.yml`](resources/configuration.example.yml)                  |
+| `manual`      | Select manually | What you choose from the complete one, block by block                                             |
+
+The first six are the files in [`resources/configurations`](resources/configurations), and each also installs the skills you keep in the profile's `src/skills`. Ruby, Python and JS/TS name no coding agent, so at a terminal `configure` asks which ones you use. No configuration needs a credential to install.
+
+A configuration cannot choose an agent's model. `agy` starts on Gemini Neon when your plan includes it (Free and Plus do not); `/model` inside `agy` changes it. `agy` reads the skills in `~/.agents/skills`, but not `~/.agents/AGENTS.md`: its own global instructions are `~/.gemini/AGENTS.md`, which `dota` does not link.
+
+A manual selection walks the complete configuration block by block: each source, each skill of the gem's own `bundled` source, and each executable. For each it says what the block is for, then asks whether to keep it as it is, remove its filters and install everything it offers (only for a block with `include_*` or `exclude_*` filters), or drop it. Then it asks which coding agents you use (Claude Code, Codex, Amp, opencode, Antigravity) and fills `agents:` with each one's `exists` line and the vendor's own `installer` line. The last question offers your editor, to add more sections.
+
+- The configuration is validated against the schema and by the installer's own checks before it is written. A different configuration already there is copied first to `configuration.yml.backup.on.<YYYY-MM-DD>`, which the profile's `.gitignore` keeps out of git; an identical one is left alone. If it holds sections no shipped configuration has (ones you added by hand), `configure` names them before writing: they stay only in that backup, so copy them back with `dota configure --edit`.
+- Your answers are saved in the profile as `.dota.customizations.yml`, in the `--answers` format below. The next `dota configure` asks again, with them as the defaults; `--flow manual -y` takes them without asking. `-y` alone answers nothing, so it leaves them as they are.
 - It rewrites one section of the profile's `config/AGENTS.md`, "Tools this profile installs", to match the executables you kept. The rest of the file stays as you wrote it.
 - `--edit` opens the existing configuration in an editor (`--with vscode`, `cursor`, `vim`, `emacs` or `jetbrains`; otherwise `$VISUAL`, then `$EDITOR`) and validates it when the editor closes. An invalid file stays as you left it.
-- With nobody at a terminal and none of `-y`, `--flow curated` or `minimal`, or `--answers`, it exits 64. It never commits; `install` offers that.
+- With nobody at a terminal and none of `-y`, `--answers`, or a `--flow` other than `manual`, it exits 64. It never commits; `install` offers that.
 
-An answers file names a choice (`keep`, `unfilter` or `drop`; `true` and `false` mean keep and drop) for any block, and the agents. Whatever it leaves out is asked, or taken from the flow:
+An answers file names a choice (`keep`, `unfilter` or `drop`; `true` and `false` mean keep and drop) for any block, and the agents. Whatever it leaves out is asked, or taken from the flow. With one of the first six configurations it may name only the agents:
 
 ```yaml
-flow: custom
+flow: manual
 sources:
   google-cloud-data: unfilter
   private-plugins: drop

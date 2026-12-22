@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=../configuration.schema.json
+#
+# Gemini 4 Neon, through Google's Antigravity CLI (`agy`). Gemini CLI sends
+# individual accounts there, and says it is not optimized for Gemini 4:
+# https://github.com/google-gemini/gemini-cli
+#
+# This file cannot choose the model; `agy` does. Neon is its default on the
+# plans that include it (not Free or Plus). `/model` changes the model and
+# remembers it, `agy models` lists the names `agy --model` takes.
+# https://antigravity.google/docs/models/
+#
+# `agy` reads ~/.agents/skills, but not ~/.agents/AGENTS.md; its own global
+# instructions are ~/.gemini/AGENTS.md. https://antigravity.google/docs/rules/
+
+agents:
+  # https://antigravity.google/docs/getting-started/
+  - name: antigravity
+    exists: command -v agy
+    installer: curl -fsSL https://antigravity.google/cli/install.sh | bash
+
+executables: []
+
+sources:
+  # A justfile with the same recipes in every repository.
+  - name: bundled
+    type: skills
+    bundled: true
+    include_skills: /\Aproject-justfile\z/
+
+  # Writing code that calls the Gemini API, from Google. https://github.com/google-gemini/gemini-skills
+  - name: gemini
+    type: skills
+    repo: https://github.com/google-gemini/gemini-skills
+    path: skills
+    include_skills: /\Agemini-api-dev\z/
+
+  # Skills you check into the profile itself.
+  - name: private-skills
+    type: skills
+    local: src/skills

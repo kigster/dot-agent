@@ -4,6 +4,8 @@
 - `dota local generate` without REPO creates the private GitHub repository `dot-agent-$USER`.
 - Add `dota local commit` (runs the `config validate` checks first), `dota local push` and `dota local pull` (fast-forward only).
 - No git that `dota` starts follows `GIT_DIR` or the other variables that tie git to one repository, so a run from a git hook or alias works on the profile and its sources only.
+- `dota configure` first asks which configuration to start from: Ruby, Python, JS/TS, Claude Code, Codex, Gemini Neon, Minimal, Complete, or Select manually. `--flow` takes the same choice without a terminal. **Breaking:** `--flow custom` is now `--flow manual`, and `dota configure` no longer starts with the questions about each block.
+- `dota configure` can install Google's Antigravity CLI (`agy`).
 - `dota --help` groups the commands under headings.
 - Add `dota concept`, the first command in the help. `dota concept explain` prints what dota is for as coloured text, or opens it in `less` (`--less`), as Markdown (`--markdown`) or as a PDF (`--pdf`). `dota concept show` draws how the commands fit together as boxes and arrows, and `dota concept mermaid` opens the same flowcharts in your browser, drawn by Mermaid.
 - New runtime dependencies: `asciidoctor-pdf`, `asciidown` and `tty-markdown`, loaded only by `dota concept explain`. The gem also carries a copy of [merbmaid](https://github.com/peterc/merbmaid), which draws the diagrams.

@@ -8,8 +8,8 @@ module Dot
       # What `configure` says about each block before it asks about it, read
       # from `resources/configuration.topics.yml`: a one-line purpose per
       # source, bundled skill, executable and agent, the line an executable
-      # adds to the profile's AGENTS.md, and the `exists` and `installer`
-      # lines of each agent.
+      # adds to the profile's AGENTS.md, the `exists` and `installer` lines of
+      # each agent, and how each `--flow` value reads in the first question.
       class Topics
         # @param file [String] the topics file
         # @return [Topics]
@@ -53,6 +53,14 @@ module Dot
           entry = section("agents").fetch(name) { raise ConfigError, "no agent named #{name.inspect}; known: #{agent_names.join(", ")}" }
           { "name" => name, "exists" => entry.fetch("exists"), "installer" => entry.fetch("installer") }
         end
+
+        # @param flow [String]
+        # @return [String] how the first question offers it
+        def title(flow) = section("configurations").fetch(flow).values_at("title", "purpose").join(": ")
+
+        # @param flow [String]
+        # @return [String, nil] what to know once its configuration is written
+        def note(flow) = section("configurations").dig(flow, "note")
 
         # @param blocks [Array<Block>]
         # @return [Array<Block>] the blocks the file says nothing about

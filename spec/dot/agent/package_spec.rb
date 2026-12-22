@@ -125,7 +125,7 @@ RSpec.describe "the packaged gem" do
     expect(files).to all(match(%r{\A((lib|exe|resources|vendor/merbmaid)/.+|docs/dota-explanation\.adoc|README\.md|CHANGELOG\.md|LICENSE\.txt)\z}))
   end
 
-  it { is_expected.to include("exe/dota", "exe/pr-review-labels", "resources/config/AGENTS.md", "resources/configuration.example.yml") }
+  it { is_expected.to include("exe/dota", "exe/pr-review-labels", "resources/config/AGENTS.md", "resources/configuration.example.yml", "resources/configurations/ruby.yml") }
   it { expect(PackagedGem.specification.executables).to eq(%w[dota pr-review-labels]) }
 
   it { is_expected.to include("docs/dota-explanation.adoc", "vendor/merbmaid/lib/merbmaid.rb", "vendor/merbmaid/LICENSE") }

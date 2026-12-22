@@ -7,7 +7,8 @@ module Dot
     module Configure
       # One `dota configure` that writes the configuration: it collects the
       # answers (from the file, the flow, the saved defaults, or the person),
-      # shapes the shipped configuration with them, validates the result,
+      # shapes the shipped configuration with them or takes the {Starting}
+      # configuration they name, validates the result,
       # writes it, saves the answers, rewrites the tools section of the
       # profile's AGENTS.md, then offers the editor. It never commits.
       class Walk
@@ -25,6 +26,7 @@ module Dot
           @editor = editor
           @example = YAML.safe_load_file(paths.example_config)
           @topics = Topics.load(paths.topics)
+          @starting = Starting.new(directory: paths.starting_configurations, topics:)
           @blocks = Blocks.from(example:, skills: Blocks.skills_in(paths.skills_source))
         end
 
@@ -40,11 +42,13 @@ module Dot
           unattended! unless prompt || yes || flow || answers
           given = answers ? AnswersFile.read(answers) : {}
           chosen = AnswersFile.whole_configuration?(given) ? nil : collect(flow:, given:, yes:)
-          configuration = chosen ? shaper.call(chosen) : given
+          configuration = chosen ? shape(chosen) : given
           validate!(configuration)
           return preview(configuration) if dry_run
 
           write(configuration, (chosen unless shipped?(flow:, given:, yes:)))
+          note = topics.note(chosen.flow) if chosen
+          reporter.note(note) if note
           more_sections(yes:, with:)
         end
 
@@ -68,6 +72,9 @@ module Dot
         # @return [Topics]
         attr_reader :topics
 
+        # @return [Starting]
+        attr_reader :starting
+
         # @return [Array<Block>]
         attr_reader :blocks
 
@@ -75,14 +82,22 @@ module Dot
         # @raise [UsageError]
         def unattended!
           raise UsageError, "nobody at a terminal to answer the questions: pass -y to take the shipped configuration, " \
-                            "--flow curated or minimal, or --answers FILE"
+                            "--flow #{Questionnaire::UNATTENDED[..-2].join(", ")} or #{Questionnaire::UNATTENDED.last}, or --answers FILE"
         end
 
-        # @return [Shaper]
-        def shaper = Shaper.new(example:, blocks:, topics:)
+        # @param chosen [Answers]
+        # @return [Hash] the configuration
+        def shape(chosen)
+          return starting.call(chosen.flow, agents: chosen.agents) if starting.include?(chosen.flow)
+
+          Shaper.new(example:, blocks:, topics:).call(chosen)
+        end
+
+        # @return [Questionnaire]
+        def questionnaire = @questionnaire ||= Questionnaire.new(blocks:, topics:, prompt:)
 
         # `-y` with no flow takes the shipped configuration rather than
-        # answering, so it leaves the answers a custom walk saved alone.
+        # answering, so it leaves the answers a manual walk saved alone.
         #
         # @param flow [String, nil]
         # @param given [Hash]
@@ -97,11 +112,45 @@ module Dot
         # @raise [ConfigError, UsageError]
         def collect(flow:, given:, yes:)
           parsed = Answers.parse(given, blocks:, agents: topics.agent_names)
-          Questionnaire.new(blocks:, topics:, prompt:).call(flow:, given: parsed, saved:, yes:)
+          flow ||= parsed.flow || unnamed_flow(given:, yes:)
+          return start_from(flow, given: parsed, yes:) if starting.include?(flow)
+
+          questionnaire.call(flow:, given: parsed, saved:, yes:)
+        end
+
+        # The flow when neither `--flow` nor the answers file names one. An
+        # answers file is about the blocks, so what it leaves out is asked.
+        #
+        # @param given [Hash]
+        # @param yes [Boolean]
+        # @return [String]
+        def unnamed_flow(given:, yes:)
+          return "curated" if yes
+
+          given.empty? ? questionnaire.flow(saved:) : "manual"
+        end
+
+        # @param flow [String] a {Starting} configuration
+        # @param given [Answers]
+        # @param yes [Boolean]
+        # @return [Answers] the flow and its agents: the ones given, else the ones it names, else the person's
+        # @raise [ConfigError] when the answers choose blocks, which only the complete configuration has
+        def start_from(flow, given:, yes:)
+          if given.choices.any?
+            raise ConfigError, "answers: #{flow} is a configuration of its own, so it takes only agents; " \
+                               "sources, skills and executables go with manual, curated or minimal"
+          end
+
+          agents = given.agents || starting.call(flow).fetch("agents").map { it.fetch("name") }
+          agents = questionnaire.agents(saved:) if given.agents.nil? && agents.empty? && prompt && !yes
+          Answers.new(flow:, choices: {}, agents:)
         end
 
         # @return [Answers] what the last run saved; nothing when there is no file or it no longer fits
-        def saved
+        def saved = @saved ||= read_saved
+
+        # @return [Answers]
+        def read_saved
           return Answers.none unless File.file?(paths.customizations)
 
           Answers.parse(AnswersFile.read(paths.customizations), blocks:, agents: topics.agent_names, strict: false)
@@ -130,7 +179,7 @@ module Dot
         #   from a file, or -y took the shipped one
         # @return [void]
         def write(configuration, chosen)
-          Writer.new(paths:, reporter:, extras: Extras.new(example:, agents: topics.agent_names)).call(configuration)
+          Writer.new(paths:, reporter:, extras: Extras.new(shipped: [example, *starting.all], agents: topics.agent_names)).call(configuration)
           File.write(paths.customizations, "#{SAVED_HEADER}#{YAML.dump(chosen.to_document)}") if chosen
           notes = ToolNotes.new(topics:).call(File.exist?(paths.additions) ? File.read(paths.additions) : "", configuration)
           File.write(paths.additions, notes) unless File.exist?(paths.additions) && File.read(paths.additions) == notes

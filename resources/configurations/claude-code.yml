@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../configuration.schema.json
+#
+# Claude Code, set up for a main agent that hands work to sub-agents, and for
+# writing skills and MCP servers of your own.
+
+agents:
+  # https://code.claude.com/docs/en/setup
+  - name: claude
+    exists: command -v claude
+    installer: curl -fsSL https://claude.ai/install.sh | bash
+
+executables:
+  # File locks for agents that share a checkout. https://rubygems.org/gems/agent-lock
+  - name: agent-lock
+    exists: command -v alock
+    installer: gem install agent-lock -N
+
+sources:
+  # The gem's skills for sub-agents, worktrees and reviews.
+  - name: bundled
+    type: skills
+    bundled: true
+    include_skills: /\A(multi-agent-work|pr-review-cycle|cleanup-worktrees)\z/
+
+  # Writing skills and MCP servers, from Anthropic. https://github.com/anthropics/skills
+  - name: anthropic
+    type: skills
+    repo: https://github.com/anthropics/skills
+    path: skills
+    include_skills: /\A(skill-creator|mcp-builder)\z/
+
+  # Skills you check into the profile itself.
+  - name: private-skills
+    type: skills
+    local: src/skills

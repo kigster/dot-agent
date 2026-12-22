@@ -7,6 +7,40 @@
 # Agents also carry the two lines `configure` writes into `agents:` when the
 # person says they use that agent. Each `installer` is the vendor's own
 # install line for macOS and Linux, copied from the page named beside it.
+#
+# `configurations` words the first question, one entry per `--flow` value: the
+# `title` and `purpose` in the menu, and a `note` printed once the
+# configuration is written.
+
+configurations:
+  ruby:
+    title: Ruby
+    purpose: gems, command-line tools, RSpec and Active Record
+  python:
+    title: Python
+    purpose: uv, ruff, ty and Pydantic
+  javascript:
+    title: JS/TS
+    purpose: React, interface review and browser tests
+  claude-code:
+    title: Claude Code
+    purpose: Anthropic's agent, with skills for sub-agents, reviews and writing skills
+  codex:
+    title: Codex
+    purpose: OpenAI's agent, with skills for pull requests and the Agents SDK
+  gemini-neon:
+    title: Gemini Neon
+    purpose: Google's Antigravity CLI (agy), which runs Gemini 4 Neon, with a skill for the Gemini API
+    note: agy starts on Gemini Neon when your plan includes it (Free and Plus do not); /model inside agy changes the model. It reads ~/.agents/skills, but not ~/.agents/AGENTS.md
+  minimal:
+    title: Minimal
+    purpose: no agents, executables or skills; add what you want later
+  curated:
+    title: Complete
+    purpose: everything dot-agent ships, as it is
+  manual:
+    title: Select manually
+    purpose: one question for each part of the complete configuration
 
 sources:
   bundled: The skills that ship with dot-agent; the next questions ask about each one
@@ -55,3 +89,7 @@ agents:
     purpose: opencode, the open source coding agent
     exists: command -v opencode
     installer: curl -fsSL https://opencode.ai/v2/install | bash # https://opencode.ai/docs
+  antigravity:
+    purpose: Antigravity CLI (agy), Google's coding agent; it reads ~/.agents/skills but not ~/.agents/AGENTS.md
+    exists: command -v agy
+    installer: curl -fsSL https://antigravity.google/cli/install.sh | bash # https://antigravity.google/docs/getting-started/
