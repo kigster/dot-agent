@@ -167,14 +167,11 @@ module Dot
       # The manifest records absolute paths, and the work directory is often
       # reachable by more than one of them (a symlinked home, macOS's /var).
       # Two runs that disagreed about the spelling would each read the other's
-      # links as stale, so every run spells it the way the filesystem does.
+      # links as stale, so every run spells it the way the filesystem does,
+      # the first one included, which creates it.
       #
       # @return [Paths]
-      def resolved = paths.with(work: real(paths.work), resources: real(paths.resources), profile: real(paths.profile))
-
-      # @param dir [String]
-      # @return [String]
-      def real(dir) = File.exist?(dir) ? File.realpath(dir) : dir
+      def resolved = paths.with(**%i[work resources profile].to_h { [it, SafePath.real(paths.public_send(it))] })
 
       # @param kind [String]
       # @param tools [Array<Tool>]

@@ -19,7 +19,7 @@ module Dot
           data = File.file?(file) ? JSON.parse(File.read(file)) : {}
           raise ConfigError, damaged(file) unless well_formed?(data)
 
-          new(file, data)
+          new(file, data.merge(%w[paths fingerprints].to_h { [it, respelled(data.fetch(it, {}))] }))
         rescue JSON::ParserError
           raise ConfigError, damaged(file)
         end
@@ -30,6 +30,17 @@ module Dot
           "#{file} is not a manifest dota wrote; to start over, move #{File.dirname(file)} aside and install again"
         end
         private_class_method :damaged
+
+        # A record made through a linked home directory names each path as it
+        # was spelled then. Compared with the paths of this run, everything in
+        # it would read as somebody else's.
+        #
+        # @param section [Hash{String => String}] keyed by path
+        # @return [Hash{String => String}] the same, each directory spelled the way the filesystem does
+        def self.respelled(section)
+          section.transform_keys { File.join(SafePath.real(File.dirname(it)), File.basename(it)) }
+        end
+        private_class_method :respelled
 
         # @param data [Object] the parsed file
         # @return [Boolean] an object whose three sections are each an object of strings or booleans
@@ -89,7 +100,10 @@ module Dot
           roots = [skills, plugins].map { canonical(it) }
           paths.each_key do |dest|
             inside = roots.include?(canonical(File.dirname(dest))) && File.basename(dest) == File.basename(File.expand_path(dest))
-            raise ConfigError, "#{file} records #{dest}, outside #{skills} and #{plugins}" unless inside && SafePath.name?(File.basename(dest))
+            next if inside && SafePath.name?(File.basename(dest))
+
+            raise ConfigError, "#{file} records #{dest}, outside #{skills} and #{plugins}; " \
+                               "to start over, move #{File.dirname(skills)} aside and install again"
           end
         end
 

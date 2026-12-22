@@ -64,6 +64,19 @@ module Dot
         path
       end
 
+      # A path as the filesystem spells it, whether or not it exists yet. A
+      # directory is spelled the same before the run that creates it and after,
+      # which a plain `realpath` cannot do.
+      #
+      # @param path [String]
+      # @return [String] path, with every link in the part that exists resolved
+      def real(path)
+        File.realpath(path)
+      rescue SystemCallError
+        parent = File.dirname(path)
+        parent == path ? path : File.join(real(parent), File.basename(path))
+      end
+
       # Content read from a source must not reach outside it. The root is a
       # real directory (or file), and every symlink under it leads somewhere
       # under it: a repository's own internal links are fine, a link to

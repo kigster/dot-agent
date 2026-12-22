@@ -31,6 +31,26 @@ RSpec.describe Dot::Agent::SafePath do
     e
   end
 
+  describe ".real" do
+    subject { described_class.real(File.join(tmp, path)) }
+
+    before do
+      FileUtils.mkdir_p(File.join(tmp, "there"))
+      File.symlink("there", File.join(tmp, "link"))
+      File.symlink("loop", File.join(tmp, "loop"))
+    end
+
+    { "link" => "there", "link/not/yet" => "there/not/yet", "there/not" => "there/not", "loop/x" => "loop/x" }.each do |given, expected|
+      describe given do
+        let(:path) { given }
+
+        it { is_expected.to eq(File.join(tmp, expected)) }
+      end
+    end
+
+    it("ends at the root") { expect(described_class.real("/no-such-dir/x")).to eq("/no-such-dir/x") }
+  end
+
   describe ".tree!" do
     it("accepts a tree with no links") { expect(check).to be_nil }
 

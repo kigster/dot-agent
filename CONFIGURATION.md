@@ -185,7 +185,7 @@ A framework is a command that installs more than skills or plugins: a whole agen
 - **Matched against the installed name**, the `skills/<name>` or `plugins/<name>` you would look for, not the path inside the source.
 - **Both keys of a pair may be set, and order decides.** Rules apply top to bottom, the last match wins, and a name nothing matches gets the opposite of the first rule. `include_plugins: /.*/` followed by `exclude_plugins: /\Aruby-lsp\z/` takes every bundle but that one.
 - **Neither pair reaches inside a bundle.** The skills pair decides which skills fan out into `skills/`; the plugins pair decides which bundles are copied. A bundle stays whole.
-- **Tightening a filter or removing a source takes things back.** The next run removes what it installed last time and no longer installs, from the work directory and from `~/.agents`, and the link step sweeps the dangling links out of `~/.claude/skills`. A removed source's checkout under `.sources` goes too. A copy in `~/.agents` edited after dot-agent made it, and anything dot-agent did not make, is left alone and reported.
+- **Tightening a filter or removing a source takes things back.** The next run removes what it installed last time and no longer installs, from the work directory and from `~/.agents`, and the link step sweeps the dangling links out of `~/.claude/skills`. A removed source's checkout under `.sources` goes too. A copy in `~/.agents` edited after dot-agent made it, and anything dot-agent did not make, is left alone and reported. Nothing the configuration still asks for is taken back, also when the run had to leave it as it was: a plugin you edited keeps its skills, as far as the filters admit them.
 
 ## Saying which agents a source is for
 

@@ -35,6 +35,8 @@ module Dot
         #
         # @param checkout [Checkout]
         # @param refetch [Boolean] fetch again even when a checkout is there
+        # @yield just before a new checkout is moved into place, to record it: a run killed
+        #   between the two would otherwise leave a directory nobody knows
         # @return [Boolean] whether this source is ready to install from
         def fetch(checkout, refetch: false)
           return retrieve(checkout) if in_place?(checkout, refetch)
@@ -44,6 +46,7 @@ module Dot
             candidate = checkout.with(staging: scratch)
             next false unless retrieve(candidate)
 
+            yield if block_given?
             publish(candidate.dir, checkout.dir)
             true
           end

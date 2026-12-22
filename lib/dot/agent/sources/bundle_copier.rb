@@ -62,13 +62,14 @@ module Dot
 
           dest = File.join(plugins, name)
           reporter.note("#{source.name}: installing plugin -> plugins/#{name}")
-          return unless linker.claim(dest, source.name) { write(bundle_dir, dest) }
+          claimed = linker.claim(bundle_dir, dest, owner: source.name) { write(bundle_dir, dest) }
+          reporter.ok("plugins/#{name}") if claimed
 
-          reporter.ok("plugins/#{name}")
+          # An edited copy stays as it is, and so do the skills in it that the filters admit.
+          edited = linker.edited?(dest, source.name)
+          return unless (claimed || edited) && source.adopts?("skills")
 
-          return unless source.adopts?("skills")
-
-          skills_root = File.join(dry_run ? bundle_dir : dest, "skills")
+          skills_root = File.join(dry_run && !edited ? bundle_dir : dest, "skills")
           fanout.link(source, fanout.find(skills_root), label: "plugin") if File.directory?(skills_root)
         end
 
