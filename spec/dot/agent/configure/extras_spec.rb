@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 RSpec.describe Dot::Agent::Configure::Extras do
-  subject(:extras) { described_class.new(example:, agents: %w[claude codex]).call(configuration) }
+  subject(:extras) { described_class.new(shipped: [example], agents: %w[claude codex]).call(configuration) }
 
   let(:example) do
     { "agents" => [], "executables" => [{ "name" => "lint" }], "sources" => [{ "name" => "bundled" }] }

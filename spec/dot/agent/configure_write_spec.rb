@@ -12,7 +12,7 @@ RSpec.describe Dot::Agent::Configure, ".write" do
   include EditorScripts
 
   subject(:write) do
-    described_class.write(paths:, reporter: Dot::Agent::Reporter.new(err: stderr, color: false), prompt:, yes:, with:, env:)
+    described_class.write(paths:, reporter: Dot::Agent::Reporter.new(err: stderr, color: false), prompt:, flow:, answers:, yes:, with:, env:)
   end
 
   let(:root) { Dir.mktmpdir("configure-walk-") }
@@ -20,6 +20,8 @@ RSpec.describe Dot::Agent::Configure, ".write" do
   let(:paths) { Dot::Agent::Paths.default(env: { "XDG_CONFIG_HOME" => File.join(root, "xdg") }, home: root) }
   let(:env) { { "PATH" => scripts_dir, "VISUAL" => "", "EDITOR" => "" } }
   let(:stderr) { StringIO.new }
+  let(:flow) { "manual" }
+  let(:answers) { nil }
   let(:yes) { false }
   let(:with) { "vim" }
   let(:more) { false }
@@ -52,8 +54,48 @@ RSpec.describe Dot::Agent::Configure, ".write" do
     it { expect(stderr.string).to include("#{paths.config_file} is valid") }
   end
 
+  describe "with no flow" do
+    let(:flow) { nil }
+    let(:picked) { "ruby" }
+    let(:prompt) do
+      instance_double(TTY::Prompt, multi_select: %w[codex], yes?: more).tap do |asked|
+        allow(asked).to receive(:select) { |question, *| question.start_with?("Which configuration") ? picked : "keep" }
+      end
+    end
+
+    before { write }
+
+    describe "picking a starting configuration that names no agent" do
+      it("asks for the configuration and nothing about its blocks") { expect(prompt).to have_received(:select).once }
+      it { expect(prompt).to have_received(:multi_select).with("Which coding agents do you use?", anything) }
+      it { expect(configuration.fetch("sources").map { it.fetch("name") }).to include("ruby-marketplace") }
+      it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[codex]) }
+    end
+
+    describe "picking one that names its agent" do
+      let(:picked) { "claude-code" }
+
+      it { expect(prompt).not_to have_received(:multi_select) }
+      it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[claude]) }
+    end
+
+    describe "with an answers file that names none either" do
+      let(:answers) { File.join(root, "answers.yml").tap { File.write(it, "sources:\n  bundled: drop\n") } }
+
+      it("asks about the blocks the file leaves out, not which configuration") { expect(prompt).not_to have_received(:select).with(/Which configuration/, any_args) }
+      it { expect(prompt).to have_received(:select).with(/\Agoogle-cloud-data/, anything, default: 1) }
+    end
+
+    describe "picking the manual selection" do
+      let(:picked) { "manual" }
+
+      it { expect(prompt).to have_received(:select).with(/\Agoogle-cloud-data/, anything, default: 1) }
+    end
+  end
+
   describe "-y at a terminal" do
     let(:yes) { true }
+    let(:flow) { nil }
 
     before { write }
 

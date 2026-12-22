@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../configuration.schema.json
+#
+# Codex CLI, with OpenAI's skill for its Agents SDK.
+
+agents:
+  # https://learn.chatgpt.com/docs/codex/cli
+  - name: codex
+    exists: command -v codex
+    installer: curl -fsSL https://chatgpt.com/codex/install.sh | sh
+
+executables: []
+
+sources:
+  # The gem's skills for pull requests and Markdown.
+  - name: bundled
+    type: skills
+    bundled: true
+    include_skills: /\A(pr-review-cycle|markdown-conventions)\z/
+
+  # OpenAI's plugins, which replaced github.com/openai/skills. Most of the
+  # others need their plugin's MCP server; this skill stands on its own.
+  # https://github.com/openai/plugins
+  - name: openai
+    type: skills
+    repo: https://github.com/openai/plugins
+    path: plugins/openai-developers/skills
+    include_skills: /\Aagents-sdk\z/
+
+  # Skills you check into the profile itself.
+  - name: private-skills
+    type: skills
+    local: src/skills

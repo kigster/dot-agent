@@ -13,7 +13,7 @@ RSpec.describe Dot::Agent::Configure::Writer do
   let(:err) { StringIO.new }
   let(:reporter) { Dot::Agent::Reporter.new(err:, color: false) }
   let(:example) { { "agents" => [], "executables" => [], "sources" => [] } }
-  let(:extras) { Dot::Agent::Configure::Extras.new(example:, agents: %w[claude]) }
+  let(:extras) { Dot::Agent::Configure::Extras.new(shipped: [example], agents: %w[claude]) }
   let(:configuration) { example }
   let(:file) { paths.config_file }
   let(:backups) { Dir.glob("#{file}.backup.on.*") }

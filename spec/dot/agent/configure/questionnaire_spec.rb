@@ -15,6 +15,7 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
       "sources" => { "bundled" => "the gem's skills", "remote" => "someone else's" },
       "skills" => { "alpha" => "first", "beta" => "second" },
       "executables" => { "lint" => { "purpose" => "checks" } },
+      "configurations" => Dot::Agent::Configure.flows.to_h { [it, { "title" => it.upcase, "purpose" => "for #{it}" }] },
       "agents" => { "claude" => { "purpose" => "Claude Code", "exists" => "true", "installer" => "true" },
                     "codex" => { "purpose" => "Codex", "exists" => "true", "installer" => "true" } }
     )
@@ -32,6 +33,35 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
   # @return [Dot::Agent::Configure::Answers]
   def parsed(document) = Dot::Agent::Configure::Answers.parse(document, blocks:, agents: %w[claude codex])
 
+  describe "#flow, at a terminal with nothing given" do
+    subject(:picked) { described_class.new(blocks:, topics:, prompt:).flow(saved:) }
+
+    let(:prompt) { instance_double(TTY::Prompt, select: "python") }
+    let(:menu) { Dot::Agent::Configure.flows.to_h { ["#{it.upcase}: for #{it}", it] } }
+
+    before { picked }
+
+    it { is_expected.to eq("python") }
+
+    it "offers every configuration on one screen" do
+      expect(prompt).to have_received(:select).with("Which configuration do you want to start from?", menu, default: 1, per_page: menu.size)
+    end
+
+    describe "when the last run saved one" do
+      let(:saved) { parsed("flow" => "codex") }
+
+      it { expect(prompt).to have_received(:select).with(anything, menu, default: 5, per_page: menu.size) }
+    end
+  end
+
+  describe "#agents, at a terminal" do
+    subject(:picked) { described_class.new(blocks:, topics:, prompt:).agents(saved:) }
+
+    let(:prompt) { instance_double(TTY::Prompt, multi_select: %w[codex]) }
+
+    it { is_expected.to eq(%w[codex]) }
+  end
+
   describe "the curated flow" do
     let(:flow) { "curated" }
 
@@ -47,15 +77,8 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
     its(:agents) { is_expected.to eq([]) }
   end
 
-  describe "-y without a flow" do
-    let(:yes) { true }
-
-    its(:flow) { is_expected.to eq("curated") }
-    its(:choices) { is_expected.to eq(every_keep) }
-  end
-
-  describe "the custom flow under -y" do
-    let(:flow) { "custom" }
+  describe "the manual flow under -y" do
+    let(:flow) { "manual" }
     let(:yes) { true }
     let(:saved) { parsed("sources" => { "remote" => "unfilter" }, "skills" => { "beta" => "drop" }, "agents" => ["codex"]) }
 
@@ -63,15 +86,16 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
     its(:agents) { is_expected.to eq(["codex"]) }
   end
 
-  describe "the flow named in the answers" do
-    let(:given) { parsed("flow" => "minimal", "executables" => { "lint" => true }) }
+  describe "an answer that differs from the flow" do
+    let(:flow) { "minimal" }
+    let(:given) { parsed("executables" => { "lint" => true }) }
 
     its(:flow) { is_expected.to eq("minimal") }
     its(:choices) { is_expected.to include("executables/lint" => "keep", "sources/remote" => "drop") }
   end
 
-  describe "the custom flow with every answer in the file and nobody at a terminal" do
-    let(:flow) { "custom" }
+  describe "the manual flow with every answer in the file and nobody at a terminal" do
+    let(:flow) { "manual" }
     let(:given) do
       parsed("sources" => { "bundled" => "drop", "remote" => "keep" }, "executables" => { "lint" => "drop" }, "agents" => ["claude"])
     end
@@ -80,14 +104,14 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
     its(:agents) { is_expected.to eq(["claude"]) }
   end
 
-  describe "the custom flow with a question left and nobody at a terminal" do
-    let(:flow) { "custom" }
+  describe "the manual flow with a question left and nobody at a terminal" do
+    let(:flow) { "manual" }
 
     it { expect { answers }.to raise_error(Dot::Agent::UsageError, /nobody at a terminal.*-y/) }
   end
 
-  describe "the custom flow at a terminal" do
-    let(:flow) { "custom" }
+  describe "the manual flow at a terminal" do
+    let(:flow) { "manual" }
     let(:prompt) { instance_double(TTY::Prompt, select: "keep", multi_select: %w[claude]) }
 
     before { answers }
@@ -108,8 +132,8 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
     it { expect(prompt).to have_received(:multi_select).with("Which coding agents do you use?", { "claude: Claude Code" => "claude", "codex: Codex" => "codex" }) }
   end
 
-  describe "the custom flow at a terminal with saved answers" do
-    let(:flow) { "custom" }
+  describe "the manual flow at a terminal with saved answers" do
+    let(:flow) { "manual" }
     let(:saved) { parsed("sources" => { "remote" => "drop" }, "agents" => ["codex"]) }
     let(:prompt) { instance_double(TTY::Prompt, select: "keep", multi_select: %w[codex]) }
 
@@ -120,7 +144,7 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
   end
 
   describe "dropping the bundled source at a terminal" do
-    let(:flow) { "custom" }
+    let(:flow) { "manual" }
     let(:prompt) do
       instance_double(TTY::Prompt, multi_select: []).tap do |asked|
         allow(asked).to receive(:select) { |question, *| question.start_with?("bundled") ? "drop" : "keep" }
@@ -134,7 +158,7 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
   end
 
   describe "when the person cancels" do
-    let(:flow) { "custom" }
+    let(:flow) { "manual" }
     let(:prompt) { instance_double(TTY::Prompt).tap { allow(it).to receive(:select).and_raise(TTY::Reader::InputInterrupt) } }
 
     it { expect { answers }.to raise_error(Interrupt) }

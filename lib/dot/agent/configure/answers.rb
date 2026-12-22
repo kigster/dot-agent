@@ -7,7 +7,7 @@ module Dot
       # choice per block, and the agents. It is the `--answers` format, and
       # what `.dota.customizations.yml` holds:
       #
-      #   flow: custom
+      #   flow: manual
       #   sources:
       #     bundled: keep
       #     google-cloud-data: unfilter

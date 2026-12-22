@@ -20,14 +20,14 @@ Without a profile, `install` stops before it installs, copies or links anything,
 
 ```bash
 dota local generate                  # create a profile and publish it as a private repository
-dota configure                       # write its configuration from the example, block by block; see the README
+dota configure                       # write its configuration from one the gem ships, or block by block; see the README
 dota configure --edit --with vscode  # open the profile's configuration in an editor, then validate it
 dota config validate                 # check the profile's configuration with both validators
 dota config validate other.yml       # check any other file
-dota examples                        # print the example every configuration starts from
+dota examples                        # print the complete example
 ```
 
-The example is [`resources/configuration.example.yml`](resources/configuration.example.yml) and the schema is [`resources/configuration.schema.json`](resources/configuration.schema.json) (JSON Schema 2020-12). Editors with the YAML language server read the schema and complete keys as you type.
+The complete example is [`resources/configuration.example.yml`](resources/configuration.example.yml), smaller ones for one language or one agent are in [`resources/configurations`](resources/configurations), and the schema is [`resources/configuration.schema.json`](resources/configuration.schema.json) (JSON Schema 2020-12). Editors with the YAML language server read the schema and complete keys as you type.
 
 Validation happens twice, and the two agree: the JSON schema, and the same rules in Ruby, with messages that name the key and suggest the one you probably meant. `config validate`, `configure` and `local commit` run both; `install` runs the Ruby checks.
 

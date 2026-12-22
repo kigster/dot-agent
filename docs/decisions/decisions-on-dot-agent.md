@@ -27,7 +27,7 @@
   - `list`: every configured source, how it is narrowed, and what it installed. Reads only.
   - `agents [list|install|update] [NAME...]` and `executables ...`: report the entries of that block (the default), install what is missing (`--reinstall` reruns an installer for one already here), or run each `update:` line.
   - `examples`: print `configuration.example.yml`.
-  - `configure`: write the profile's `config/configuration.yml` from the shipped one, block by block; `--edit` opens it in an editor and validates it.
+  - `configure`: write the profile's `config/configuration.yml` from one the gem ships, or block by block; `--edit` opens it in an editor and validates it.
   - `config validate [FILE]`: check that file (default: the profile's) against `configuration.schema.json` and the installer's own checks.
 - Flags name their action: `--overwrite` replaces what is in `~/.agents` and repoints links aimed elsewhere; `--refetch` fetches every source again, atomically. There is no `--force`. `-n` / `--dry-run` works on every command that changes the profile, the configuration or what is installed; `concept` commands that open a file in the temporary directory have no such flag.
 - `install` installs no executable on its own: `openlanes` and `agent-lock` are ordinary `executables:` entries in the profile.
@@ -44,7 +44,7 @@
 - A personal profile is a private git repository. `generate` creates it at `${XDG_CONFIG_HOME:-$HOME/.config}/dot-agent/profile/` by default, or in the DIRECTORY the user names.
 - Layout: `README.md`, `.gitignore`, the marker `.dot-agent.yml`, `config/configuration.yml` (written by `configure`), `config/AGENTS.md` (personal additions to the global instructions), `.dota.customizations.yml` (the answers `configure` saved), `context/`, `src/skills/`, `src/plugins/`, and an optional `justfile`.
 - `src/skills/` and `src/plugins/` hold only what the owner adds. A profile never holds copies of the gem's bundled skills; those reach a machine through a `bundled: true` source, which the configuration includes, narrows or leaves out.
-- `configure` offers three Inquirex flows: custom (a question per block, the default at a terminal), curated (every block as shipped) and minimal (every block dropped). Its questions come from `configuration.example.yml`, the gem's skills and `configuration.topics.yml`. A file of answers, or a whole configuration, drives it without a TTY. It needs no LLM.
+- `configure` offers small configurations for one language or one agent, minimal, curated (the complete one) and manual (an Inquirex question per block of the complete one). Its questions come from `configuration.example.yml`, the gem's skills and `configuration.topics.yml`. A file of answers, or a whole configuration, drives it without a TTY. It needs no LLM.
 - `generate` never writes over an existing profile: it refuses anything but an empty directory. `-n` writes nothing.
 - The profile's git remote is the only shared state. A machine syncs by pulling the private profile repository and running `install`. There is no Redis, database or service behind it.
 - The gem keeps the provisioning engine, the generic global instructions, reusable skills, and neutral examples and templates. Context, preferences, the customized configuration, and private skills and plugins live in the profile.

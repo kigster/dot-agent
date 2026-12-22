@@ -5,26 +5,26 @@ require "tty-prompt"
 module Dot
   module Agent
     module CLI
-      # Writes the profile's configuration from the one the gem ships, asking
-      # about each block; or, with --edit, opens it in an editor and
+      # Writes the profile's configuration from one the gem ships, asking
+      # which, and for a manual selection about each block; or, with --edit, opens it in an editor and
       # validates it. Never commits.
       class Configure < Command
-        desc "Write the profile's configuration from the shipped one, block by block; --edit opens it in your editor instead"
+        desc "Write the profile's configuration from one the gem ships, or block by block; --edit opens it in your editor instead"
 
         option :flow, values: Dot::Agent::Configure.flows,
-                      desc: "custom: ask about each block (the default at a terminal); curated: keep every block as shipped; " \
-                            "minimal: drop every block"
+                      desc: "The configuration to start from (asked at a terminal). minimal: nothing; " \
+                            "curated: everything dot-agent ships; manual: ask about each block of it"
         option :answers, desc: "A YAML file of answers (flow, sources, skills, executables, agents), " \
                                "or a whole configuration to use as it is"
         option :yes, type: :boolean, default: false, aliases: ["-y"],
-                     desc: "Take the shipped configuration (with --flow custom, each saved answer) and open it in the editor"
+                     desc: "Take the shipped configuration (with --flow manual, each saved answer) and open it in the editor"
         option :edit, type: :boolean, default: false, desc: "Ask nothing: open the configuration in the editor, then validate it"
         option :with, type: :string, desc: "Editor to use: #{Dot::Agent::Configure.editor_names.join(", ")}; " \
                                            "default $VISUAL, then $EDITOR"
         option :dry_run, type: :boolean, default: false, aliases: ["-n"],
                          desc: "Ask and check, then print the configuration; write nothing. With --edit, print the editor command"
 
-        example ["", "-y", "--flow curated", "--flow minimal", "--answers answers.yml --dry-run", "--edit --with vscode", "--edit -n"]
+        example ["", "-y", "--flow ruby", "--flow minimal", "--answers answers.yml --dry-run", "--edit --with vscode", "--edit -n"]
 
         # @param options [Hash] the flags above, and --profile
         # @return [void]

@@ -82,6 +82,9 @@ module Dot
       # @return [String] the template every configuration starts from
       def example_config = File.join(resources, "configuration.example.yml")
 
+      # @return [String] the small configurations `configure` offers beside it
+      def starting_configurations = File.join(resources, "configurations")
+
       # @return [String] what `configure` says about each block of the example, and each agent it knows
       def topics = File.join(resources, "configuration.topics.yml")
 

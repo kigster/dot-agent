@@ -25,10 +25,17 @@ RSpec.describe Dot::Agent::Configure::Topics do
     it("asks about every skill of the gem") { is_expected.to include(*Dir.children(paths.skills_source).map { "skills/#{it}" }) }
   end
 
+  describe "the first question" do
+    it("words every flow") { expect(Dot::Agent::Configure.flows.map { topics.title(it) }).to all(match(/\A\S.*: \S/)) }
+    it { expect(topics.title("curated")).to eq("Complete: everything dot-agent ships, as it is") }
+    it { expect(topics.note("gemini-neon")).to include("/model") }
+    it { expect(topics.note("ruby")).to be_nil }
+  end
+
   describe "#agent_names" do
     subject { topics.agent_names }
 
-    it { is_expected.to include("claude", "codex", "amp", "opencode") }
+    it { is_expected.to include("claude", "codex", "amp", "opencode", "antigravity") }
   end
 
   describe "#agent" do

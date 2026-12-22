@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../configuration.schema.json
+#
+# JavaScript and TypeScript: React, interface review and browser tests. It
+# names no coding agent, so `dota configure` asks which ones you use.
+
+agents: []
+
+executables: []
+
+sources:
+  # A justfile with the same recipes in every repository, Node included.
+  - name: bundled
+    type: skills
+    bundled: true
+    include_skills: /\Aproject-justfile\z/
+
+  # React and Next.js, from Vercel. https://github.com/vercel-labs/agent-skills
+  - name: vercel
+    type: skills
+    repo: https://github.com/vercel-labs/agent-skills
+    path: skills
+    include_skills: /\A(react-best-practices|composition-patterns|web-design-guidelines)\z/
+
+  # Testing a local web application with Playwright, from Anthropic. https://github.com/anthropics/skills
+  - name: anthropic
+    type: skills
+    repo: https://github.com/anthropics/skills
+    path: skills
+    include_skills: /\Awebapp-testing\z/
+
+  # Skills you check into the profile itself.
+  - name: private-skills
+    type: skills
+    local: src/skills
