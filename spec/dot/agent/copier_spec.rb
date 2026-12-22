@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "date"
-require "json"
+require "digest"
 
 RSpec::Matchers.define_negated_matcher :not_change, :change unless RSpec::Matchers.method_defined?(:not_change)
 
@@ -63,6 +63,9 @@ RSpec.describe Dot::Agent::Copier do
   rescue Dot::Agent::Error => e
     e
   end
+
+  # @return [Array<String>] every file in the install record, relative to ~/.agents
+  def recorded = Dot::Agent::InstallRecord.load(paths).rows.map { it.path.delete_prefix(".agents/") }
 
   # @param path [String] relative to ~/.agents
   # @return [String]
@@ -207,7 +210,7 @@ RSpec.describe Dot::Agent::Copier do
       it { expect(installed).not_to include("skills/spare") }
       it { expect(installed).to include("skills/create-plan/SKILL.md") }
       it { expect(output).to include("skills/spare removed: the profile no longer installs it") }
-      it { expect(JSON.parse(File.read(agents_file(".dot-agent-copies.json"))).keys.grep(/\Askills/)).to eq(%w[skills/create-plan]) }
+      it { expect(recorded.grep(/skills/)).to eq(%w[skills/create-plan/SKILL.md]) }
     end
 
     describe "when it is a dry run" do
@@ -229,7 +232,7 @@ RSpec.describe Dot::Agent::Copier do
       it { expect(output).to include("skills/spare is no longer installed but was edited after dot-agent copied it, left alone") }
 
       it "forgets it, so the next run does not ask again" do
-        expect(JSON.parse(File.read(agents_file(".dot-agent-copies.json")))).not_to have_key("skills/spare")
+        expect(recorded.grep(/spare/)).to be_empty
       end
     end
   end
@@ -468,18 +471,148 @@ RSpec.describe Dot::Agent::Copier do
     it { expect(File).not_to exist(agents_file("skills/create-plan/.git")) }
   end
 
-  describe "a copy record naming a path outside its folder" do
-    before { write(paths.agents, ".dot-agent-copies.json", JSON.generate("skills/.." => "dir:x")) }
+  # The record is the only thing that lets a run replace or remove a copy.
+  describe "the install record" do
+    let(:record_file) { agents_file(".dot-agent-installed.csv") }
 
-    it { expect { summary }.to raise_error(Dot::Agent::ConfigError, /dot-agent-copies\.json/) }
+    # @param line [String] a row to add
+    # @return [void]
+    def add_to_record(line) = File.write(record_file, "#{line}\n", mode: "a")
 
-    it("touches nothing") { expect { attempt }.not_to(change { Dir.children(paths.agents).sort }) }
-  end
+    describe "after a first install" do
+      before { summary }
 
-  describe "a copy record naming a folder dot-agent does not copy" do
-    before { write(paths.agents, ".dot-agent-copies.json", JSON.generate("elsewhere/x" => "dir:x")) }
+      it "has every file the copy wrote, and no other" do
+        expect(recorded).to eq(installed.select { File.file?(agents_file(it)) }.sort - [".dot-agent-installed.csv"])
+      end
 
-    it { expect { summary }.to raise_error(Dot::Agent::ConfigError, /dot-agent-copies\.json/) }
+      it { expect(File.read(record_file)).to include(".agents/AGENTS.md,file,#{Digest::SHA256.hexdigest("# instructions\n")},\n") }
+    end
+
+    describe "after a dry run that would change things" do
+      let(:dry_run) { true }
+
+      before do
+        first_install
+        write(sources, "create-plan/SKILL.md", "newer\n")
+        FileUtils.rm_rf(File.join(paths.plugins, "a-bundle"))
+      end
+
+      it { expect { summary }.not_to(change { File.read(record_file) }) }
+    end
+
+    describe "after a run narrowed to some parts" do
+      let(:selection) { Dot::Agent::Selection.only(:skills) }
+
+      before do
+        first_install
+        write(sources, "create-plan/SKILL.md", "newer\n")
+        add_to_record(".claude/skills,link,,../.agents/skills")
+      end
+
+      it("keeps the entries of the others, links included") { expect { summary }.not_to(change { File.readlines(record_file).grep_v(/create-plan/) }) }
+      it("updates its own") { expect { summary }.to(change { File.readlines(record_file).grep(/create-plan/) }) }
+    end
+
+    describe "for an edited copy" do
+      before do
+        first_install
+        File.write(agents_file("skills/create-plan/SKILL.md"), "mine\n")
+      end
+
+      it("keeps the digest of what was installed") { expect { summary }.not_to(change { File.read(record_file) }) }
+    end
+
+    describe "when a copy fails half way" do
+      before do
+        FileUtils.ln_s(File.join(sources, "gone"), File.join(paths.skills, "gone"))
+        attempt
+      end
+
+      it("has what was copied before") { expect(recorded).to include("AGENTS.md", "skills/create-plan/SKILL.md") }
+
+      it "lets the next run finish, with no conflict" do
+        FileUtils.rm(File.join(paths.skills, "gone"))
+        expect(copier.call.conflicts).to eq(0)
+      end
+    end
+
+    # A run killed outright (power, SIGKILL) records nothing of the folder it
+    # was in; the next one finds the copy equal to its source and records it.
+    describe "when a run was killed before it recorded a copy" do
+      before do
+        first_install
+        File.write(record_file, File.readlines(record_file).grep_v(/create-plan/).join)
+        described_class.new(paths:, reporter:).call
+        write(sources, "create-plan/SKILL.md", "newer\n")
+      end
+
+      its(:conflicts) { is_expected.to eq(0) }
+    end
+
+    # A run killed outright runs no cleanup: what it saved on the way is all there is.
+    describe "while the run is still going" do
+      let(:seen) { {} }
+
+      before do
+        allow(reporter).to(receive(:ok).and_wrap_original { |original, line| original.call(line).tap { seen[line.split.first] = recorded } })
+        summary
+      end
+
+      it { expect(seen["plugins"]).to include("skills/create-plan/SKILL.md") }
+    end
+
+    describe "naming a path outside ~/.agents" do
+      before do
+        first_install
+        add_to_record(".agents/skills/../../.ssh/id,file,#{"a" * 64},")
+      end
+
+      it { expect { summary }.to raise_error(Dot::Agent::ConfigError, /dot-agent-installed\.csv is not an install record/) }
+      it("touches nothing") { expect { attempt }.not_to(change { installed }) }
+    end
+
+    describe "of a skill somebody added a file to" do
+      before do
+        first_install
+        write(paths.agents, "skills/create-plan/NOTES.md", "mine\n")
+        write(sources, "create-plan/SKILL.md", "newer\n")
+      end
+
+      its(:conflicts) { is_expected.to eq(1) }
+
+      it "keeps the added file, and the skill as it is" do
+        summary
+        expect(Dir.children(agents_file("skills/create-plan")).sort).to eq(%w[NOTES.md SKILL.md])
+      end
+    end
+
+    # What a run killed while it erased or replaced a copy leaves is hidden,
+    # and never half a skill under its own name.
+    describe "after a run was killed while it erased a retired skill" do
+      before do
+        write(sources, "spare/SKILL.md", "spare\n")
+        FileUtils.ln_s(File.join(sources, "spare"), File.join(paths.skills, "spare"))
+        first_install
+        FileUtils.rm(File.join(paths.skills, "spare"))
+        FileUtils.mv(agents_file("skills/spare"), agents_file("skills/.spare.dot-agent-1"))
+        summary
+      end
+
+      it { expect(Dir.children(agents_file("skills"))).to eq(%w[create-plan]) }
+      it { expect(recorded.grep(/spare/)).to be_empty }
+    end
+
+    describe "of a skill with a file name it cannot hold" do
+      before do
+        write(sources, "create-plan/two\nlines.md", "x\n")
+        summary
+      end
+
+      it { expect(recorded.grep(/create-plan/)).to be_empty }
+      it { expect(output).to include("skills/create-plan holds a name the install record cannot keep; dota will not update or remove it") }
+      it("can be read by the next run") { expect { copier.call }.not_to raise_error }
+    end
   end
 
   describe "a skill someone put in ~/.agents/skills by hand" do
@@ -490,30 +623,6 @@ RSpec.describe Dot::Agent::Copier do
     end
 
     it("is never taken back") { expect(File.read(agents_file("skills/handmade/SKILL.md"))).to eq("mine\n") }
-  end
-
-  describe "a malformed copy record" do
-    before do
-      write(paths.agents, ".dot-agent-copies.json", "[1, 2]")
-    end
-
-    it { expect { summary }.to raise_error(Dot::Agent::ConfigError, /dot-agent-copies\.json/) }
-  end
-
-  describe "a copy record that is not JSON" do
-    before { write(paths.agents, ".dot-agent-copies.json", "{") }
-
-    it { expect { summary }.to raise_error(Dot::Agent::ConfigError, /dot-agent-copies\.json/) }
-  end
-
-  describe "a copy record that is a symbolic link" do
-    before do
-      write(tmp, "elsewhere.json", "{}")
-      FileUtils.mkdir_p(paths.agents)
-      File.symlink(File.join(tmp, "elsewhere.json"), agents_file(".dot-agent-copies.json"))
-    end
-
-    it { expect { summary }.to raise_error(Dot::Agent::ConfigError, /symbolic link/) }
   end
 
   describe "profile instructions that replace a generic section" do

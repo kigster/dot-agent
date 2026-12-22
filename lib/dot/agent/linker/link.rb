@@ -51,6 +51,7 @@ module Dot
         def relink(source, dest, label, want)
           current = File.readlink(dest)
           if current == want || File.expand_path(current, File.dirname(dest)) == source
+            context.record.add(dest) unless context.dry_run
             context.tally.bump(:already)
             return context.reporter.note("#{label} already linked")
           end
@@ -78,6 +79,7 @@ module Dot
 
           FileUtils.mkdir_p(File.dirname(dest))
           File.symlink(want, dest)
+          context.record.add(dest)
         end
 
         # @return [void]

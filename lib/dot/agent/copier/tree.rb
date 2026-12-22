@@ -16,6 +16,8 @@ module Dot
       # The copy lands under a hidden scratch name beside its destination and
       # is renamed into place only when complete, so a copy that fails halfway
       # leaves the earlier one, or nothing, never a part that an agent loads.
+      # The earlier one is renamed out of the way before it is deleted: half of
+      # it left by a run that was killed would pass for a copy somebody edited.
       module Tree
         module_function
 
@@ -27,9 +29,11 @@ module Dot
           FileUtils.mkdir_p(File.dirname(to))
           scratch = SafePath.scratch_beside(to)
           copy_resolved(from, scratch)
-          FileUtils.rm_rf(to)
+          replaced = "#{scratch}-replaced"
+          File.rename(to, replaced) if File.exist?(to) || File.symlink?(to)
           File.rename(scratch, to)
           scratch = nil
+          FileUtils.rm_rf(replaced)
         rescue SystemCallError => e
           raise Error, "could not copy #{from}: #{e.message}"
         ensure

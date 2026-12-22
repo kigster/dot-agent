@@ -24,6 +24,13 @@ module Dot
     # @example
     #   Dot::Agent::Copier.new(paths: Dot::Agent::Paths.default, reporter: Dot::Agent::Reporter.new).call
     class Copier
+      # @return [String] the instructions' name in ~/.agents, its only file outside a folder
+      INSTRUCTIONS = "AGENTS.md"
+
+      # @param paths [Paths]
+      # @return [Array<String>] the folders and files the copy puts in ~/.agents
+      def self.labels(paths) = Table.for(paths).map(&:label)
+
       # @param paths [Paths]
       # @param reporter [Reporter]
       # @param dry_run [Boolean] say what would be copied, write nothing
@@ -41,16 +48,19 @@ module Dot
       # @return [Summary] what was copied, left alone, skipped and refused
       # @raise [NotBuilt] when the sources build produced no skills
       # @raise [LinkedHome] when ~/.agents is a symlink and overwrite is off
+      # @raise [ConfigError] when the install record is not one dota wrote
       # @raise [Error] when a file cannot be copied
       def call
         preflight.require_built!
         header
         preflight.release_link!
-        table = Table.for(paths)
-        provenance = Provenance.load(paths.agents, labels: table.map(&:label))
+        provenance = Provenance.load(paths)
         FileUtils.mkdir_p(paths.agents) unless dry_run
         placer = Placer.new(agents: paths.agents, reporter:, dry_run:, overwrite:, provenance:)
-        summary = table.select { selection.include?(it.part) }.sum(Summary.zero) { placer.call(it) }
+        # Saved after every row, so a run killed outright forgets one row at most.
+        summary = Table.for(paths).select { selection.include?(it.part) }.sum(Summary.zero) do |entry|
+          placer.call(entry).tap { provenance.save unless dry_run }
+        end
         footer(summary)
         summary
       ensure

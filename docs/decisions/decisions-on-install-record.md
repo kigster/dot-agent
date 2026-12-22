@@ -1,0 +1,28 @@
+# Decisions on the install record
+
+`dota` replaces and deletes files in a person's home directory. The install record says which ones are its own.
+
+## The record
+
+- `~/.agents/.dot-agent-installed.csv`, on the machine and never committed. It is the only record of what this machine has. There is no migration from the earlier JSON one: the next install records every copy that still matches its source.
+- Columns: `path`, `kind` (`file` or `link`), `sha256` (files), `target` (links). A header row, sorted by path, written atomically.
+- A row for every file the copy step writes and every link the link step makes. An identical copy or a correct link that was already there is recorded too.
+- `path` is relative to the home directory. What `AGENTS_DIR`, `CLAUDE_DIR`, `CODEX_HOME` or `XDG_CONFIG_HOME` puts outside it is recorded by its absolute path. An absolute path inside the home directory is refused, so every file has one spelling.
+- `--dry-run` writes nothing. A run narrowed by `--skills` and the like changes only the rows of the parts it covers. The record is saved after each part, and after an error.
+- A folder is erased or replaced by renaming it aside first, so a run killed in the middle leaves no half skill that would pass for an edited one.
+
+## What it is trusted for
+
+- An item (a skill, a plugin, a context entry, a script) is unchanged when its files are exactly its rows: each SHA-256 matches, nothing is missing and nothing was added. Only then is it updated, or removed when its source is gone. Empty folders do not count.
+- An edited file keeps its recorded SHA-256, so it never matches again. An edited item its source no longer has is reported once and forgotten: from then on it is the person's own.
+- Every row is untrusted. A file with one malformed line (a path that climbs, an unknown kind, a bad digest, a path twice) or one file outside `AGENTS.md`, `context/`, `skills/`, `plugins/` and `bin/` of `~/.agents` is refused whole, with exit 78. So is one inside a `.git`.
+- A link is acted on only when it is an instruction link, or is in `~/.claude` or its `skills`, `commands`, `agents` or `plugins`, and leads into `~/.agents`. Any other link row is kept and ignored rather than refused, because a run with another `CODEX_HOME` writes such rows.
+
+## Removing an installation
+
+- It refuses while the profile holds anything `origin` does not: uncommitted or untracked files, unpushed commits on any branch, a stash, a file git ignores (other than the schema copy and `.DS_Store`), no `origin`, or no repository. Anything git cannot answer counts as no. It does not contact the remote.
+- It lists everything it will remove, then asks once, with No as the default. `-y` skips the question; no terminal without `-y` or `-n` is a usage error (64).
+- It works file by file. Each file and link is compared with its row again right before it is deleted. What was edited or added, what is reached through a symbolic link, and what the list did not show stays; so does the folder it is in.
+- The folders recorded files were in are removed when they are empty, deepest first, then `~/.agents`. An empty folder somebody made, backups, the work directory, the remote repository, the coding agents and the executables stay. So do folders outside `~/.agents` that the link step had to create.
+- The record keeps the rows of what was kept, and goes when there are none.
+- The profile goes last, renamed aside before it is deleted, so a run that stops can be repeated. A profile that is a link to a checkout loses the link and keeps the checkout.

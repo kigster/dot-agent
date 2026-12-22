@@ -4,6 +4,7 @@ PATH
     dot-agent (1.0.1)
       asciidoctor-pdf (~> 2.3)
       asciidown (= 0.1.0)
+      csv (~> 3.3)
       dry-cli (~> 1.4)
       dry-cli-autocomplete (~> 0.6)
       dry-cli-help (~> 0.6)
@@ -91,6 +92,7 @@ GEM
     coverage-badge (0.1.1)
     css_parser (1.22.0)
       addressable
+    csv (3.3.8)
     cucumber-core (20.1.0)
       cucumber-gherkin (> 36, < 43)
       cucumber-messages (> 31, < 35)
@@ -403,6 +405,7 @@ CHECKSUMS
   contracts (0.17.3) sha256=e72e626413ea47099becb7b5683beb1c2ea902c69f5bad55c9258fe2b48314d7
   coverage-badge (0.1.1) sha256=f4ada4edadfa98cd99a50ab49f04ffc1af926e9f00513a063b774bd683eda131
   css_parser (1.22.0) sha256=f274988a40c6178305530d60e7deb5162f7b5538b701b61b5488fc703e5b40c1
+  csv (3.3.8) sha256=1cac2923c8aace44c53f43953ab4ba38f347f4edccccec31c1e6036c09bf8a07
   cucumber-core (20.1.0) sha256=1a2727ae27705f45c7732b8f1f19c0cf068696cf6bac9ccee2d62b575c7cf9d5
   cucumber-gherkin (42.0.1) sha256=427efa1996770fd91a6e860e3f2e8b644108682256f4189db494fe85f4595e2f
   cucumber-messages (34.2.1) sha256=1de715dfeaa237939b8ab008987d3fbf3118ba32a86d844fd1503396ecc5bf7e

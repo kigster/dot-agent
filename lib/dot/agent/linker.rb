@@ -28,6 +28,10 @@ module Dot
       # nothing; one link per bundle puts ours beside Claude's files.
       DESCEND_DIRS = %w[skills commands agents plugins].freeze
 
+      # @param paths [Paths]
+      # @return [Array<String>] every agent's instructions file, linked to ~/.agents/AGENTS.md
+      def self.instruction_links(paths) = Instructions.targets(paths)
+
       # @param paths [Paths] reads agents, claude and home
       # @param reporter [Reporter] where every line goes
       # @param dry_run [Boolean] report what would happen, write nothing
@@ -49,9 +53,14 @@ module Dot
       # @return [Summary] what the run did, counted per outcome
       # @raise [MissingSourceError] when ~/.agents is missing on a real run, or
       #   has no AGENTS.md while the run links it
+      # @raise [ConfigError] when the install record is not one dota wrote
       def call
-        context = Context.new(paths:, reporter:, tally: Tally.new, dry_run:, overwrite:, selection:)
+        record = InstallRecord.load(paths)
+        context = Context.new(paths:, reporter:, tally: Tally.new, dry_run:, overwrite:, selection:, record:)
         Run.new(context).call
+      ensure
+        # The links made before an error are recorded all the same.
+        record.save if record && !dry_run
       end
 
       private

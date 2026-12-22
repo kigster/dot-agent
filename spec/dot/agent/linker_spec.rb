@@ -436,4 +436,94 @@ RSpec.describe Dot::Agent::Linker do
       it { is_expected.to eq(".agents/skills/foo") }
     end
   end
+
+  describe "the install record" do
+    subject(:recorded) { links_in_record }
+
+    let(:record) { Dot::Agent::InstallRecord.load(paths) }
+    let(:links_in_record) { record.rows.select(&:link?).to_h { [it.path, it.target] } }
+
+    describe "after a first run" do
+      before { summary }
+
+      it { is_expected.to include("AGENTS.md" => ".agents/AGENTS.md", ".claude/CLAUDE.md" => "../.agents/AGENTS.md", ".claude/skills" => "../.agents/skills") }
+      it("has every link") { expect(recorded.size).to eq(summary.linked) }
+    end
+
+    describe "when a link was already right" do
+      let(:links) { { ".claude/CLAUDE.md" => "../.agents/AGENTS.md" } }
+
+      before { summary }
+
+      it { is_expected.to include(".claude/CLAUDE.md") }
+    end
+
+    describe "when a link points somewhere else" do
+      let(:links) { { ".claude/CLAUDE.md" => "../elsewhere.md" } }
+      let(:files) { super().merge("elsewhere.md" => "mine\n") }
+
+      before { summary }
+
+      it { is_expected.not_to include(".claude/CLAUDE.md") }
+    end
+
+    describe "when ~/.claude/skills is a real folder" do
+      let(:files) { super().merge(".claude/skills/mine/SKILL.md" => "mine\n") }
+
+      before { summary }
+
+      it { is_expected.to include(".claude/skills/create-plan" => "../../.agents/skills/create-plan") }
+      it { is_expected.not_to include(".claude/skills/mine", ".claude/skills") }
+    end
+
+    describe "when a skill linked on its own leaves ~/.agents" do
+      before do
+        FileUtils.mkdir_p(at(".claude/skills"))
+        described_class.new(paths:, reporter:).call
+        FileUtils.rm_rf(at(".agents/skills/create-plan"))
+        summary
+      end
+
+      it { is_expected.not_to include(".claude/skills/create-plan") }
+      it { is_expected.to include(".claude/plugins") }
+    end
+
+    describe "when the link of a whole folder became a real folder" do
+      before do
+        described_class.new(paths:, reporter:).call
+        File.delete(at(".claude/skills"))
+        FileUtils.mkdir_p(at(".claude/skills"))
+        summary
+      end
+
+      it { is_expected.to include(".claude/skills/create-plan") }
+      it { is_expected.not_to include(".claude/skills") }
+    end
+
+    describe "after a dry run" do
+      let(:dry_run) { true }
+
+      it { expect { summary }.not_to(change { Dir.children(paths.agents) }) }
+    end
+
+    describe "when the run makes only the instruction links" do
+      let(:selection) { Dot::Agent::Selection.only(:agents_md) }
+
+      before do
+        described_class.new(paths:, reporter:).call
+        summary
+      end
+
+      it("keeps the rows of the folder links") { is_expected.to include(".claude/skills") }
+    end
+
+    describe "when the run stops half way" do
+      let(:files) { super().merge(".claude/skills" => "a file\n", ".codex" => "a file\n") }
+
+      it "has the links made before" do
+        expect { summary }.to raise_error(SystemCallError)
+        expect(recorded.keys).to eq(%w[.claude/CLAUDE.md AGENTS.md])
+      end
+    end
+  end
 end
