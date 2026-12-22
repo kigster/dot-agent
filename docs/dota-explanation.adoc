@@ -58,6 +58,8 @@ It then offers to open the templates in `context/` in your editor, one by one. T
 
 It then symlinks every agent's instructions file to `~/.agents/AGENTS.md`, and links the skills and plugins in `~/.agents/skills` and `~/.agents/plugins` into `~/.claude`.
 
+An instructions file you already have is renamed with the date, not deleted.
+
 To replace the skills and plugins that are already there too, run `dota install --overwrite`. It first saves the ones you edited or made yourself under `~/.agents/.backups`.
 
 Every file it installs is listed in `config/file-manifest.csv`, with its checksum. When a source later brings a skill that is not on the list, `dota install` warns you, installs it all the same, and adds it. The list blocks nothing: the configuration alone decides what is installed.
