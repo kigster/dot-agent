@@ -11,6 +11,40 @@ dota install                        # install it on this machine
 dota refresh                        # later: pull every source and update what is installed
 ```
 
+## Latest Release: Backwards Compatibility
+
+> [!WARNING]
+> <details>
+> <summary><h4>Breaking changes between 1.0.1 → 1.1.0</h4></summary>
+>
+> **Breaking changes between 1.0.1 → 1.1.0**
+>
+> Commands:
+>
+> - `dota generate` is now `dota local generate`, and `dota checkout` is now `dota local clone`. The old names are gone.
+> - `dota configure --flow custom` is now `--flow manual`. Without `--flow`, `dota configure` first asks which configuration to start from, and no longer starts with a question about each block.
+> - `dota agents` and `dota executables` print their list on STDOUT instead of STDERR. They exit 64 for `--reinstall` without `install` and for `-n` with `list`, and 78 when you name an entry that has no `installer:` or `update:` line to run.
+> - `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` must be absolute paths. A relative one exits 64, and an empty one counts as unset.
+> - `dota local clone` refuses an address with white space in it, unless it is a path, and a repository whose `config` folder is a symbolic link. `--profile` refuses a URL.
+>
+> Installed files: `~/.agents/.dot-agent-installed.csv` replaces `~/.agents/.dot-agent-copies.json`, and nothing is migrated. The first `dota install` records every copy that still matches its source and reports any other as a conflict; `dota install --overwrite` replaces those and saves the old ones under `~/.agents/.backups`.
+>
+> Your `config/configuration.yml`: `dota install` and every other command that reads it now exit 78, before they change anything, for what `dota config validate` refuses. Run that command to see what yours has:
+>
+> | Refused now                                                                                                                       | Write instead                                            |
+> | :-------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------- |
+> | `agents:`, `executables:` or `sources:` with nothing after it, such as when its last entry is commented out                       | `agents: []`, or leave the key out                       |
+> | An empty file                                                                                                                     | `dota configure`, or `{}` to install nothing             |
+> | `installer:`, `exists:`, `update:`, `adopt:`, or a source's `agents:` or `exclude_agents:`, with nothing after it                 | Give it a value, or drop the key                         |
+> | A command line or a `repo:` that is blank or not text                                                                             | Give it one, or drop the key; a source needs its `repo:` |
+> | `adopt: skills`                                                                                                                   | `adopt: [skills]`                                        |
+> | `name: Claude Code`, `name: "@scope/pkg"`: white space or a `/` in the name of an agent or executable, or in a source's `agents:` | One word, such as `claude`                               |
+> | One name used twice under `agents:` or under `executables:`                                                                       | One entry for each name                                  |
+> | The same agent twice in a source's `agents:`, or the same word twice in `adopt:`                                                  | Name it once                                             |
+> | A filter with an empty pattern, such as `include_skills: ""`                                                                      | A pattern, or drop the key                               |
+>
+> </details>
+
 ## The problem
 
 Every coding agent keeps its own copy of the same things. Claude Code, Codex, Amp and opencode each look for global instructions, skills and plugins in a different directory, and the skills worth having are scattered across dozens of git repositories and marketplaces. Installing them by hand works on one machine for one agent. On the second laptop, or the third agent, the copies drift: a skill is updated in one place and stale in another, nobody remembers which repository a skill came from, dropping a source leaves its skills behind, a script that syncs the directories overwrites the skill you edited, and your personal instructions end up mixed into tools you meant to share.
