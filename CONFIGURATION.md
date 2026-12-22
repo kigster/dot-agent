@@ -62,7 +62,9 @@ sources: [...]      # where skills and plugins come from
 hooks: {...}        # programs the agents run at fixed points of a session
 ```
 
-Any other key is an error.
+Any other key is an error, and so is an empty file. A block is a list (`hooks:` is a mapping): for none, leave it out or write `agents: []`. A key with nothing after it is an error everywhere.
+
+`dota config validate` and every command that reads the file refuse the same configurations, with exit code 78, before anything is changed.
 
 ## `agents:` and `executables:`
 
@@ -83,8 +85,8 @@ executables:
 
 | Key         | Required | Meaning                                                                                                                                                                                            |
 | :---------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`      | yes      | What it is called. Sources name agents in `agents:` / `exclude_agents:` by this.                                                                                                                   |
-| `installer` | yes      | The vendor's own install line, copied from their install page. It runs through a shell, because a `curl … \| sh` needs one.                                                                        |
+| `name`      | yes      | What it is called: one word without white space or `/`, once per block. Sources name agents in `agents:` / `exclude_agents:` by this.                                                              |
+| `installer` | no       | The vendor's own install line, copied from their install page. It runs through a shell, because a `curl … \| sh` needs one. Without it, dota only looks whether the entry is here.                 |
 | `exists`    | no       | How to tell it is already installed. Any command line, through a shell; exit 0 means installed and the installer is skipped. Without it, the check is whether something named `name` is on `PATH`. |
 | `update`    | no       | How to bring it up to date. Only `dota agents update` (or `executables update`) runs it.                                                                                                           |
 
@@ -174,13 +176,13 @@ A framework is a command that installs more than skills or plugins: a whole agen
 
 ## Narrowing a source
 
-| Key               | Effect                                                            |
-| :---------------- | :---------------------------------------------------------------- |
-| `include_skills`  | Install only the skills whose name matches.                       |
-| `exclude_skills`  | Install every skill except those whose name matches.              |
-| `include_plugins` | Install only the bundles whose name matches.                      |
-| `exclude_plugins` | Install every bundle except those whose name matches.             |
-| `adopt`           | `[skills]`, `[plugins]` or both (`command`, `plugin`, `plugins`). |
+| Key               | Effect                                                                    |
+| :---------------- | :------------------------------------------------------------------------ |
+| `include_skills`  | Install only the skills whose name matches.                               |
+| `exclude_skills`  | Install every skill except those whose name matches.                      |
+| `include_plugins` | Install only the bundles whose name matches.                              |
+| `exclude_plugins` | Install every bundle except those whose name matches.                     |
+| `adopt`           | A list: `[skills]`, `[plugins]` or both (`command`, `plugin`, `plugins`). |
 
 - **Values are regular expressions.** The slashes are optional; `/re/i` and the `m` and `x` flags work. Anchor whole names with `\A` and `\z`, because a bare `tdd` also matches `tdd-helper`.
 - **Matched against the installed name**, the `skills/<name>` or `plugins/<name>` you would look for, not the path inside the source.
@@ -195,7 +197,7 @@ A framework is a command that installs more than skills or plugins: a whole agen
 | `agents`         | Only for these agents.                               |
 | `exclude_agents` | For every agent in the `agents:` block except these. |
 
-- **One or the other**, never both on one source.
+- **One or the other**, never both on one source. Each is a list of names as the `agents:` block writes them, none of them twice.
 - **Leaving both out means portable.** Most sources are, so the vendor-locked source is the one that has to say so.
 - **Names are matched against the `agents:` block.** A source no configured agent would read is skipped and reported, and what it installed before is removed, because being for nobody here is a decision.
 - **A source that could not be fetched keeps what it installed.** A network that was down is not an instruction to uninstall anything. The run installs everything else, then exits 1 and names the source.

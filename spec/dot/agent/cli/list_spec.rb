@@ -19,6 +19,13 @@ RSpec.describe Dot::Agent::CLI::List, type: :aruba do
   it { expect(command.stdout).to include("Configured sources").and include("[not cloned]") }
   it { expect(command.stdout).to include("nothing installed yet") }
 
+  describe "when an agent is a number" do
+    let(:configuration) { "agents: [.nan]\n" }
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(command.stderr).to include("agents: entry 1 must be a mapping with a `name:`, got NaN") }
+  end
+
   describe "when no configuration exists yet" do
     let(:configuration) { nil }
 

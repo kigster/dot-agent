@@ -33,6 +33,15 @@ module Dot
       # @raise [ConfigError] when the installer would refuse it
       def self.validate(document) = Configuration.new(document)
 
+      # @param value [String] the value of `include_skills:` or one of its kin
+      # @return [String, nil] why it is no regular expression; nil when it is one
+      def self.filter_fault(value)
+        Pattern.compile(value, "", "")
+        nil
+      rescue ConfigError => e
+        e.message.delete_prefix(":  ")
+      end
+
       # @param file [String] a configuration on disk, anywhere
       # @return [Configuration]
       # @raise [ConfigError] when the installer would refuse it
