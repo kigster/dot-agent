@@ -27,7 +27,7 @@ Ruby 4.0 under rbenv: `eval "$(rbenv init -)"` before any Ruby command. Run `dir
 ```bash
 bundle install                    # install gems
 
-just test                         # rspec, the whole suite, about 25 seconds
+just test                         # rspec, the whole suite, several minutes
 just test spec/dot/agent/paths_spec.rb      # one file
 just test spec/dot/agent/paths_spec.rb:12   # one example, by line
 just test-coverage                # rspec with SimpleCov; open coverage/index.html

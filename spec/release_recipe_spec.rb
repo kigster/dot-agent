@@ -4,24 +4,16 @@ require "digest"
 require "open3"
 require "tmpdir"
 
-# A published gem cannot be taken back, so the recipes never publish one. The
-# tag has its own spec (release_tag_spec.rb); this one reads the justfile, so
-# that nobody can put a force push of a branch or a deleted release in it, and
-# builds the gem the way `just release-check` does.
+# A release is `rake release`, which release_spec.rb runs. This one reads the
+# justfile, so that no recipe grows a release of its own, and builds the gem.
 RSpec.describe "the release recipes" do
   let(:justfile) { File.read(File.expand_path("../justfile", __dir__)) }
   let(:release) { recipe("release") }
   let(:release_check) { recipe("release-check") }
-  let(:shared_checks) { recipe("_release-checks") }
-  # The three recipes without their comments, which may mention what they avoid.
-  let(:release_recipes) { [release, release_check, shared_checks].join }
-  # What no recipe may run: a force push in any spelling, a pushed set of tags, an
+  # What no recipe may run: a gem push, a force push in any spelling, a pushed set of tags, an
   # overwritten or deleted tag, and a deleted or overwritten GitHub release. A push
-  # of any kind goes through bin/release-tag, so `git ... push` is out too.
-  let(:forbidden) { /--force|\bgit\b.*\bpush\b|\bpush\b.*\s(-f|\+\S)|--tags|\btag\b.*\s-\w*[fd]\b|--delete|--mirror|--clobber|release (delete|upload)/ }
-  # The only way a recipe may mention `gem push`: one quoted @echo, with no command
-  # substitution and nothing after it.
-  let(:printed_only) { /\A\s*@echo "[^"`$]*"\s*\z/ }
+  # of any kind goes through bin/release, so `git ... push` is out too.
+  let(:forbidden) { /--force|\bgem\s+push\b|\bgit\b.*\bpush\b|\bpush\b.*\s(-f|\+\S)|--tags|\btag\b.*\s-\w*[fd]\b|--delete|--mirror|--clobber|release (delete|upload)/ }
 
   # @param name [String] a recipe
   # @return [String, nil] its header and its body
@@ -30,7 +22,7 @@ RSpec.describe "the release recipes" do
   end
 
   describe "the forbidden pattern" do
-    ["git push -f origin main", "git -C . push -f origin main", "git push --force-with-lease", "git push origin +main",
+    ["gem push pkg/x.gem", "git push -f origin main", "git -C . push -f origin main", "git push --force-with-lease", "git push origin +main",
      "git push --tags", "git tag -f v1.0.0", "git tag -a -f v1.0.0 -m x", "git tag -d v1.0.0", "git push origin --delete v1.0.0",
      "gh release delete v1.0.0 -y", "gh release upload v1.0.0 x.gem --clobber"].each do |line|
       context "with #{line}" do
@@ -47,56 +39,23 @@ RSpec.describe "the release recipes" do
     end
   end
 
-  describe "the printed-only pattern" do
-    context "with the line the release recipe prints" do
-      subject { %(    @echo "  gem push pkg/dot-agent-{{ version }}.gem") }
-
-      it { is_expected.to match(printed_only) }
-    end
-
-    ['@echo "x"; gem push pkg/x.gem', '@echo "$(gem push pkg/x.gem)"', '@echo "`gem push pkg/x.gem`"', "gem push pkg/x.gem"].each do |line|
-      context "with #{line}" do
-        subject { line }
-
-        it { is_expected.not_to match(printed_only) }
-      end
-    end
-  end
-
   describe "the justfile" do
     # Every line of every recipe that runs something: no comments, no blank lines.
     let(:commands) { justfile.lines.grep_v(/^\s*(#|$)/) }
 
-    it { expect(release).not_to be_nil }
-    it { expect(release_check).not_to be_nil }
-    it { expect(shared_checks).not_to be_nil }
-
-    it "has no recipe that forces, overwrites or deletes anything published" do
+    it "has no recipe that publishes, forces, overwrites or deletes anything" do
       expect(commands.grep(forbidden)).to be_empty
     end
 
-    it "never hides a failure in the release recipes" do
-      expect(release_recipes).not_to match(%r{\|\| true|2>\s*/dev/null|2>&1\s*\)?\s*$})
+    it "releases through rake release, and nothing else" do
+      expect(release).to eq("release:\n    {{ bundle }} rake release\n")
     end
 
-    it "never runs gem push, only prints it" do
-      expect(commands.grep(/gem\s+push/)).to all(match(printed_only))
-    end
-
-    it "gives release and release-check exactly one dependency, the shared checks" do
-      expect([release, release_check].map { it[/\A[^:\n]+:([^\n#]*)/, 1].split }).to eq([["_release-checks"], ["_release-checks"]])
-    end
-
-    it "asks RubyGems first, then runs CI, the gem build, and both tests of that very file" do
-      expect(shared_checks).to match(%r{release-tag check.*\n.*ci\n.*build-gem pkg\n.*smoke-gem pkg/dot-agent-\{\{ version \}\}\.gem\n.*integration-test pkg/dot-agent-\{\{ version \}\}\.gem\n\n})
-    end
-
-    it "tags only through its script, then makes the GitHub release through its own script" do
-      expect(release.lines.drop(1).grep_v(/@echo/).map(&:strip)).to eq(["bin/release-tag tag {{ version }}", "bin/github-release {{ version }} --repo {{ repo }}"])
-    end
-
-    it "leaves release-check with nothing that writes after its dependencies" do
-      expect(release_check.lines.drop(1).reject { it.strip.empty? }).to all(match(/^\s*@echo /))
+    it "asks RubyGems first in release-check, then runs CI, the gem build, and both tests of that very file" do
+      expect(release_check.lines(chomp: true).drop(1).reject(&:empty?).map(&:strip)).to eq(
+        ["bin/release-tag check {{ version }}", "{{ just_executable() }} ci", "bin/build-gem pkg",
+         "bin/smoke-gem pkg/dot-agent-{{ version }}.gem", "bin/integration-test pkg/dot-agent-{{ version }}.gem"]
+      )
     end
   end
 

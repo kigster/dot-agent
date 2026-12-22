@@ -1,0 +1,116 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Releases the version in lib/dot/agent/version.rb: `rake release` and
+# `just release` both run this. It runs no specs.
+#
+#   bin/release
+#
+# Only a version RubyGems already has stops it at the start. Whatever fails
+# later, run it again: each step finds what the last run did. `gem push` comes
+# last, with the gem that was built after the last commit.
+#
+# Standard library only.
+
+require "open3"
+require "rbconfig"
+require_relative "../lib/dot/agent/version"
+
+# The steps of a release, in order.
+class Release
+  # A step that failed; it has said why.
+  class Stop < StandardError; end
+
+  # @return [String]
+  REPO = "https://github.com/kigster/dot-agent"
+
+  # @param version [String]
+  # @param root [String] the checkout
+  def initialize(version: Dot::Agent::VERSION, root: File.expand_path("..", __dir__))
+    @version = version
+    @root = root
+  end
+
+  # @return [void]
+  # @raise [Stop]
+  def call
+    # It says why in one line, and nothing has happened yet.
+    system(RbConfig.ruby, File.join(root, "bin/release-tag"), "check", version) || exit(1)
+    changelog
+    say("build the gem")
+    script("build-gem", "pkg")
+    push_main
+    say("tag v#{version}")
+    script("release-tag", "tag", version)
+    say("the GitHub release")
+    script("github-release", version, "--repo", REPO)
+    say("publish; RubyGems asks for your MFA code")
+    run("gem", "push", "pkg/dot-agent-#{version}.gem")
+    say("released dot-agent #{version}")
+  end
+
+  private
+
+  # @return [String]
+  attr_reader :version, :root
+
+  # @param line [String]
+  # @return [void]
+  def say(line) = puts("release: #{line}")
+
+  # @param words [Array<String>] a command, run at this terminal
+  # @return [void]
+  # @raise [Stop]
+  def run(*words)
+    $stdout.flush
+    system(*words, chdir: root) || raise(Stop, "#{words.first(2).map { File.basename(it) }.join(" ")} failed")
+  end
+
+  # @param name [String] a script beside this one
+  # @param arguments [Array<String>]
+  # @return [void]
+  # @raise [Stop]
+  def script(name, *)
+    run(RbConfig.ruby, File.join(root, "bin", name), *)
+  rescue Stop
+    raise Stop, "bin/#{name} stopped"
+  end
+
+  # @param arguments [Array<String>]
+  # @return [String] what git printed; empty when it failed
+  def git(*) = Open3.capture2("git", "-C", root, *).first.strip
+
+  # A release does not wait for its changelog.
+  #
+  # @return [void]
+  # @raise [Stop] when git cannot commit it
+  def changelog
+    say("CHANGELOG.md")
+    begin
+      script("changelog", version)
+    rescue Stop
+      say("warning: going on with CHANGELOG.md as it is")
+    end
+    return if git("status", "--porcelain", "--", "CHANGELOG.md").empty?
+
+    run("git", "commit", "--quiet", "--no-verify", "--only", "-m", "Update CHANGELOG for #{version}", "--", "CHANGELOG.md")
+    say("committed CHANGELOG.md")
+  end
+
+  # @return [void]
+  # @raise [Stop] when origin's main has commits this one lacks
+  def push_main
+    return say("warning: this is not main, so only the tag is pushed") unless git("symbolic-ref", "--short", "-q", "HEAD") == "main"
+
+    say("push main")
+    run("git", "push", "--quiet", "--no-verify", "--no-follow-tags", "origin", "refs/heads/main:refs/heads/main")
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  begin
+    Release.new.call
+  rescue Release::Stop => e
+    abort("release: #{e.message}; nothing was published")
+  end
+end

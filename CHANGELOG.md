@@ -1,8 +1,8 @@
 # Changelog
 
-## [Unreleased](https://github.com/kigster/dot-agent/tree/HEAD)
+## [v1.1.0](https://github.com/kigster/dot-agent/tree/v1.1.0) (2026-12-22)
 
-[Full Changelog](https://github.com/kigster/dot-agent/compare/v0.0.1...HEAD)
+[Full Changelog](https://github.com/kigster/dot-agent/compare/v0.0.1...v1.1.0)
 
 **Closed issues:**
 
@@ -15,16 +15,20 @@
 - Reject empty or relative path overrides in Paths [\#14](https://github.com/kigster/dot-agent/issues/14)
 - Make configuration runtime validations agree with JSON schema [\#8](https://github.com/kigster/dot-agent/issues/8)
 - Return a nonzero status when full install is incomplete [\#7](https://github.com/kigster/dot-agent/issues/7)
+- Pin resolved sources for reproducible environments [\#6](https://github.com/kigster/dot-agent/issues/6)
 - Offer optional LLM-assisted profile recommendations [\#4](https://github.com/kigster/dot-agent/issues/4)
 - Provide shareable fictional example profiles [\#2](https://github.com/kigster/dot-agent/issues/2)
 
 **Merged pull requests:**
 
+- Let only RubyGems stop a release [\#85](https://github.com/kigster/dot-agent/pull/85) ([kigster](https://github.com/kigster))
 - Package files every user can read [\#83](https://github.com/kigster/dot-agent/pull/83) ([kigster](https://github.com/kigster))
 - Pull past the files dota itself writes [\#80](https://github.com/kigster/dot-agent/pull/80) ([kigster](https://github.com/kigster))
 - Keep the Mermaid page dark, round its boxes [\#75](https://github.com/kigster/dot-agent/pull/75) ([kigster](https://github.com/kigster))
+- Complete the explanation of dota [\#74](https://github.com/kigster/dot-agent/pull/74) ([kigster](https://github.com/kigster))
 - Keep two merged versions of a skill apart [\#73](https://github.com/kigster/dot-agent/pull/73) ([kigster](https://github.com/kigster))
 - Draw a second machine pulling the profile [\#72](https://github.com/kigster/dot-agent/pull/72) ([kigster](https://github.com/kigster))
+- Record the commit of each source [\#71](https://github.com/kigster/dot-agent/pull/71) ([kigster](https://github.com/kigster))
 - Link Antigravity's instructions file [\#70](https://github.com/kigster/dot-agent/pull/70) ([kigster](https://github.com/kigster))
 - Take the hooks out in dota local remove [\#69](https://github.com/kigster/dot-agent/pull/69) ([kigster](https://github.com/kigster))
 - Save the explanation with -o, band the headings [\#68](https://github.com/kigster/dot-agent/pull/68) ([kigster](https://github.com/kigster))

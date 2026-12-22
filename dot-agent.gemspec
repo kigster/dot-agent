@@ -30,14 +30,14 @@ Gem::Specification.new do |spec|
   # Only what runs or gets installed: the library, the executables,
   # resources/, which holds everything copied into ~/.agents, the document
   # `dota concept explain` prints, and the library vendored to draw
-  # `dota concept show`. A skill's evals/
+  # `dota concept show`, beside the usual documents and the Rakefile. A skill's evals/
   # (test prompts and fixture repositories) stay in the repository.
   spec.files = IO.popen(%w[git ls-files -z], chdir: __dir__, err: IO::NULL) do |ls|
     ls.readlines("\x0", chomp: true).select do |f|
       next false if f.match?(%r{\Aresources/skills/[^/]+/evals/})
 
       f.start_with?("lib/", "exe/", "resources/", "vendor/merbmaid/", "vendor/gitleaks/") ||
-        %w[README.md LICENSE.txt CHANGELOG.md docs/dota-explanation.adoc].include?(f)
+        %w[README.md LICENSE.txt CHANGELOG.md Rakefile docs/dota-explanation.adoc].include?(f)
     end
   end
   spec.bindir = "exe"
