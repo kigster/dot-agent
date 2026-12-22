@@ -33,7 +33,7 @@ module Dot
         # as it was: the manifest, the staging and output directories, and
         # every source's paths are checked before any installer runs.
         #
-        # @return [void]
+        # @return [Array<String>] the configured sources that were enumerated in full
         # @raise [ConfigError] when a path is unsafe or the manifest cannot be trusted
         def call
           reporter.say(bold("Installing sources into #{paths.work}"))
@@ -53,14 +53,15 @@ module Dot
           # record knows which of today's leftovers this installer put there.
           previous = manifest.paths.dup
           linker = Linker.new(manifest:, reporter:, labels:, dry_run:, local: configuration.sources.select(&:local).map(&:name))
-          reconciled = removed(previous) + place_all(linker)
+          reconciled = place_all(linker)
 
           pruner = Pruner.new(linker:, reporter:, labels:, plugins: paths.plugins, dry_run:)
-          pruner.prune(previous, reconciled)
+          pruner.prune(previous, removed(previous) + reconciled)
           pruner.mention_strays([paths.skills, paths.plugins])
           retire_checkouts(manifest)
           reporter.say
           reporter.say("#{bold(shortfall.empty? ? "Done." : "Done, except for #{shortfall}.")} `list` shows what is installed from where.")
+          reconciled
         ensure
           manifest.save if placing
         end

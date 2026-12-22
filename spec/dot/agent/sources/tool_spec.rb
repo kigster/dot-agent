@@ -33,7 +33,9 @@ RSpec.describe Dot::Agent::Sources::Tool do
   end
 
   {
-    "no name" => [{ "name" => " " }, "an entry under agents: has no name"],
+    "no name" => [{ "name" => nil }, "agents: an entry has no name"],
+    "a blank name" => [{ "name" => " " }, "agents: name: must be a word without white space or `/`"],
+    "an installer with nothing under it" => [{ "installer" => nil }, "installer: has nothing after it; give it a command line, or drop the key"],
     "a misspelled key" => [{ "instaler" => "x" }, "instaler (did you mean installer?)"],
     "an installer that is not a string" => [{ "installer" => 42 }, "installer: must be a command line, got 42"],
     "a blank update" => [{ "update" => "  " }, "update: must be a command line"]

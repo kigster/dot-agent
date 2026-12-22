@@ -20,7 +20,7 @@ RSpec.describe Dot::Agent::Sources::Source do
   end
 
   describe "a command source" do
-    let(:entry) { { "name" => "cmd", "type" => "command", "install" => "npx skills add 'a b' --yes", "adopt" => "skills" } }
+    let(:entry) { { "name" => "cmd", "type" => "command", "install" => "npx skills add 'a b' --yes", "adopt" => ["skills"] } }
 
     its(:command?) { is_expected.to be(true) }
     its(:repo) { is_expected.to be_nil }
@@ -56,7 +56,7 @@ RSpec.describe Dot::Agent::Sources::Source do
   end
 
   describe "agents:" do
-    let(:entry) { super().merge("agents" => [" claude "]) }
+    let(:entry) { super().merge("agents" => ["claude"]) }
 
     its(:agents) { is_expected.to eq(%w[claude]) }
     its(:targeting_note) { is_expected.to eq("for claude, none of which this machine has") }
@@ -86,13 +86,19 @@ RSpec.describe Dot::Agent::Sources::Source do
     "adopt: on a skills source" => [{ "adopt" => ["plugins"] }, "means nothing on a type: skills source"],
     "both agents and exclude_agents" => [{ "agents" => ["claude"], "exclude_agents" => ["codex"] }, "agents and exclude_agents are both set"],
     "agents as a string" => [{ "agents" => "claude" }, "must be a list of names"],
-    "an agent that is not a name" => [{ "agents" => [3] }, "must be a list of names, got 3"],
-    "an agent that is blank" => [{ "agents" => [" "] }, "has an empty name in it"],
+    "an agent that is not a name" => [{ "agents" => [3] }, "must be a list of names, without white space or `/`, got 3"],
+    "an agent that is blank" => [{ "agents" => [" "] }, 'without white space or `/`, got " "'],
+    "one agent named twice" => [{ "agents" => %w[a b b] }, "agents names b more than once"],
+    "a repo that is not an address" => [{ "repo" => 5 }, "repo: must be the address of a git repository, got 5"],
+    "agents: with nothing after it" => [{ "agents" => nil }, "agents has nothing after it; give it a list of names, or drop the key"],
+    "adopt: with nothing after it" => [{ "type" => "plugins", "adopt" => nil }, "adopt: has nothing after it; give it a list, or drop the key"],
     "an empty agents list" => [{ "agents" => [] }, "leave it out to mean every agent"],
     "a command with nothing to run" => [{ "type" => "command", "repo" => nil }, "needs an `install:`"],
     "a command that names a repo" => [{ "type" => "command", "install" => "true" }, "would be ignored"],
     "a command whose install: is not a string" => [{ "type" => "command", "repo" => nil, "install" => %w[a b] }, "install: must be a command line"],
     "an adopt: nothing recognises" => [{ "type" => "command", "repo" => nil, "install" => "t", "adopt" => ["commands"] }, "expected skills or plugins"],
+    "an adopt: that is a string" => [{ "type" => "command", "repo" => nil, "install" => "t", "adopt" => "skills" }, "must be a list of skills and plugins"],
+    "an adopt: that repeats itself" => [{ "type" => "command", "repo" => nil, "install" => "t", "adopt" => %w[skills skills] }, "says one thing more than once"],
     "an empty adopt:" => [{ "type" => "command", "repo" => nil, "install" => "t", "adopt" => [] }, "adopt: is empty"],
     "a plugin filter with no pattern" => [{ "type" => "command", "repo" => nil, "install" => "t", "include_plugins" => nil }, "include_plugins has no pattern"],
     "a framework with nothing to run" => [{ "type" => "framework", "repo" => nil }, "type: framework needs an `install:`"],

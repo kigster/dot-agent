@@ -53,7 +53,7 @@ A profile is a private git repository. It holds:
 
 === Install
 
-`dota install` installs the agents and executables you listed and copies the skills and plugins into `~/.agents`.
+`dota install` installs the agents and executables you listed and copies the skills and plugins into `~/.agents`. It leaves the ones that are already there as they are, except the ones your profile holds itself, which follow the profile.
 
 It then symlinks every agent's instructions file to `~/.agents/AGENTS.md`, and links the skills and plugins in `~/.agents/skills` and `~/.agents/plugins` into `~/.claude`.
 

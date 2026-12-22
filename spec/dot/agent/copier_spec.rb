@@ -10,9 +10,10 @@ RSpec::Matchers.define_negated_matcher :not_change, :change unless RSpec::Matche
 RSpec.describe Dot::Agent::Copier do
   subject(:summary) { copier.call }
 
-  let(:copier) { described_class.new(paths:, reporter:, dry_run:, overwrite:, selection:) }
+  let(:copier) { described_class.new(paths:, reporter:, dry_run:, overwrite:, update:, selection:) }
   let(:dry_run) { false }
   let(:overwrite) { false }
+  let(:update) { false }
   let(:selection) { Dot::Agent::Selection.everything }
   let(:tmp) { File.realpath(Dir.mktmpdir("copier")) }
   let(:home) { File.join(tmp, "home") }
@@ -293,10 +294,26 @@ RSpec.describe Dot::Agent::Copier do
     end
   end
 
-  # Item by item, never the whole folder: what dot-agent copied and nobody
-  # touched follows its source; anything else is left, or with --overwrite
-  # saved aside first.
+  # Item by item, never the whole folder. `install` leaves an installed skill
+  # as it is; `refresh` updates what dot-agent copied and nobody touched, and
+  # leaves anything else; --overwrite replaces that too, saved aside first.
   describe "a second install after a source changed a skill" do
+    before do
+      first_install
+      write(sources, "create-plan/SKILL.md", "newer\n")
+    end
+
+    its(:copied) { is_expected.to eq(0) }
+    its(:conflicts) { is_expected.to eq(0) }
+
+    it "leaves it as it is" do
+      expect { summary }.not_to(change { File.read(agents_file("skills/create-plan/SKILL.md")) })
+    end
+  end
+
+  describe "a refresh after a source changed a skill" do
+    let(:update) { true }
+
     before do
       first_install
       write(sources, "create-plan/SKILL.md", "---\nname: create-plan\n---\nnewer\n")
@@ -527,6 +544,7 @@ RSpec.describe Dot::Agent::Copier do
     end
 
     describe "after a run narrowed to some parts" do
+      let(:update) { true }
       let(:selection) { Dot::Agent::Selection.only(:skills) }
 
       before do
@@ -598,6 +616,8 @@ RSpec.describe Dot::Agent::Copier do
     end
 
     describe "of a skill somebody added a file to" do
+      let(:update) { true }
+
       before do
         first_install
         write(paths.agents, "skills/create-plan/NOTES.md", "mine\n")

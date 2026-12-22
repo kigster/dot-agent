@@ -16,13 +16,15 @@ module Dot
         # @raise [Sources::Incomplete] at the end, when a source failed
         def call(dry_run:, profile: nil, **)
           paths = paths(profile:)
+          manifest = FileManifest.load(paths)
           sources = Sources.new(paths:, reporter:)
-          sources.refresh(dry_run:)
+          assembly = sources.refresh(dry_run:)
 
           # The copy step updates every item it copied and nobody edited since,
           # so a pulled skill reaches ~/.agents; anything else there stays.
           sources.complete!("refresh") do
-            Copier.new(paths:, reporter:, dry_run:, selection: Selection.only(:skills, :plugins), held: sources.held).call
+            listing = manifest.listing(assembly:, reporter:, dry_run:)
+            Copier.new(paths:, reporter:, dry_run:, update: true, selection: Selection.only(:skills, :plugins), held: sources.held, listing:).call
             Linker.new(paths:, reporter:, dry_run:, selection: link_selection(paths)).call
           end
         end

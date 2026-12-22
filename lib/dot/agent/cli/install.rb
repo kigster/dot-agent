@@ -22,7 +22,7 @@ module Dot
 
         option :dry_run, type: :boolean, default: false, aliases: ["-n"], desc: "Say what would happen, change nothing"
         option :overwrite, type: :boolean, default: false,
-                           desc: "Replace what differs in ~/.agents, saving edits under ~/.agents/.backups first (AGENTS.md beside itself, as " \
+                           desc: "Also replace what is already in ~/.agents, saving edits under ~/.agents/.backups first (AGENTS.md beside itself, as " \
                                  "AGENTS.md.backup.on.<date>); repoint links that aim elsewhere"
         option :refetch, type: :boolean, default: false,
                          desc: "Fetch every source again, each checkout replaced only once its new one is complete, and run the " \
@@ -56,18 +56,24 @@ module Dot
           paths = paths(profile: options[:profile])
           sources = Sources.new(paths:, reporter:)
           sources.ready!
+          # Read first: a manifest in conflict is refused before anything is fetched.
+          manifest = FileManifest.load(paths)
           ui.warn("#{sources.config_label} has uncommitted changes; installing the working copy") if sources.modified?
 
-          if assemble?(options, selection)
-            reporter.say(reporter.paint("Assembling skills and plugins", 1))
-            sources.install(dry_run:, refetch: options[:refetch], executables: options[:executables])
-          else
-            sources.check
-          end
+          assembly = if assemble?(options, selection)
+                       reporter.say(reporter.paint("Assembling skills and plugins", 1))
+                       sources.install(dry_run:, refetch: options[:refetch], executables: options[:executables])
+                     else
+                       sources.check
+                       sources.assembled
+                     end
           # Only once the configuration passed: a refused run writes nothing.
           sources.sync_schema(dry_run:)
 
-          sources.complete!("install") { set_up(paths:, dry_run:, selection:, held: sources.held, **options.slice(:overwrite, :setup, :yes)) }
+          sources.complete!("install") do
+            listing = manifest.listing(assembly:, reporter:, dry_run:)
+            set_up(paths:, dry_run:, selection:, held: sources.held, listing:, **options.slice(:overwrite, :setup, :yes))
+          end
         end
 
         private
@@ -79,12 +85,13 @@ module Dot
         # @param dry_run [Boolean]
         # @param selection [Selection]
         # @param held [Array<String>] see {Sources#held}
+        # @param listing [FileManifest::Listing]
         # @param overwrite [Boolean]
         # @param setup [Boolean] whether to link ~/.agents into every agent
         # @param yes [Boolean] commit and push without asking
         # @return [void]
-        def set_up(paths:, dry_run:, selection:, held:, overwrite: false, setup: true, yes: false)
-          Copier.new(paths:, reporter:, dry_run:, overwrite:, selection:, held:).call
+        def set_up(paths:, dry_run:, selection:, held:, listing:, overwrite: false, setup: true, yes: false)
+          Copier.new(paths:, reporter:, dry_run:, overwrite:, selection:, held:, following: listing.following, listing:).call
           link(paths:, dry_run:, overwrite:, selection:) if setup
           Copier::PathHint.new(paths:, reporter:).call if selection.include?(Selection::CORE)
           ProfileSync.new(paths:, reporter:, prompt:).call(yes:, dry_run:)

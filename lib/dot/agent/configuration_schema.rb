@@ -49,32 +49,17 @@ module Dot
       # @param document [Object]
       # @return [Array<String>] one line per violation
       def violations(document)
-        found = beyond_json(document)
+        found = JsonValue.faults(document)
         return found if found.any?
 
         found = schemer.validate(document).map { "#{it["data_pointer"].then { |at| at.empty? ? "/" : at }} #{it["type"]}" }
         return found if found.any? || !document.is_a?(Hash)
 
         found << "/sources duplicate-name" if duplicate_names?(document)
-        found + bad_matchers(document)
+        found + duplicate_tools(document) + bad_filters(document) + bad_matchers(document)
       end
 
       private
-
-      # YAML writes `.inf`, `-.inf` and `.nan`; JSON has no such numbers, and
-      # the schema library raises FloatDomainError on one instead of refusing it.
-      #
-      # @param node [Object] a document, or a part of it
-      # @param pointer [String] where node sits, as a JSON pointer
-      # @return [Array<String>] one line per number JSON cannot express
-      def beyond_json(node, pointer = "")
-        case node
-        when Hash then node.flat_map { |key, value| beyond_json(value, "#{pointer}/#{key.to_s.gsub("~", "~0").gsub("/", "~1")}") }
-        when Array then node.each_with_index.flat_map { |value, index| beyond_json(value, "#{pointer}/#{index}") }
-        when Float then node.finite? ? [] : ["#{pointer.sub(/\A\z/, "/")} #{node} is not a JSON number"]
-        else []
-        end
-      end
 
       # JSON Schema's uniqueItems compares whole entries, and two entries with
       # one name and different repositories are still one staging directory.
@@ -84,6 +69,26 @@ module Dot
       def duplicate_names?(document)
         names = Array(document["sources"]).map { it["name"].downcase }
         names.uniq.size != names.size
+      end
+
+      # @param document [Hash] a document the schema has already accepted
+      # @return [Array<String>] one line per block that names something twice
+      def duplicate_tools(document)
+        Sources::Vocabulary::TOOL_KINDS.filter_map do |kind|
+          names = document.fetch(kind, []).map { it["name"] }
+          "/#{kind} duplicate-name" unless names.uniq == names
+        end
+      end
+
+      # The filters are Ruby's regular expressions, which no JSON Schema can check.
+      #
+      # @param document [Hash] a document the schema has already accepted
+      # @return [Array<String>] one line per filter that does not compile
+      def bad_filters(document)
+        document.fetch("sources", []).each_with_index.flat_map do |source, index|
+          filters = source.keys.grep(/\A(?:in|ex)clude_(?:skills|plugins)\z/)
+          filters.filter_map { |key| Sources.filter_fault(source[key])&.then { "/sources/#{index}/#{key} #{it}" } }
+        end
       end
 
       # The schema's `format: regex` looks at the characters of a pattern and

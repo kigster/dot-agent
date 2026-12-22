@@ -11,11 +11,15 @@ module Dot
       # `agents` would have refused the same file is a way to believe a typo
       # is fine.
       class Configuration
-        # @param file [String, nil] the YAML file; nil or missing reads as empty
+        # @param file [String, nil] the YAML file; nil or missing reads as one with no blocks
         # @return [Configuration]
-        # @raise [ConfigError] when the file is not a mapping, carries an unknown key, or is not YAML
+        # @raise [ConfigError] when the file is empty, not a mapping or not YAML, or holds a block or an entry of another shape than {CONFIGURATION.md} says
         def self.load(file)
-          document = file && File.file?(file) ? YAML.safe_load_file(file) || {} : {}
+          return new({}) unless file && File.file?(file)
+
+          document = YAML.safe_load_file(file)
+          raise ConfigError, "the file is empty; `dota examples` prints a complete one" if document.nil?
+
           new(document)
         rescue Psych::Exception => e
           raise ConfigError, e.message
@@ -29,13 +33,17 @@ module Dot
           raise ConfigError, "the top level is a #{document.class.name.downcase}, not a mapping of keys" unless document.is_a?(Hash)
 
           check_keys(document)
-          @sources = Array(document["sources"]).map { Source.from_yaml(it) }
+          fault = JsonValue.faults(document).first
+          raise ConfigError, fault if fault
+
+          @sources = document.fetch("sources", []).map { Source.from_yaml(it) }
           twice = sources.map { it.name.downcase }.tally.select { |_, count| count > 1 }.keys
           # Two sources one name apart only in case would share one staging
           # directory on a case-insensitive disk, and one manifest owner.
           raise ConfigError, "sources: #{twice.join(", ")} named more than once (names are compared ignoring case)" if twice.any?
 
-          @blocks = Vocabulary::TOOL_KINDS.to_h { |kind| [kind, Array(document[kind]).map { Tool.from_yaml(kind, it) }] }
+          @blocks = Vocabulary::TOOL_KINDS.to_h { |kind| [kind, document.fetch(kind, []).map { Tool.from_yaml(kind, it) }] }
+          reject_twins
           @hooks = document.key?("hooks") ? Hooks.parse(document["hooks"]) : []
         end
 
@@ -70,18 +78,38 @@ module Dot
         #
         # @param document [Hash]
         # @return [void]
+        # @raise [ConfigError]
         def check_keys(document)
           Vocabulary.reject_unknown_keys(document, Vocabulary::TOP_LEVEL_KEYS, "keys nothing reads at the top level")
-          Vocabulary::TOOL_KINDS.each { check_entries(document[it], Vocabulary::TOOL_KEYS) }
-          check_entries(document["sources"], Vocabulary::SOURCE_KEYS)
+          { "agents" => Vocabulary::TOOL_KEYS, "executables" => Vocabulary::TOOL_KEYS, "sources" => Vocabulary::SOURCE_KEYS }.each do |block, allowed|
+            check_entries(block, document[block], allowed) if document.key?(block)
+          end
         end
 
-        # @param entries [Array<Hash>, nil]
+        # @param block [String] the key they are under
+        # @param entries [Object]
         # @param allowed [Array<String>]
         # @return [void]
-        def check_entries(entries, allowed)
-          Array(entries).grep(Hash).each do |entry|
-            Vocabulary.reject_unknown_keys(entry, allowed, "#{entry["name"]}: keys nothing reads")
+        # @raise [ConfigError] when it is not a list of mappings, or one has an unknown key
+        def check_entries(block, entries, allowed)
+          raise ConfigError, "#{block}: must be a list, got #{entries.inspect}; for none, leave it out or write `#{block}: []`" unless entries.is_a?(Array)
+
+          entries.each.with_index(1) do |entry, number|
+            raise ConfigError, "#{block}: entry #{number} must be a mapping with a `name:`, got #{entry.inspect}" unless entry.is_a?(Hash)
+
+            Vocabulary.reject_unknown_keys(entry, allowed, "#{entry["name"] || "#{block}: entry #{number}"}: keys nothing reads")
+          end
+        end
+
+        # Two entries of one name are two answers to how it is installed, and
+        # `dota agents update NAME` would run both.
+        #
+        # @return [void]
+        # @raise [ConfigError]
+        def reject_twins
+          blocks.each do |kind, tools|
+            twice = tools.map(&:name).tally.select { |_, count| count > 1 }.keys
+            raise ConfigError, "#{kind}: #{twice.join(", ")} named more than once" if twice.any?
           end
         end
       end

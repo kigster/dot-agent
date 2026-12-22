@@ -17,7 +17,7 @@ module Dot
           shell: ["bash or powershell", -> { %w[bash powershell].include?(it) }],
           on_failure: ["continue or block", -> { %w[continue block].include?(it) }],
           headers: ["a mapping of strings", -> { it.is_a?(Hash) && it.keys.all?(String) && it.values.all?(String) }],
-          mapping: ["a mapping", -> { it.is_a?(Hash) && it.keys.all?(String) }],
+          mapping: ["a mapping that JSON can hold", -> { it.is_a?(Hash) && JsonValue.faults(it).empty? }],
           script: ["a file under the profile's src/hooks/, with no `.` or `..` parts",
                    -> { SafePath.relative?(it) && it.start_with?("src/hooks/") }]
         }.freeze

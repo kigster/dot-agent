@@ -14,8 +14,6 @@ module Dot
         # @return [Source]
         # @raise [ConfigError]
         def parse(hash)
-          raise ConfigError, "a sources: entry must be a mapping, not #{hash.inspect}" unless hash.is_a?(Hash)
-
           name = checked_name(hash["name"])
           checked_paths(hash, name)
           Vocabulary.reject_unknown_keys(hash, Vocabulary::SOURCE_KEYS, "#{name}: keys nothing reads")
@@ -30,7 +28,7 @@ module Dot
 
           targeting = targeting(hash, name)
           Source.new(name:, type:, local: hash["local"], bundled: hash["bundled"], repo: origin(hash, name, type), path: hash["path"],
-                     install: command_for(hash, name, type), adopt: adoption(hash["adopt"], name, type),
+                     install: command_for(hash, name, type), adopt: adoption(hash, name, type),
                      skill_filters: rules(hash, name, "skills"), plugin_filters: plugins,
                      agents: targeting[:include], exclude_agents: targeting[:exclude], clock: FilterClock.new)
         end
@@ -104,7 +102,7 @@ module Dot
 
           hash.keys.map(&:to_s).select { keys.include?(it) }.map do |key|
             re = Pattern.compile(hash[key], name, key)
-            raise ConfigError, "#{name}: #{key} has no pattern — give it one, or drop the key" if re.nil?
+            raise ConfigError, "#{name}: #{key} has no pattern — give it one, or drop the key" if re.nil? || hash[key].empty?
 
             [key.start_with?("include") ? :include : :exclude, re]
           end
@@ -120,29 +118,31 @@ module Dot
         # @return [Hash{Symbol => Array<String>, nil}]
         # @raise [ConfigError] when both are set
         def targeting(hash, name)
-          include_list = names(hash["agents"], name, "agents")
-          exclude_list = names(hash["exclude_agents"], name, "exclude_agents")
+          include_list = names(hash, name, "agents")
+          exclude_list = names(hash, name, "exclude_agents")
           raise ConfigError, "#{name}: agents and exclude_agents are both set; a source may use one or the other" if include_list && exclude_list
 
           { include: include_list, exclude: exclude_list }
         end
 
-        # @param value [Object, nil] the raw YAML value
+        # @param hash [Hash] the raw YAML entry
         # @param name [String]
         # @param key [String]
-        # @return [Array<String>, nil]
-        # @raise [ConfigError] when it is not a non-empty list of names
-        def names(value, name, key)
-          return nil if value.nil?
+        # @return [Array<String>, nil] nil when the key is not there
+        # @raise [ConfigError] when it is not a non-empty list of different names
+        def names(hash, name, key)
+          return nil unless hash.key?(key)
+
+          value = hash[key]
+          raise ConfigError, "#{name}: #{key} has nothing after it; give it a list of names, or drop the key to mean every agent" if value.nil?
           raise ConfigError, "#{name}: #{key} must be a list of names, got #{value.inspect}" unless value.is_a?(Array)
           raise ConfigError, "#{name}: #{key} is empty — leave it out to mean every agent" if value.empty?
 
-          value.map do |entry|
-            raise ConfigError, "#{name}: #{key} must be a list of names, got #{entry.inspect}" unless entry.is_a?(String)
-            raise ConfigError, "#{name}: #{key} has an empty name in it" if entry.strip.empty?
+          wrong = value.reject { Vocabulary.tool_name?(it) }
+          raise ConfigError, "#{name}: #{key} must be a list of names, without white space or `/`, got #{wrong.first.inspect}" unless wrong.empty?
+          raise ConfigError, "#{name}: #{key} names #{value.tally.key(value.tally.values.max)} more than once" unless value.uniq == value
 
-            entry.strip
-          end
+          value
         end
 
         # A framework installs wherever it pleases and dota adopts nothing
@@ -172,10 +172,21 @@ module Dot
         # @raise [ConfigError]
         def origin(hash, name, type)
           return in_place(hash, name, type) if hash.key?("local") || hash.key?("bundled")
-          return hash.fetch("repo") { raise ConfigError, "#{name}: missing repo" } unless Vocabulary::RUNNERS.include?(type)
-          raise ConfigError, "#{name}: a type: #{type} source is fetched by `install:`, so `repo:` would be ignored" if hash["repo"]
+          return address(hash, name) unless Vocabulary::RUNNERS.include?(type)
+          raise ConfigError, "#{name}: a type: #{type} source is fetched by `install:`, so `repo:` would be ignored" if hash.key?("repo")
 
           nil
+        end
+
+        # @param hash [Hash]
+        # @param name [String]
+        # @return [String] what to clone
+        # @raise [ConfigError] when there is none
+        def address(hash, name)
+          repo = hash.fetch("repo") { raise ConfigError, "#{name}: missing repo" }
+          raise ConfigError, "#{name}: repo: must be the address of a git repository, got #{repo.inspect}" unless Vocabulary.line?(repo)
+
+          repo
         end
 
         # A bundled or profile-local source is read where it already is, so it
@@ -212,12 +223,12 @@ module Dot
         def command_for(hash, name, type)
           value = hash["install"]
           unless Vocabulary::RUNNERS.include?(type)
-            raise ConfigError, "#{name}: `install:` only runs on a type: command or framework source, and this is type: #{type}" if value
+            raise ConfigError, "#{name}: `install:` only runs on a type: command or framework source, and this is type: #{type}" if hash.key?("install")
 
             return nil
           end
           raise ConfigError, "#{name}: type: #{type} needs an `install:` command to run" if value.to_s.strip.empty?
-          raise ConfigError, "#{name}: install: must be a command line, got #{value.inspect}" unless value.is_a?(String)
+          raise ConfigError, "#{name}: install: must be a command line, got #{value.inspect}" unless Vocabulary.line?(value)
 
           value
         end
@@ -226,19 +237,23 @@ module Dot
         # plugin bundle and loose skills, and wanting only one half of that is
         # a normal thing to want, so it is a list rather than a type.
         #
-        # @param value [String, Array<String>, nil]
+        # @param hash [Hash]
         # @param name [String]
         # @param type [String]
         # @return [Array<String>]
         # @raise [ConfigError]
-        def adoption(value, name, type)
-          return Vocabulary::ADOPTABLE.dup if value.nil?
+        def adoption(hash, name, type)
+          return Vocabulary::ADOPTABLE.dup unless hash.key?("adopt")
           raise ConfigError, "#{name}: `adopt:` means nothing on a type: #{type} source, which only ever installs skills" unless Vocabulary::ADOPTERS.include?(type)
 
-          list = Array(value).map(&:to_s)
+          list = hash["adopt"]
+          raise ConfigError, "#{name}: adopt: has nothing after it; give it a list, or drop the key to mean both" if list.nil?
+          raise ConfigError, "#{name}: adopt: must be a list of #{Vocabulary::ADOPTABLE.join(" and ")}, got #{list.inspect}" unless list.is_a?(Array)
+
           unknown = list - Vocabulary::ADOPTABLE
           raise ConfigError, "#{name}: adopt: #{unknown.join(", ")} — expected #{Vocabulary::ADOPTABLE.join(" or ")}" unless unknown.empty?
           raise ConfigError, "#{name}: adopt: is empty — delete the source instead of asking it for nothing" if list.empty?
+          raise ConfigError, "#{name}: adopt: says one thing more than once" unless list.uniq == list
 
           list
         end

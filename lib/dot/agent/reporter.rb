@@ -40,7 +40,7 @@ module Dot
       end
 
       # @param text [String]
-      # @param code [Integer] the ANSI SGR code
+      # @param code [Integer, String] the ANSI SGR code, `"1;33"` for bold yellow
       # @return [String] text, coloured when colour is on
       def paint(text, code) = color ? "\e[#{code}m#{text}\e[0m" : text.to_s
 

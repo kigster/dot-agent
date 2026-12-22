@@ -151,8 +151,14 @@
     "name": {
       "type": "string",
       "minLength": 1,
-      "pattern": "^[^\\s/]+$",
+      "pattern": "^[^\\s\\u0085\\u2028\\u2029/\\u0000-\\u001f\\u007f]+$",
       "description": "Installs as skills/<name> or plugins/<name>, so it may not contain a slash or whitespace."
+    },
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000]*[^\\s\\u0085\\u2028\\u2029\\u0000][^\\u0000]*$",
+      "description": "A command line or an address: not blank, and without a NUL character."
     },
     "regexp": {
       "type": "string",
@@ -172,16 +178,14 @@
           "description": "How the run names it, and, when `exists:` is absent, the executable looked up on PATH to decide whether it is installed."
         },
         "installer": {
-          "type": "string",
-          "minLength": 1,
+          "$ref": "#/$defs/line",
           "description": "The vendor's own install line. Runs through a shell, unlike a source's `install:`. Skipped when the entry is already present, unless -f is passed.",
           "examples": [
             "curl -fsSL https://claude.ai/install.sh | bash"
           ]
         },
         "exists": {
-          "type": "string",
-          "minLength": 1,
+          "$ref": "#/$defs/line",
           "description": "How to tell whether this is already installed. Any command line, run through a shell, exit 0 meaning yes. Absent means: is something named `name` on PATH?",
           "examples": [
             "command -V cursor >/dev/null",
@@ -189,8 +193,7 @@
           ]
         },
         "update": {
-          "type": "string",
-          "minLength": 1,
+          "$ref": "#/$defs/line",
           "description": "How to bring this up to date once it is installed, in the vendor's own terms. Any command line, run through a shell. Run only by `<block> update [name...]`, never by a routine sync, and never for an entry that is not installed.",
           "examples": [
             "bt update",
@@ -316,8 +319,7 @@
               ]
             },
             "repo": {
-              "type": "string",
-              "minLength": 1,
+              "$ref": "#/$defs/line",
               "description": "Cloned into .sources/<name>.",
               "examples": [
                 "https://github.com/obra/superpowers.git"
@@ -337,8 +339,7 @@
               ]
             },
             "install": {
-              "type": "string",
-              "minLength": 1,
+              "$ref": "#/$defs/line",
               "description": "Split into words and run directly, never through a shell, with its working directory inside .sources/<name>.",
               "examples": [
                 "npx skills add someone/thing --yes"

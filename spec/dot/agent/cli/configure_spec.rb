@@ -192,7 +192,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     it { expect(arguments_of("vim")).to be_nil }
   end
 
-  describe "when the edit leaves a file the schema accepts and the installer refuses" do
+  describe "when the edit leaves a filter that is no regular expression" do
     let(:flags) { "--with vim" }
     let(:replacement) do
       "sources:\n  - name: bad\n    type: skills\n    repo: git@example.com:x.git\n    include_skills: \"/(unclosed/\"\n"

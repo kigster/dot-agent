@@ -3,6 +3,8 @@
 Integration::Journey.step "local pull brings a change to the second machine" do
   edited = skill("enigma", "Improved on the desk.")
   desk.keep(desk.profile("src/skills/enigma/SKILL.md"), edited)
+  desk.dota("install")
+  expect "the changed skill is installed where it was changed", desk.read(".agents/skills/enigma/SKILL.md") == edited
   desk.dota("local", "commit")
   desk.dota("local", "push")
 
@@ -20,5 +22,6 @@ Integration::Journey.step "local pull brings a change to the second machine" do
   expect "the second machine has the commit", laptop.git("rev-parse", "HEAD") == remote_head
 
   laptop.dota("install")
-  expect "the changed skill is installed", laptop.read(".agents/skills/enigma/SKILL.md") == edited
+  expect "the changed skill is installed on the second machine", laptop.read(".agents/skills/enigma/SKILL.md") == edited
+  expect "the profile stays clean", laptop.git("status", "--porcelain").empty?
 end

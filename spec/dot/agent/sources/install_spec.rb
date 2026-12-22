@@ -23,7 +23,21 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     it { expect(File.symlink?(File.join(paths.skills, "alpha"))).to be(true) }
   end
 
-  it { expect(sources.install).to eq(:installed) }
+  describe "what it says it assembled" do
+    subject(:assembly) { sources.install }
+
+    let(:config) { { "sources" => [source, { "name" => "lost", "type" => "skills", "repo" => File.join(repo, "nowhere") }] } }
+
+    its(:owners) { is_expected.to eq("skills/alpha" => "up", "skills/beta" => "up", "skills/gamma" => "up") }
+    its(:configured) { is_expected.to eq(%w[up lost]) }
+    it("leaves out a source it could not fetch") { expect(assembly.reconciled).to eq(%w[up]) }
+
+    describe "to a run that assembles nothing" do
+      before { sources.install }
+
+      it { expect(sources.assembled).to have_attributes(owners: assembly.owners, reconciled: []) }
+    end
+  end
 
   describe "include_skills" do
     before { sources.install }
