@@ -36,10 +36,14 @@ module Dot
           raise ConfigError, "sources: #{twice.join(", ")} named more than once (names are compared ignoring case)" if twice.any?
 
           @blocks = Vocabulary::TOOL_KINDS.to_h { |kind| [kind, Array(document[kind]).map { Tool.from_yaml(kind, it) }] }
+          @hooks = document.key?("hooks") ? Hooks.parse(document["hooks"]) : []
         end
 
         # @return [Array<Source>]
         attr_reader :sources
+
+        # @return [Array<Hooks::Entry>] every handler of the `hooks:` section, in file order
+        attr_reader :hooks
 
         # @param kind [String] "agents" or "executables"
         # @return [Array<Tool>]

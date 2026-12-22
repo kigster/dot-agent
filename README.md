@@ -94,6 +94,7 @@ dota install
 | `dota list`                              | Show every source, how it is narrowed, and what it installed                                                   |
 | `dota agents [VERB] [NAME…]`             | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line         |
 | `dota executables [VERB] […]`            | The same, for the `executables:` block                                                                         |
+| `dota hooks [AGENT…]`                    | Install the hooks the configuration declares into each coding agent                                            |
 | `dota configure [--edit] [OPTIONS]`      | Write the profile's configuration from one the gem ships, or block by block; `--edit` opens it in your editor  |
 | `dota config validate [FILE]`            | Check the profile's configuration (or FILE) against the JSON schema and the installer's own checks             |
 | `dota examples`                          | Print the example configuration                                                                                |
@@ -246,6 +247,7 @@ A profile holds:
 | `config/AGENTS.md`                 | Your own instructions, appended to the gem's generic ones                               |
 | `context/`                         | Files every agent may read, installed at `~/.agents/context`                            |
 | `src/skills`, `src/plugins`        | Skills and plugin bundles you write yourself, installed with `local:` sources           |
+| `src/hooks`                        | The scripts your `hooks:` run, from where they are                                      |
 | `README.md`, `.gitignore`          | A short guide to the profile, and the ignore rules that keep keys and `.env*` out of it |
 
 Machines stay in step by pulling the profile (`dota local pull`) and running `install`; `dota` keeps no other shared state. `install` warns when `config/configuration.yml` has uncommitted changes, and installs the working copy. After a successful run that left the profile with changes, or with commits `origin` does not have, it lists the changed files and offers to commit them (`Update my dot-agent profile`) and push; `-y` accepts, and `-n` or a run with nobody at a terminal prints the two commands instead.
@@ -261,6 +263,16 @@ dota executables update bt -n   # what bt's update: line would run
 ```
 
 The list goes to STDOUT, so it can be piped; `install` and `update` report on STDERR. `--reinstall` goes with `install` only, and `-n` with `install` and `update`: anywhere else they exit 64. An entry you name that has no line to run (`installer:`, or `update:`) exits 78 before any other runs; without names, such an entry is reported and skipped.
+
+### Hooks
+
+```bash
+dota hooks                 # put the configuration's hooks: into every agent it lists
+dota hooks claude -n       # what would change in Claude Code's settings
+dota hooks --typescript    # also generate the plugins that run them in Amp, opencode and Pi
+```
+
+A hook is a program an agent runs at a fixed point of a session, such as before each shell command. Declare it once, in the format Claude Code and Codex share, and keep its script in the profile's `src/hooks/`. `dota hooks` merges it into `~/.claude/settings.json` and `$CODEX_HOME/hooks.json` beside whatever is there, saving a dated backup first, and names every hook an agent cannot run. A later run takes back only what `dota` added and nobody edited since. Codex runs a new hook only after you trust it through `/hooks`. [CONFIGURATION.md](CONFIGURATION.md#hooks) has the details, including what exit code 2 does in each agent.
 
 ### `install` flags
 
@@ -293,11 +305,12 @@ dota install --agents-md -n       # show every link it would make
 
 ## Configuration
 
-The configuration is the profile's `config/configuration.yml`, at `${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile` unless `--profile` names another. It has three lists:
+The configuration is the profile's `config/configuration.yml`, at `${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile` unless `--profile` names another. It has three lists and a mapping:
 
 - `agents:` the coding agents and their install lines.
 - `executables:` everything else that should be on `PATH`.
 - `sources:` where skills and plugins come from: a repository, a command, a framework, the gem's own skills with `bundled: true`, or the profile's `src/` with `local:`.
+- `hooks:` programs the agents run at fixed points of a session, installed by `dota hooks`.
 
 A source is narrowed with `include_skills`, `exclude_skills`, `include_plugins` and `exclude_plugins`: Ruby regular expressions matched against each name, so anchor them with `\A` and `\z` to match a whole name rather than part of one. A source is limited to particular agents with `agents:` or `exclude_agents:`, whose names are matched against the profile's `agents:` block. A source that no configured agent would read is skipped and reported, and what it installed before is removed.
 
@@ -341,6 +354,7 @@ Missing parent directories are created. A real file where a link goes is moved a
 | `resources/config/AGENTS.md`          | Generic instructions for every agent, the first half of `~/.agents/AGENTS.md` |
 | `resources/profile/`                  | The template `generate` copies into a new profile                             |
 | `resources/skills/`                   | Skills written for this setup, installed by a `bundled: true` source          |
+| `resources/hooks/`                    | The TypeScript `dota hooks --typescript` assembles a plugin from              |
 | `resources/bin/`                      | The helper scripts copied into `~/.agents/bin`                                |
 | `exe/pr-review-labels`                | The review-label script, installed on `PATH` and copied into `~/.agents/bin`  |
 | `resources/configuration.example.yml` | The example configuration, with its schema beside it                          |

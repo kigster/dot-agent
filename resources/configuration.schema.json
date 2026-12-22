@@ -26,6 +26,124 @@
         "$ref": "#/$defs/source"
       },
       "uniqueItems": true
+    },
+    "hooks": {
+      "type": "object",
+      "description": "Programs the agents run at fixed points of a session, in the format Claude Code and Codex share. Installed by `dota hooks`.",
+      "properties": {
+        "PreToolUse": {
+          "$ref": "#/$defs/toolHookGroups"
+        },
+        "PostToolUse": {
+          "$ref": "#/$defs/toolHookGroups"
+        },
+        "PostToolUseFailure": {
+          "$ref": "#/$defs/toolHookGroups"
+        },
+        "PermissionRequest": {
+          "$ref": "#/$defs/toolHookGroups"
+        },
+        "PermissionDenied": {
+          "$ref": "#/$defs/toolHookGroups"
+        },
+        "PreSkillShellCommand": {
+          "$ref": "#/$defs/toolHookGroups"
+        },
+        "SessionStart": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "Setup": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "InstructionsLoaded": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "UserPromptSubmit": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "UserPromptExpansion": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "MessageDisplay": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "PostToolBatch": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "Notification": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "SubagentStart": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "SubagentStop": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "TaskCreated": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "TaskCompleted": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "Stop": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "StopFailure": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "Interrupt": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "TeammateIdle": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "ConfigChange": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "CwdChanged": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "DirectoryAdded": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "FileChanged": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "WorktreeCreate": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "WorktreeRemove": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "PreCompact": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "PostCompact": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "PreModelSwitch": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "PostModelSwitch": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "SessionEnd": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "Elicitation": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "ElicitationResult": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "PreModelRequest": {
+          "$ref": "#/$defs/hookGroups"
+        },
+        "PostModelRequest": {
+          "$ref": "#/$defs/hookGroups"
+        }
+      },
+      "unevaluatedProperties": false
     }
   },
   "unevaluatedProperties": false,
@@ -382,6 +500,279 @@
           }
         ]
       }
+    },
+    "hookGroups": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Matcher groups of an event that is not a tool call.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "matcher": {
+            "type": "string",
+            "description": "Which occurrences run the hooks: exact names separated by `|`, or a regular expression. Absent means all.",
+            "examples": [
+              "Bash",
+              "Edit|Write",
+              "^mcp__"
+            ]
+          },
+          "hooks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/plainHook"
+            }
+          }
+        },
+        "required": [
+          "hooks"
+        ],
+        "unevaluatedProperties": false
+      }
+    },
+    "toolHookGroups": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Matcher groups of a tool event, whose hooks may carry an `if`.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "matcher": {
+            "type": "string",
+            "description": "Which occurrences run the hooks: exact names separated by `|`, or a regular expression. Absent means all.",
+            "examples": [
+              "Bash",
+              "Edit|Write",
+              "^mcp__"
+            ]
+          },
+          "hooks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/toolHook"
+            }
+          }
+        },
+        "required": [
+          "hooks"
+        ],
+        "unevaluatedProperties": false
+      }
+    },
+    "plainHook": {
+      "$ref": "#/$defs/hook",
+      "unevaluatedProperties": false
+    },
+    "toolHook": {
+      "$ref": "#/$defs/hook",
+      "properties": {
+        "if": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One permission rule that narrows when the hook runs. Claude Code only; on an event that is not a tool call the hook would never run, so it is refused there.",
+          "examples": [
+            "Bash(git *)"
+          ]
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "hook": {
+      "type": "object",
+      "description": "One handler. An agent that cannot run its type is given none, and `dota hooks` says so.",
+      "properties": {
+        "type": {
+          "enum": [
+            "command",
+            "http",
+            "mcp_tool",
+            "prompt",
+            "agent"
+          ]
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Seconds."
+        },
+        "statusMessage": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Shown while the hook runs."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "command"
+            },
+            "command": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A shell command, passed on as it is; with `args`, the program to run without a shell."
+            },
+            "script": {
+              "type": "string",
+              "pattern": "^src/hooks/(?!(?:.*/)?\\.\\.?(?:/|$))[^/\\\\\\u0000-\\u001f]+(?:/[^/\\\\\\u0000-\\u001f]+)*$",
+              "description": "An executable file under the profile's src/hooks/, installed as its absolute path.",
+              "examples": [
+                "src/hooks/guard.sh"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "async": {
+              "type": "boolean"
+            },
+            "asyncRewake": {
+              "type": "boolean"
+            },
+            "shell": {
+              "enum": [
+                "bash",
+                "powershell"
+              ]
+            },
+            "onFailure": {
+              "enum": [
+                "continue",
+                "block"
+              ],
+              "description": "Whether the action goes ahead when the hook itself fails. Default: continue."
+            },
+            "commandWindows": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Codex only."
+            },
+            "additionalContextLimit": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Codex only."
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "command"
+              ]
+            },
+            {
+              "required": [
+                "script"
+              ]
+            }
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "http"
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "allowedEnvVars": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "onFailure": {
+              "enum": [
+                "continue",
+                "block"
+              ],
+              "description": "Whether the action goes ahead when the hook itself fails. Default: continue."
+            }
+          },
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "mcp_tool"
+            },
+            "server": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tool": {
+              "type": "string",
+              "minLength": 1
+            },
+            "input": {
+              "type": "object"
+            },
+            "onFailure": {
+              "enum": [
+                "continue",
+                "block"
+              ],
+              "description": "Whether the action goes ahead when the hook itself fails. Default: continue."
+            }
+          },
+          "required": [
+            "server",
+            "tool"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "prompt"
+            },
+            "prompt": {
+              "type": "string",
+              "minLength": 1
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "prompt"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "agent"
+            },
+            "prompt": {
+              "type": "string",
+              "minLength": 1
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "prompt"
+          ]
+        }
+      ]
     }
   }
 }

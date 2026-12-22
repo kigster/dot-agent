@@ -147,6 +147,7 @@ RSpec.describe "the packaged gem" do
   it { is_expected.to include("resources/concept/1-set-up.mmd", "resources/concept/2-keep-in-step.mmd", "resources/concept/3-bring-your-skills.mmd") }
   it("ships the page the flowcharts go into") { is_expected.to include("resources/concept/mermaid.html.erb") }
 
+  it { is_expected.to include("resources/hooks/runtime.ts", "resources/hooks/amp.ts", "resources/hooks/opencode.ts", "resources/hooks/pi.ts") }
   it { is_expected.to include("resources/profile/.dot-agent.yml", "resources/profile/config/AGENTS.md") }
   it("ships every skill in the repository") { is_expected.to include(*shippable.grep(%r{\Aresources/skills/[^/]+/SKILL\.md\z})) }
   it("ships every skill's references") { is_expected.to include(*shippable.grep(%r{\Aresources/skills/[^/]+/references/.+\.md\z})) }

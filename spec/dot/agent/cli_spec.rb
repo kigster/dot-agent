@@ -31,7 +31,7 @@ RSpec.describe Dot::Agent::CLI, type: :aruba do
     let(:argv) { "dota --help" }
     let(:expected) do
       ["USAGE", "COMMANDS", "concept", "YOUR PRIVATE PROFILE", "local",
-       "MANAGE AGENTIC ENVIRONMENT", "install", "refresh", "list", "agents", "executables",
+       "MANAGE AGENTIC ENVIRONMENT", "install", "refresh", "list", "agents", "executables", "hooks",
        "CONFIGURATION", "configure", "config", "examples", "OTHER", "version", "completion", "OPTIONS"]
     end
 

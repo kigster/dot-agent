@@ -1,6 +1,6 @@
 # Configuring dot-agent
 
-One YAML file in your personal profile decides what `dota install` puts on this machine: which coding agents, which other executables, and which skills and plugins, from where. This document covers every key.
+One YAML file in your personal profile decides what `dota install` puts on this machine: which coding agents, which other executables, and which skills and plugins, from where. Its `hooks:` section is what `dota hooks` installs. This document covers every key.
 
 > [!WARNING]
 > `install` runs the commands this file names: vendor installers (often `curl … | sh`), `npx`, `git clone`. Read every line before you run it, and back up `~/.claude` and `~/.agents` if you are unsure. dot-agent never deletes anything it did not copy without saving it first, but the installers you list may.
@@ -59,6 +59,7 @@ flowchart LR
 agents: [...]       # the coding agents
 executables: [...]  # everything else that should be on PATH
 sources: [...]      # where skills and plugins come from
+hooks: {...}        # programs the agents run at fixed points of a session
 ```
 
 Any other key is an error.
@@ -198,6 +199,99 @@ A framework is a command that installs more than skills or plugins: a whole agen
 - **Leaving both out means portable.** Most sources are, so the vendor-locked source is the one that has to say so.
 - **Names are matched against the `agents:` block.** A source no configured agent would read is skipped and reported, and what it installed before is removed, because being for nobody here is a decision.
 - **A source that could not be fetched keeps what it installed.** A network that was down is not an instruction to uninstall anything.
+
+## `hooks:`
+
+A hook is a program a coding agent runs at a fixed point of a session: before a tool call, after an edit, when it is about to stop. Declare them once here, and `dota hooks` puts them into each agent the `agents:` block lists.
+
+```yaml
+hooks:
+  PreToolUse:
+    - matcher: Bash
+      hooks:
+        - type: command
+          script: src/hooks/guard.sh   # a file in this profile
+          timeout: 10
+  Stop:
+    - hooks:
+        - type: command
+          command: say done
+```
+
+The format is the one [Claude Code](https://code.claude.com/docs/en/hooks) and [Codex](https://learn.chatgpt.com/docs/hooks.md) share: an event, a list of matcher groups, and the handlers of each group. Every event of either agent is accepted, and every documented setting of a handler. One key is dota's own:
+
+| Key      | Meaning                                                                                                                                                                                                          |
+| :------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `script` | Instead of `command`: an executable file under the profile's `src/hooks/`. Each agent gets its absolute path in the profile, with `args` quoted after it, so an edit to the script needs no second `dota hooks`. |
+
+- Make a script executable (`chmod +x`) and start it with `#!`. A script that is missing, a link, or not executable stops `dota hooks` before it writes anything.
+- An unknown event or key is an error, and so is `if:` on an event that is not a tool call: Claude Code would never run that hook, and say nothing.
+- `command` is passed on as it is, so write absolute paths in it. A project's own scripts belong in that project's settings.
+
+### Installing them
+
+```bash
+dota hooks                 # every configured agent
+dota hooks claude codex    # only these
+dota hooks --typescript    # Amp, opencode and Pi as well
+dota hooks -n              # say what would change, write nothing
+```
+
+| Agent                   | Where the hooks go                                                                                                                                 |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude`                | `~/.claude/settings.json`                                                                                                                          |
+| `codex`                 | `$CODEX_HOME/hooks.json`. Codex runs a new or changed hook only after you trust it: open `/hooks` in Codex. dota never writes that trust.          |
+| `grok`                  | Nowhere when Claude Code gets them too, since Grok reads Claude Code's settings by itself. Otherwise `$GROK_HOME/hooks/dota.json`                  |
+| `amp`, `opencode`, `pi` | They run plugins rather than hooks. With `--typescript` each gets one generated file, `dota-hooks.ts`; without it, dota names the flag and goes on |
+
+- **Merged, never replaced.** `settings.json` and `hooks.json` keep every other key and hook. A file that changes is copied first to `<name>.backup.on.<YYYY-MM-DD>`, and read again right before it is replaced. A file that is not valid JSON, has comments, or is a link stops the run before any agent is touched.
+- **Only its own.** `~/.local/share/dot-agent/hooks.json` records what dota added on this machine; it is not part of the profile. The next `dota hooks` takes out what the configuration no longer has, if it is still exactly as dota added it. A hook you edited stays yours and is reported. One that was already there before is never claimed.
+- **Never run.** `dota hooks` looks at a script's permissions and nothing else.
+- **What an agent lacks is named.** A hook is left out when the agent has no such event or handler type, or would ignore an `if:`, `args:` or `headers:` it depends on. Any other setting the agent lacks is dropped from the hook. Look for `onFailure` there: without `onFailure: block`, a hook that crashes lets the call through.
+
+### What the generated plugins do
+
+They run `command` hooks on the events that have a real equivalent:
+
+| Event                | Pi                                                  | Amp                    | opencode 2                              |
+| :------------------- | :-------------------------------------------------- | :--------------------- | :-------------------------------------- |
+| `PreToolUse`         | `tool_call`                                         | `tool.call`            | `execute.before`                        |
+| `PostToolUse`        | `tool_result`                                       | `tool.result`          | `execute.after`                         |
+| `PostToolUseFailure` | `tool_result` with an error                         | `tool.result`, `error` | `execute.after`, `error`; watches only  |
+| `UserPromptSubmit`   | `input`                                             | `agent.start`          | none: it documents no way to reject one |
+| `SessionStart`       | `session_start`, and `session_compact` as `compact` | `session.start`        | none                                    |
+| `Stop`               | `agent_before_settle`                               | `agent.end`            | none                                    |
+| `SessionEnd`         | `session_shutdown`                                  | none                   | none                                    |
+| `PreCompact`         | `session_before_compact`                            | none                   | none                                    |
+| `PostCompact`        | `session_compact`                                   | none                   | none                                    |
+
+**The JSON on stdin** has Claude Code's field names: `session_id`, `cwd`, `hook_event_name`, and the event's own (`tool_name`, `tool_input`, `tool_use_id`, `tool_response`, `error`, `prompt`, `source`, `reason`, `trigger`, `stop_hook_active`, `last_assistant_message`). `transcript_path` comes from Pi alone, and is Pi's own format. `permission_mode` is never there.
+
+- Tools carry Claude Code's names, and a matcher may use either: `Bash`, `Read`, `Write` and `Edit` everywhere; `Grep` and `Glob` in Pi and opencode; `WebFetch` and `WebSearch` in opencode. Any other tool keeps the agent's name.
+- `tool_input` holds the agent's own fields plus `command` for a shell call and an absolute `file_path` for a file. `tool_response` is the agent's own result.
+- A patch over several files runs the hook once per file, as `Write` for a new file and `Edit` for any other.
+- Pi's `new` session is `clear`. Amp does not say how a session started, so it is always `startup`.
+- In opencode a shell command that exits non-zero is a finished call, so it runs `PostToolUse`.
+
+**Exit code 2** blocks, with stderr as the reason. `{"decision": "block"}`, a `permissionDecision` of `deny`, and `{"continue": false}` do the same:
+
+| Event              | What a block does                                                                                                  |
+| :----------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `PreToolUse`       | The call does not run, and the model reads the reason                                                              |
+| `PostToolUse`      | The reason is added after the result the model reads. The same for `PostToolUseFailure`, except in opencode        |
+| `UserPromptSubmit` | The prompt is dropped, and you see the reason                                                                      |
+| `Stop`             | The agent goes on with the reason, at most 8 times in a row in Pi and 5 in Amp. `{"continue": false}` lets it stop |
+| `PreCompact`       | The compaction is cancelled                                                                                        |
+| any other          | Nothing is blocked; you see the reason at `SessionStart`                                                           |
+
+- `permissionDecision: ask` blocks as well, and says that a person should confirm. `allow` and `defer` let the call go on to the agent's own permission rules; Amp's plugin has to answer every call, and answers `allow`.
+- `updatedInput` replaces the call's input, translated back to the agent's fields. When a call stands for several files that is impossible, so the call is blocked.
+- `additionalContext` reaches the model: with the result for a tool call, with the prompt otherwise. So does plain text on stdout, for `SessionStart` and `UserPromptSubmit`.
+- Any other exit code, a timeout or broken JSON is a failure: it is logged and the action goes ahead, unless the hook has `onFailure: block`.
+- Timeouts default to 600 seconds, 30 for `UserPromptSubmit` and 1.5 for `SessionEnd`.
+- Other output fields, such as `systemMessage` and `updatedToolOutput`, do nothing.
+
+opencode 1 has another plugin API. The plugin loads there, runs no hook, and says so on stderr.
 
 ## Checking what is installed
 

@@ -76,6 +76,7 @@ require "dot/agent"
 require "rspec/its"
 require_relative "support/aruba"
 require_relative "support/install_home"
+require_relative "support/hooks_profile"
 
 RSpec.configure do |config|
   # Enable flags like --only-failures and --next-failure

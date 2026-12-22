@@ -20,6 +20,10 @@ RSpec.describe Dot::Agent::Paths do
   its(:claude) { is_expected.to eq(File.join(home, ".claude")) }
   its(:codex) { is_expected.to eq(File.join(home, ".codex")) }
   its(:config_home) { is_expected.to eq(File.join(home, ".config")) }
+  its(:grok) { is_expected.to eq(File.join(home, ".grok")) }
+  its(:pi_agent) { is_expected.to eq(File.join(home, ".pi", "agent")) }
+  its(:hooks_record) { is_expected.to eq(File.join(paths.work, "hooks.json")) }
+  its(:hooks_source) { is_expected.to end_with("resources/hooks") }
   its(:agents_md) { is_expected.to eq(File.join(home, ".agents", "AGENTS.md")) }
   its(:agents_md_source) { is_expected.to end_with("resources/config/AGENTS.md") }
   its(:staging) { is_expected.to eq(File.join(paths.work, ".sources")) }
@@ -66,6 +70,13 @@ RSpec.describe Dot::Agent::Paths do
 
     its(:codex) { is_expected.to eq("/codex") }
     its(:config_home) { is_expected.to eq("/xdg") }
+  end
+
+  describe "when GROK_HOME and PI_CODING_AGENT_DIR are set" do
+    let(:env) { { "GROK_HOME" => "/grok", "PI_CODING_AGENT_DIR" => "/pi" } }
+
+    its(:grok) { is_expected.to eq("/grok") }
+    its(:pi_agent) { is_expected.to eq("/pi") }
   end
 
   # The XDG spec says an empty or relative XDG_CONFIG_HOME is to be ignored.

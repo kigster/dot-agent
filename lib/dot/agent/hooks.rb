@@ -1,0 +1,78 @@
+# frozen_string_literal: true
+
+module Dot
+  module Agent
+    # Hooks: programs a coding agent runs at fixed points of a session. The
+    # profile declares them once, in the `hooks:` section of its
+    # configuration, in the format Claude Code and Codex share; this puts them
+    # into each agent.
+    #
+    # Claude Code, Codex and Grok read JSON files that other programs write
+    # too, so entries are merged in and a record kept of exactly which ones
+    # dota added. Amp, opencode and Pi run plugins instead, so each gets one
+    # generated TypeScript file. Nothing here ever runs a hook.
+    #
+    # @example
+    #   hooks = Dot::Agent::Hooks.new(paths:, reporter:)
+    #   hooks.install(configuration, ["claude"])
+    #   hooks.installed #=> ["~/.claude/settings.json: PreToolUse(Bash) guard.sh"]
+    #   hooks.remove
+    class Hooks
+      # @param section [Object] the parsed `hooks:` section
+      # @return [Array<Entry>] one per handler, in file order
+      # @raise [ConfigError] for anything no agent would read
+      def self.parse(section) = Parser.new(section).call
+
+      # @param paths [Paths]
+      # @param reporter [Reporter]
+      def initialize(paths:, reporter:)
+        @paths = paths
+        @reporter = reporter
+      end
+
+      # Makes each agent hold the hooks the configuration declares, and none
+      # that dota added earlier and the configuration no longer has.
+      #
+      # @param configuration [Sources::Configuration]
+      # @param names [Array<String>] the agents to do; every configured one when empty
+      # @param typescript [Boolean] also generate the plugins of Amp, opencode and Pi
+      # @param dry_run [Boolean]
+      # @return [void]
+      # @raise [ConfigError] for an agent the configuration does not list, a
+      #   script that is missing or not executable, or a file that cannot be merged into
+      def install(configuration, names = [], typescript: false, dry_run: false)
+        Installation.new(paths:, reporter:, configuration:, typescript:, dry_run:).call(names)
+      end
+
+      # Takes back everything {#install} added to any agent, and nothing else:
+      # an entry or a plugin edited since stays, and is reported. It needs no
+      # profile, only the record.
+      #
+      # @param dry_run [Boolean]
+      # @return [void]
+      # @raise [ConfigError] when the record or a file it names cannot be read
+      def remove(dry_run: false)
+        record = Record.load(paths.hooks_record)
+        changes = record.files.map { |path, claim| Destination.for(path, claim, home: paths.home).plan(nil) }
+        Changes.new(record:, reporter:, dry_run:).apply(changes)
+      end
+
+      # @return [Array<String>] a line for each thing {#remove} would take back
+      # @raise [ConfigError] when the record cannot be read
+      def installed
+        Record.load(paths.hooks_record).files.flat_map do |path, claim|
+          label = Sources::Labels.new(work: paths.work, home: paths.home).tilde(path)
+          claim.plugin? ? [label] : claim.entries.map { "#{label}: #{it.label}" }
+        end
+      end
+
+      private
+
+      # @return [Paths]
+      attr_reader :paths
+
+      # @return [Reporter]
+      attr_reader :reporter
+    end
+  end
+end
