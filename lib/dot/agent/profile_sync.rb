@@ -19,6 +19,8 @@ module Dot
       # @param finished [String] what is done before this, said when the commit or the push fails
       def initialize(paths:, reporter:, prompt:, runner: Sources.runner, finished: "your files are installed")
         @git = ProfileGit.new(directory: paths.profile, runner:)
+        @flag = paths.default_profile? ? "" : " --profile #{paths.profile.shellescape}"
+        @suspects = Suspects.new(paths:, reporter:)
         @reporter = reporter
         @prompt = prompt
         @finished = finished
@@ -46,6 +48,7 @@ module Dot
         reporter.note("your profile #{changes.any? ? "has changes that are not committed" : "has commits that are not pushed"}")
         show(changes)
         reporter.note("origin is #{git.destination}") if steps.include?(:push)
+        return refuse(steps) if suspicious?(steps)
         return print_commands(steps) if dry_run || !(yes || prompt)
         return print_commands(steps) unless yes || asked { prompt.yes?(question(steps), default: true) }
 
@@ -56,6 +59,12 @@ module Dot
 
       # @return [ProfileGit]
       attr_reader :git
+
+      # @return [Suspects]
+      attr_reader :suspects
+
+      # @return [String] what a `dota` command needs to work on this profile
+      attr_reader :flag
 
       # @return [Reporter]
       attr_reader :reporter
@@ -87,6 +96,25 @@ module Dot
       def show(changes)
         changes.first(SHOWN).each { reporter.say("    #{it}") }
         reporter.say("    ... and #{changes.size - SHOWN} more") if changes.size > SHOWN
+      end
+
+      # @param steps [Array<Symbol>]
+      # @return [Boolean] whether what would be committed or pushed looks like it holds a secret; each is named
+      # @raise [ConfigError] when git cannot tell
+      def suspicious?(steps)
+        [(suspects.in_changes?(git, *only) if steps.include?(:commit)), (suspects.in_unpushed?(git) if steps.include?(:push))].any?
+      rescue ConfigError => e
+        raise ConfigError, "#{finished}, but #{e.message}"
+      end
+
+      # A person decides about something that looks like a secret with the file
+      # open, not by pressing Enter, and `-y` was not said about it either.
+      #
+      # @param steps [Array<Symbol>]
+      # @return [void]
+      def refuse(steps)
+        reporter.warn("so nothing was committed or pushed, and `-y` does not change that. Take out what is secret; when nothing is, run " \
+                      "#{steps.map { "`dota local #{it}#{flag}`" }.join(", then ")}")
       end
 
       # @param steps [Array<Symbol>]

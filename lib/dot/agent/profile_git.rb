@@ -94,6 +94,41 @@ module Dot
         !status.success? || out.to_i.positive?
       end
 
+      # One version of a file, in a commit `origin` does not have.
+      #
+      # @!attribute [r] path
+      #   @return [String] relative to the profile
+      # @!attribute [r] commit
+      #   @return [String] the start of its name
+      # @!attribute [r] blob
+      #   @return [String] what git calls the content
+      Version = Data.define(:path, :commit, :blob)
+
+      # @return [Array<Version>] every version of every file that a push would send, as of the last push, pull or fetch
+      # @raise [ConfigError] when git cannot tell
+      def unpushed_files
+        return [] unless head
+
+        tokens = read("-c", "log.showRoot=true", "log", "-z", "--format=%h", "--raw", "--no-abbrev", "--no-renames", "--no-ext-diff", "-m",
+                      "--diff-filter=AMT", "HEAD", "--not", "--remotes=origin").split("\0").each
+        commit = nil
+        found = []
+        loop do
+          token = tokens.next.strip
+          change = token.match(/\A:\d+ (?<mode>\d+) \h+ (?<blob>\h+) [AMT]\z/)
+          next (commit = token unless token.empty?) unless change
+
+          path = tokens.next
+          found << Version.new(path:, commit: commit[0, 10], blob: change[:blob]) unless GITLINK.start_with?(change[:mode])
+        end
+        found
+      end
+
+      # @param version [Version]
+      # @return [String] its bytes
+      # @raise [ConfigError] when git cannot tell
+      def content(version) = read("cat-file", "blob", version.blob).b
+
       # @return [String, nil] the commit HEAD names; nil before the first one
       def head
         out, _err, status = git("rev-parse", "--verify", "--quiet", "HEAD")

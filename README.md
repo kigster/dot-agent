@@ -138,7 +138,7 @@ We strongly recommend that you run `dota concept mermaid` or `dota concept show`
 | `dota concept show`                      | Draw how you use `dota`, from a new machine to leaving, as boxes and arrows |
 | `dota concept mermaid`                   | Open the same flowcharts in your browser, drawn by Mermaid   |
 | `dota local generate [REPO] [DIRECTORY]` | Create your profile, a private git repository, and publish it to REPO, by default `dot-agent-$USER`. Alias `g` |
-| `dota local commit [-m MESSAGE]`         | Run the `config validate` checks, then commit every change in the profile. Alias `c` |
+| `dota local commit [-m MESSAGE]`         | Run the `config validate` checks, name what looks like a secret, then commit every change in the profile. Alias `c` |
 | `dota local push`                        | Push the profile's commits to `origin`. Alias `p`            |
 | `dota local pull`                        | Fast-forward the profile to `origin`; stops when it has local changes |
 | `dota local clone REPO`                  | Clone your private profile repository into the profile directory. Alias `l` |
@@ -294,6 +294,7 @@ dota local pull                    # on another machine: fast-forward the profil
 - `commit` runs the `config validate` checks before it touches git, and refuses until they pass. It also refuses while a merge conflict is unresolved, and when a directory in the profile is a git repository of its own (a skill you cloned into `src/skills/`), because git would commit an empty link instead of its files. The message is `Update my dot-agent profile` unless `-m` gives another. git needs a `user.name` and `user.email`.
 - `push` sends commits only, and says so when there are changes you have not committed.
 - `pull` never merges or rebases, whatever your git configuration says. It stops when the profile has changes that are not committed, untracked files included, when `origin` adds a file that is ignored here (such as `.env`), or when both sides have commits; then it prints the `git pull --rebase` to run.
+- `commit` and `push` name each file and line that looks like a secret, never the value, and go on; `push` also reads the older versions in commits `origin` does not have. When `install` or `gather` finds one, it does not offer to commit or push, and `-y` does not change that: take the secret out, or run these two yourself.
 - Each works on the profile's own repository only: it refuses when git would use another one, and ignores `GIT_DIR` and the like.
 - Each takes `-n`, which reaches no network and changes nothing. A refusal, or a git failure, exits 78 and names the command to run.
 

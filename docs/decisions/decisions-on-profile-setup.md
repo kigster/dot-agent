@@ -61,6 +61,7 @@ flowchart LR
 
 ## `dota local commit`, `push` and `pull`
 
+- What looks like a secret is named by file and line, never by value. `install` then offers no commit and no push, and `-y` does not either, because neither is an answer to that. `dota local commit` and `dota local push` warn and go on: they are the deliberate way through. For a push every version in the commits `origin` lacks is read, since a secret taken out later is sent all the same.
 - `commit` (alias `c`) runs the `config validate` checks before it touches git, and refuses until they pass. It commits every change as `Update my dot-agent profile`, or as `-m MESSAGE`. It refuses while a merge conflict is unresolved, and when the profile holds a git repository that is not a declared submodule, whose files git would leave out. `-n` refuses the same. With nothing changed it says so and exits 0.
 - `push` (alias `p`) pushes HEAD to `origin`. Changes that are not committed stay behind, and it says so.
 - `pull` only fast-forwards, whatever `pull.rebase` says. It stops when there are local changes, untracked files included, when both sides have commits, when it would replace a file ignored here, and before the first commit, where git gives no such protection.

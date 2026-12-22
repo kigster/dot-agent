@@ -12,24 +12,17 @@ module Dot
         # @param paths [Paths]
         # @param reporter [Reporter]
         # @param git [ProfileGit]
-        # @param label [Sources::Labels]
-        def initialize(paths:, reporter:, git:, label:)
-          @profile = paths.profile
+        def initialize(paths:, reporter:, git:)
           @reporter = reporter
           @git = git
-          @label = label
-          @secrets = Secrets.new(rules_file: paths.secret_rules)
+          @suspects = Suspects.new(paths:, reporter:)
         end
 
         # Names each suspicious file and line, never what is on it.
         #
         # @param files [Array<String>] absolute
         # @return [Boolean] whether there is any
-        def secrets?(files)
-          found = files.flat_map { |file| secrets.scan(file).map { [file, it] } }
-          list(found) { |file, finding| "#{shown(file)}#{":#{finding.line}" if finding.line} looks like it holds #{finding.what}" }
-          found.any?
-        end
+        def secrets?(files) = suspects.in_files?(files)
 
         # What the profile's .gitignore keeps out never reaches another machine.
         # A folder that is ignored as a whole is one line.
@@ -54,24 +47,14 @@ module Dot
 
         private
 
-        # @return [String]
-        attr_reader :profile
-
         # @return [Reporter]
         attr_reader :reporter
 
         # @return [ProfileGit]
         attr_reader :git
 
-        # @return [Sources::Labels]
-        attr_reader :label
-
-        # @return [Secrets]
-        attr_reader :secrets
-
-        # @param file [String]
-        # @return [String] from the profile's folder when it is in there
-        def shown(file) = file.start_with?("#{profile}/") ? Sources::Labels.printable(file.delete_prefix("#{profile}/")) : label.tilde(file)
+        # @return [Suspects]
+        attr_reader :suspects
 
         # @param things [Array]
         # @yield each of the first {SHOWN}

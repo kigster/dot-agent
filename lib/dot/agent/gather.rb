@@ -213,7 +213,7 @@ module Dot
       end
 
       # @return [Warnings]
-      def warnings = @warnings ||= Warnings.new(paths:, reporter:, git:, label:)
+      def warnings = @warnings ||= Warnings.new(paths:, reporter:, git:)
 
       # @return [ProfileGit]
       def git = @git ||= ProfileGit.new(directory: paths.profile, runner:)

@@ -46,12 +46,13 @@ module Dot
       # Reads all of the file, however large it is.
       #
       # @param file [String]
+      # @param content [IO, StringIO, nil] what to read instead, for a file that is not on disk like that
       # @return [Array<Finding>] one for each suspicious line; empty when there is none
-      def scan(file)
+      def scan(file, content = nil)
         named = NAMES.find { |pattern, _| File.basename(file).match?(pattern) }
         return [Finding.new(line: nil, what: named.last)] if named
 
-        windows(file).flat_map { |text, first_line| findings(text, first_line, file) }.uniq(&:line).sort_by { it.line.to_i }
+        windows(file, content).flat_map { |text, first_line| findings(text, first_line, file) }.uniq(&:line).sort_by { it.line.to_i }
       rescue Regexp::TimeoutError
         [Finding.new(line: nil, what: "something that could not be checked in reasonable time")]
       rescue SystemCallError
@@ -64,19 +65,23 @@ module Dot
       attr_reader :rules
 
       # @param file [String]
+      # @param content [IO, StringIO, nil]
       # @return [Enumerator<Array(String, Integer)>] the parts of the file, each with the number of its first line
-      def windows(file)
-        Enumerator.new do |parts|
-          File.open(file, "rb") do |io|
-            line = 1
-            text = io.read(WINDOW).to_s
-            until text.empty?
-              parts << [text, line]
-              more = io.read(WINDOW) or break
-              line += text.byteslice(0, [text.bytesize - OVERLAP, 0].max).count("\n")
-              text = text.byteslice([text.bytesize - OVERLAP, 0].max..) + more
-            end
-          end
+      def windows(file, content)
+        Enumerator.new { |parts| content ? split(content, parts) : File.open(file, "rb") { split(it, parts) } }
+      end
+
+      # @param io [IO, StringIO]
+      # @param parts [Enumerator::Yielder]
+      # @return [void]
+      def split(io, parts)
+        line = 1
+        text = io.read(WINDOW).to_s
+        until text.empty?
+          parts << [text, line]
+          more = io.read(WINDOW) or break
+          line += text.byteslice(0, [text.bytesize - OVERLAP, 0].max).count("\n")
+          text = text.byteslice([text.bytesize - OVERLAP, 0].max..) + more
         end
       end
 

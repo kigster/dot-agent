@@ -18,10 +18,12 @@ module Dot
 
           git.committable!
           changes.each { reporter.say("    #{it}") }
+          suspicious = Suspects.new(paths:, reporter:).in_changes?(git)
           return reporter.note("dry run: would commit these as #{message.inspect}") if dry_run
 
           git.commit(message:)
           reporter.ok("committed your profile as #{message.inspect}")
+          reporter.warn("if one of those is a secret, take it out and run `git -C #{paths.profile.shellescape} commit --amend -a` before you push") if suspicious
           reporter.note("next: #{dota("local push")}")
         end
       end
