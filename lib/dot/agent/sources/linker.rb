@@ -37,7 +37,7 @@ module Dot
         # @param owner [String] manifest key that may claim this path
         # @return [String, nil] dest when it is (or under a dry run would be) linked
         def link(source, dest, owner:)
-          return refuse(dest) unless claimable?(dest)
+          return refuse(dest) unless claimable?(dest) || leads_to?(dest, source)
           return nil if clash?(source, dest, owner)
 
           claimed[dest] = { owner:, source: }
@@ -49,12 +49,13 @@ module Dot
         # Claims a bundle copy, which the block makes, so that it is written
         # only once the claim holds and recorded only once it is written.
         #
+        # @param source [String] the bundle to copy
         # @param dest [String]
         # @param owner [String]
         # @yield writes the copy; not called under a dry run
         # @return [String, nil] the destination when the claim held, nil when it did not
-        def claim(dest, owner)
-          return refuse(dest) unless claimable?(dest)
+        def claim(source, dest, owner:)
+          return refuse(dest) unless claimable?(dest) || copy_of?(dest, source)
           return taken(dest, owner) if installed?(dest)
 
           installed[dest] = owner
@@ -68,17 +69,19 @@ module Dot
         def installed?(dest) = installed.key?(dest)
 
         # Whether the configuration still asks for what is at dest, although
-        # this run may have had to leave it alone: it was refused, or it is a
-        # skill inside a bundle that was.
+        # this run may have had to leave it alone.
         #
         # @param dest [String]
         # @return [Boolean]
-        def wanted?(dest)
-          return true if installed?(dest) || refused.include?(dest)
+        def wanted?(dest) = installed?(dest) || refused.include?(dest)
 
-          target = File.readlink(dest) if File.symlink?(dest)
-          !target.nil? && refused.any? { target.start_with?("#{it}/") }
-        end
+        # Whether this run left alone a copy it once made for owner, because
+        # somebody edited it since. It is still that owner's bundle.
+        #
+        # @param dest [String]
+        # @param owner [String]
+        # @return [Boolean]
+        def edited?(dest, owner) = refused.include?(dest) && manifest.owner(dest) == owner
 
         private
 
@@ -119,12 +122,33 @@ module Dot
           (!File.exist?(dest) && !File.symlink?(dest)) || manifest.unchanged?(dest)
         end
 
+        # Whether dest is already the link this run would make. A record can
+        # lose such a link (a run killed before it wrote one, a linked home
+        # before paths were resolved), and making it again changes nothing.
+        #
+        # @param dest [String]
+        # @param source [String]
+        # @return [Boolean]
+        def leads_to?(dest, source) = File.symlink?(dest) && File.readlink(dest) == source
+
+        # The same for a bundle: exactly the copy this run would make.
+        #
+        # @param dest [String]
+        # @param source [String]
+        # @return [Boolean]
+        def copy_of?(dest, source)
+          return false if File.symlink?(dest) || !File.directory?(dest)
+
+          [SafePath.fingerprint(source), SafePath.content_fingerprint(source)].include?(SafePath.fingerprint(dest))
+        end
+
         # @param dest [String]
         # @return [nil]
         def refuse(dest)
           refused << dest
           why = manifest.owner(dest) ? "was changed after dota installed it" : "was not put there by dota"
-          reporter.warn("#{File.basename(dest)} already exists and #{why}; left alone")
+          reporter.warn("#{File.basename(dest)} already exists and #{why}; left alone. " \
+                        "To install dota's, move #{dest} aside and run it again")
           nil
         end
 

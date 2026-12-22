@@ -25,7 +25,7 @@ RSpec.describe Dot::Agent::Sources::Linker do
   # @param with [Linker]
   # @return [String, nil] what claim returned
   def copy(owner, with: linker, body: owner)
-    with.claim(dest, owner) do
+    with.claim(File.join(tmp, "bundle"), dest, owner:) do
       FileUtils.mkdir_p(dest)
       File.write(File.join(dest, "plugin.json"), body)
     end

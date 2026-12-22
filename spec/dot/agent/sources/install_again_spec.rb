@@ -16,6 +16,20 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
   let(:manifest_file) { File.join(paths.staging, "manifest.json") }
   let(:all_skills) { %w[alpha beta one-skill] }
 
+  # @return [Array<String>] what the record holds, as skills/name
+  def recorded = JSON.parse(File.read(manifest_file))["paths"].keys.map { it.delete_prefix("#{File.realpath(paths.work)}/") }
+
+  # @param names [Array<String>] what to take out of the record, as skills/name
+  # @return [void]
+  def forget(*names)
+    record = JSON.parse(File.read(manifest_file))
+    %w[paths fingerprints].each { |section| record[section].delete_if { |path, _| names.any? { path.end_with?("/#{it}") } } }
+    File.write(manifest_file, JSON.generate(record))
+  end
+
+  # @return [void]
+  def edit_plugin = File.write(File.join(paths.plugins, "one", "plugin.json"), '{"mine": true}')
+
   # The work directory does not exist before the first run, and does before the second.
   describe "when the home directory is a symlink" do
     let(:home) { File.join(tmp, "linked-home").tap { File.symlink(real_home, it) unless File.symlink?(it) } }
@@ -32,17 +46,21 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
       end
     end
 
+    # The record as a first run used to write it, with and without an edit made since.
     describe "with a record an earlier version spelled through the link" do
       before do
         sources.install
         paths.skills.then { |dir| Dir.children(dir).each { |name| respell(File.join(dir, name)) } }
         File.write(manifest_file, spelled_through_the_link)
+        edit_plugin
         sources.install
       end
 
       it { expect(installed_skills).to eq(all_skills) }
       it { expect(installed_plugins).to eq(%w[one]) }
-      it { expect(output).not_to match(/already exists|no longer installed/) }
+      it { expect(output).not_to include("alpha already exists") }
+      it { expect(output).not_to include("no longer installed") }
+      it("knows the edited plugin") { expect(output).to include("one already exists and was changed after dota installed it; left alone") }
 
       # @return [String] the manifest as a first run used to write it
       def spelled_through_the_link
@@ -64,32 +82,56 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
   # Whatever makes a run take its own work for somebody else's, what the
   # configuration still asks for is not removed.
   describe "when a wanted skill cannot be placed" do
+    let(:alpha) { File.join(paths.skills, "alpha") }
+
     before do
       sources.install
-      File.write(manifest_file, JSON.generate(moved_record))
+      File.delete(alpha)
+      write_skill(alpha)
       sources.install
-    end
-
-    # @return [Hash] a record in which nothing is as this installer left it, apart from its paths
-    def moved_record
-      JSON.parse(File.read(manifest_file)).tap { |record| record["fingerprints"].transform_values! { "link:/elsewhere" } }
     end
 
     it { expect(installed_skills).to eq(all_skills) }
     it { expect(output).to include("alpha already exists and was changed after dota installed it; left alone") }
     it { expect(output).not_to include("no longer installed") }
-    it("still knows whose it is") { expect(JSON.parse(File.read(manifest_file))["paths"].values).to include("up") }
+    it("still knows whose it was") { expect(JSON.parse(File.read(manifest_file))["paths"]).to include(alpha => "up") }
   end
 
   describe "when a plugin was edited since" do
     before do
       sources.install
-      File.write(File.join(paths.plugins, "one", "plugin.json"), '{"mine": true}')
+      edit_plugin
+      meanwhile
       sources.install
     end
 
+    let(:meanwhile) { nil }
+
     it("keeps the edit") { expect(File.read(File.join(paths.plugins, "one", "plugin.json"))).to eq('{"mine": true}') }
     it("keeps the plugin's skills") { expect(installed_skills).to eq(all_skills) }
+
+    describe "and a filter now drops one of its skills" do
+      let(:meanwhile) { write_yaml(local_config, { "sources" => [source, bundles.merge("exclude_skills" => "/one-skill/")] }) }
+
+      it { expect(installed_skills).to eq(%w[alpha beta]) }
+      it { expect(installed_plugins).to eq(%w[one]) }
+    end
+
+    describe "and the work directory was moved and linked back" do
+      let(:meanwhile) do
+        File.rename(paths.work, File.join(tmp, "moved"))
+        File.symlink(File.join(tmp, "moved"), paths.work)
+      end
+
+      it { expect(installed_skills).to eq(all_skills) }
+      it { expect(output).not_to include("no longer installed") }
+    end
+
+    describe "and somebody put a plugin of their own there" do
+      let(:meanwhile) { forget("plugins/one") }
+
+      it("does not install skills from it") { expect(output.scan("skills/one-skill <- market").size).to eq(1) }
+    end
 
     describe "and its source leaves the configuration" do
       before do
@@ -99,6 +141,55 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
 
       it { expect(installed_skills).to eq(%w[alpha beta]) }
       it { expect(installed_plugins).to eq(%w[one]) }
+    end
+  end
+
+  # Two installs through a linked home, before that was fixed, or a run killed
+  # before it wrote its record: what dota placed is there, and not in the record.
+  describe "when the record lost what is installed" do
+    let(:upstream_changes) { nil }
+
+    before do
+      sources.install
+      forget("plugins/one", "skills/one-skill", "skills/alpha")
+      File.delete(File.join(paths.skills, "one-skill"))
+      upstream_changes
+      sources.install
+    end
+
+    it { expect(installed_skills).to eq(all_skills) }
+    it { expect(output).not_to include("already exists") }
+    it("records it again") { expect(recorded).to include("plugins/one", "skills/one-skill", "skills/alpha") }
+
+    describe "and the plugin has changed upstream since" do
+      let(:upstream_changes) do
+        File.write(File.join(tmp, "market", "plugins", "one", "new.md"), "new")
+        HermeticGit.commit_all(File.join(tmp, "market"))
+      end
+
+      it("says how to get dota's copy") do
+        expect(output).to include("one already exists and was not put there by dota; left alone. " \
+                                  "To install dota's, move #{File.join(paths.plugins, "one")} aside and run it again")
+      end
+    end
+  end
+
+  # The work directory was a link when the record was made, and is a real directory now.
+  describe "when the record names another directory" do
+    before do
+      sources.install
+      File.write(manifest_file, File.read(manifest_file).gsub(paths.work, File.join(tmp, "elsewhere")))
+    end
+
+    it { expect { sources.install }.to raise_error(Dot::Agent::ConfigError, /outside.*to start over, move #{Regexp.escape(paths.work)} aside and install again/) }
+
+    describe "and the work directory is moved aside, as the message says" do
+      before do
+        File.rename(paths.work, File.join(tmp, "aside"))
+        sources.install
+      end
+
+      it { expect(installed_skills).to eq(all_skills) }
     end
   end
 

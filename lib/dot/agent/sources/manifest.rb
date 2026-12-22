@@ -100,7 +100,10 @@ module Dot
           roots = [skills, plugins].map { canonical(it) }
           paths.each_key do |dest|
             inside = roots.include?(canonical(File.dirname(dest))) && File.basename(dest) == File.basename(File.expand_path(dest))
-            raise ConfigError, "#{file} records #{dest}, outside #{skills} and #{plugins}" unless inside && SafePath.name?(File.basename(dest))
+            next if inside && SafePath.name?(File.basename(dest))
+
+            raise ConfigError, "#{file} records #{dest}, outside #{skills} and #{plugins}; " \
+                               "to start over, move #{File.dirname(skills)} aside and install again"
           end
         end
 

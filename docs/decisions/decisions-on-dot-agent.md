@@ -109,7 +109,8 @@
 - Source types: `skills`, `plugin` and `plugins` clone a repository; `command` runs `install:` and adopts the skills and bundles it wrote; `framework` runs `install:` the same way and adopts nothing, because a framework installs more than skills or plugins, wherever it likes. Filters, `path` and `adopt` are refused on a framework.
 - `agents:` and `executables:` entries carry an `update:` line. Only `dota agents update` and `dota executables update` run it; `install` and `refresh` never do.
 - The configuration is checked twice: by `configuration.schema.json` through json_schemer (editors and `config validate`), and by the Ruby parser in `Sources` (the messages `install` prints). `check_spec.rb` holds them to the same answers.
-- A run removes only what the configuration no longer asks for. What it wanted and had to leave alone stays, with the skills inside a plugin it left alone, so a run that mistakes its own work for somebody else's removes nothing.
+- A run removes only what the configuration no longer asks for. What it wanted and had to leave alone stays, so a run that mistakes its own work for somebody else's removes nothing. An edited plugin stays as it is, and its skills are linked from it, through the filters.
+- A link or copy without a record counts as dota's own when it is exactly what the run would make.
 - Every path in the work directory is spelled the way the filesystem spells it (`SafePath.real`), also before it exists. The record is saved before each checkout is moved into place and after each source, since nothing runs after a `kill -9`.
 
 ## Code conventions
