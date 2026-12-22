@@ -54,7 +54,31 @@ RSpec.describe Dot::Agent::TerminalPrompt do
   end
 
   { "a menu" => ->(prompt) { prompt.select("Which?", %w[a b]) }, "a multiple choice" => ->(prompt) { prompt.multi_select("Which?", %w[a b]) },
-    "a yes-or-no question" => ->(prompt) { prompt.yes?("Push?") } }.each do |what, ask|
+    "a text question" => ->(prompt) { prompt.ask("Name?") }, "a yes-or-no question" => ->(prompt) { prompt.yes?("Push?") },
+    "a no-or-yes question" => ->(prompt) { prompt.no?("Stop?") } }.each do |what, ask|
+    # With echo on, the terminal would take Ctrl-Z itself and suspend dota.
+    describe "each time it draws #{what}" do
+      let(:echoes) { [] }
+      let(:output) { StringIO.new.tap { |io| io.define_singleton_method(:write, &watch) } }
+      let(:watch) do
+        terminal = screen
+        seen = echoes
+        lambda do |text|
+          seen << terminal.echo?
+          StringIO.instance_method(:write).bind_call(self, text)
+        end
+      end
+
+      before do
+        person = Thread.new(keyboard) { |keys| sleep(0.3) && keys.write("\r") }
+        Timeout.timeout(5) { ask.call(prompt) }
+        person.join
+      end
+
+      it("takes every key itself") { expect(echoes.uniq).to eq([false]) }
+      it("gives the terminal back as it was") { expect(screen).to be_echo }
+    end
+
     describe "when the terminal hangs up at #{what}" do
       before do
         screen

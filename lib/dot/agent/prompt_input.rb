@@ -38,6 +38,15 @@ module Dot
       # @raise [EOFError] when the terminal is closed
       def noecho(...) = closing { __getobj__.noecho(...) }
 
+      # Keeps the terminal in raw mode, where every key is a character for the
+      # question, for as long as the block runs. tty-prompt enters it for one
+      # key at a time, and a Ctrl-Z in between would suspend dota.
+      #
+      # @yield asks a question
+      # @return [Object] what the block returns
+      # @raise [EOFError] when the terminal is closed
+      def hold(&) = tty? ? raw(&) : yield
+
       # Drops the keys pressed and not used yet: those the terminal holds, and
       # those Ruby read along with an earlier answer, as it does with a paste.
       #
