@@ -8,6 +8,7 @@
 - Everything the gem installs lives under `resources/` and ships inside the gem: `skills/`, `config/AGENTS.md` (the generic half of `~/.agents/AGENTS.md`), `bin/` (the helper scripts), `profile/` (the template `generate` copies), and the configuration template and schema.
 - The working tree (`.sources/`, `skills/`, `plugins/`) is built under `~/.local/share/dot-agent`, then copied into `~/.agents`.
 - `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` move each directory, for development and for specs; `CODEX_HOME` and `XDG_CONFIG_HOME` move the agents' own directories.
+- An empty value of any of these variables counts as unset. A relative value of one of dota's own four is a usage error (64) that names the variable, since the directory would move with the working directory. A relative `CODEX_HOME` or `XDG_CONFIG_HOME` counts as unset, as the XDG specification says.
 - The version is a literal in `lib/dot/agent/version.rb`.
 - `dot-agent` replaces `agent-sync` and keeps no backwards compatibility with it: the owner is the only user moving over. No code detects an `agent-sync` installation. Moving over is `gem uninstall agent-sync --all --executables`, then `dota install --overwrite`, which saves each replaced item under `~/.agents/.backups`.
 
@@ -59,7 +60,7 @@
 - `local generate [REPO]` creates the local profile, commits it (`Start my dot-agent profile`) and publishes it as a private repository. It writes no configuration.
 - The flow on a first machine is `gem install dot-agent`, `dota local generate`, `dota configure`, `dota install --dry-run`, `dota install`.
 - A REPO that is `name` or `owner/name` is created through the `gh` CLI: `gh repo create OWNER/NAME --private --source DIR --remote origin --push`.
-- A REPO that holds a colon or starts with `/`, `./`, `../` or `~` is the address of an existing empty repository, and skips `gh`: `git remote add origin REPO`, `git push -u origin HEAD`. An address follows the rules of `local clone REPO`: no credentials, no leading `-`.
+- A REPO that holds a colon or starts with `/`, `./`, `../` or `~` is the address of an existing empty repository, and skips `gh`: `git remote add origin REPO`, `git push -u origin HEAD`. An address follows the rules of `local clone REPO`: no credentials, no leading `-`, no whitespace unless it is a path starting with `/`, `./`, `../` or `~/`.
 - The repository is always private. There is no `--public` flag.
 - dota never asks for, reads or stores a token. `gh` and git use the user's own credentials; `gh` must be installed and signed in, and a missing or signed-out `gh` is a usage error (64) that says to run `gh auth login`.
 - `generate` asks nothing: running it is the consent, so it has no `-y`. It prints the repository, that it is private, the number of files and the branch before it pushes. `-n` prints the plan and does nothing.
@@ -79,7 +80,8 @@
 - It never writes over anything: a non-empty directory, a file or a symlink at the destination is refused. An empty directory is reused.
 - The directory is private to the user, mode 0700.
 - A clone that is not a profile (no `.dot-agent.yml`, or no `config/configuration.yml`) leaves nothing behind and exits 78.
-- It never touches credentials, and it redacts passwords in URLs it prints.
+- It never touches credentials. An address that may hold a password or token is refused without being printed, a mistyped URL (`https:/token@host`) included. `Launcher` gives out only a `MaskedStream`, for STDOUT and STDERR, so everything dota prints has the passwords in its URLs masked, dry-cli's own errors included.
+- A symbolic link in place of the marker, the configuration or the `config` folder is refused.
 - STDOUT stays empty.
 - `configure --edit` opens the profile's `config/configuration.yml`; `configure` without it writes the file from one of the shipped configurations, offers the editor, then opens the context files and commits the ones the person wrote in.
 - Without `--with` it uses `$VISUAL`, then `$EDITOR`.

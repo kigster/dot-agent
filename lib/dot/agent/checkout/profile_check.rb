@@ -4,8 +4,9 @@ module Dot
   module Agent
     module Checkout
       # Whether a cloned directory is a profile: it carries the marker file
-      # and the configuration `install` reads, both regular files. A link
-      # would let `install` read a configuration from outside the profile.
+      # and the configuration `install` reads, both regular files in real
+      # folders. A link would let `install` read a configuration from outside
+      # the profile.
       # The names come from {Paths}, so what counts as a profile is defined
       # in one place.
       #
@@ -17,6 +18,9 @@ module Dot
         def problems
           [paths.marker, paths.config_file].filter_map do |file|
             name = file.delete_prefix("#{paths.profile}/")
+            folder = File.dirname(name)
+            next "#{folder} as a symbolic link" if folder != "." && kind(File.dirname(file)) == :link
+
             case kind(file)
             when :file then next
             when :missing then "no #{name}"

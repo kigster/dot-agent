@@ -22,16 +22,33 @@ module Dot
       # @param env [Hash{String => String}] usually ENV
       # @param home [String] the user's home directory
       # @return [Paths] the defaults, each overridable through env
+      # @raise [UsageError] when one of dota's own variables holds a relative path
       def self.default(env: ENV, home: Dir.home)
         new(
-          resources: env.fetch("DOT_AGENT_RESOURCES") { File.expand_path("../../../resources", __dir__) },
-          work: env.fetch("DOT_AGENT_ROOT") { File.join(home, ".local", "share", "dot-agent") },
-          agents: env.fetch("AGENTS_DIR") { File.join(home, ".agents") },
-          claude: env.fetch("CLAUDE_DIR") { File.join(home, ".claude") },
+          resources: override(env, "DOT_AGENT_RESOURCES") { File.expand_path("../../../resources", __dir__) },
+          work: override(env, "DOT_AGENT_ROOT") { File.join(home, ".local", "share", "dot-agent") },
+          agents: override(env, "AGENTS_DIR") { File.join(home, ".agents") },
+          claude: override(env, "CLAUDE_DIR") { File.join(home, ".claude") },
           home:,
           codex: absolute(env["CODEX_HOME"]) || File.join(home, ".codex"),
           config_home: absolute(env["XDG_CONFIG_HOME"]) || File.join(home, ".config")
         )
+      end
+
+      # The rule for dota's own variables: an empty value counts as unset, and a
+      # relative one is refused, since it would move with the working directory.
+      #
+      # @param env [Hash{String => String}]
+      # @param name [String] the variable
+      # @yieldreturn [String] the default
+      # @return [String] an absolute path
+      # @raise [UsageError] naming the variable
+      def self.override(env, name)
+        value = env[name].to_s
+        return yield if value.empty?
+        raise UsageError, "$#{name} is #{value.inspect}; give it an absolute path, or unset it" unless File.absolute_path?(value)
+
+        value
       end
 
       # The XDG rule, applied to CODEX_HOME as well: an empty or relative value

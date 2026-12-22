@@ -27,6 +27,28 @@ RSpec.describe Dot::Agent::Checkout::Repository do
 
       it { expect { repository }.to raise_error(Dot::Agent::UsageError, /starts with '-'/) }
     end
+
+    describe "with a URL that starts with a dash" do
+      let(:value) { "-https://alan:s3cret@github.com/alan/profile.git" }
+
+      it { expect { repository }.to raise_error(Dot::Agent::UsageError, /\A(?!.*s3cret)/) }
+    end
+
+    ["https://github.com/alan/my profile.git", "git@github.com:alan/my\tprofile.git", "my profile.git"].each do |text|
+      describe "with whitespace in #{text.inspect}" do
+        let(:value) { text }
+
+        it { expect { repository }.to raise_error(Dot::Agent::UsageError, /whitespace/) }
+      end
+    end
+
+    ["file:///srv/my git/profile.git", "/srv/my git/profile.git", "./my profile.git", "../my profile.git", "~/my profile.git"].each do |path|
+      describe "with the local path #{path.inspect}" do
+        let(:value) { path }
+
+        its(:location) { is_expected.to eq(path) }
+      end
+    end
   end
 
   describe ".parse with credentials in the URL" do
@@ -39,7 +61,9 @@ RSpec.describe Dot::Agent::Checkout::Repository do
       "https://alan:p@ss@github.com/alan/profile.git",
       "git://alan@github.com/alan/profile.git",
       "ssh://alan:s3cret@github.com/alan/profile.git",
-      "alan:s3cret@github.com:alan/profile.git"
+      "alan:s3cret@github.com:alan/profile.git",
+      "https://alan:s3 cret@github.com/alan/profile.git",
+      "https:/alan:s3cret@github.com/alan/profile.git"
     ].each do |url|
       describe url do
         let(:value) { url }

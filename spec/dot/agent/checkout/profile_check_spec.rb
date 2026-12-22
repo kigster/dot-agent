@@ -32,6 +32,19 @@ RSpec.describe Dot::Agent::Checkout::ProfileCheck do
     its(:problems) { is_expected.to eq([".dot-agent.yml that is not a regular file", "no config/configuration.yml"]) }
   end
 
+  describe "for a directory whose config folder is a symbolic link" do
+    let(:outside) { Dir.mktmpdir("dot-agent-outside") }
+
+    before do
+      FileUtils.touch([File.join(root, ".dot-agent.yml"), File.join(outside, "configuration.yml")])
+      File.symlink(outside, File.join(root, "config"))
+    end
+
+    after { FileUtils.rm_rf(outside) }
+
+    its(:problems) { is_expected.to eq(["config as a symbolic link"]) }
+  end
+
   describe "for a directory whose files are symbolic links" do
     before do
       FileUtils.mkdir_p(File.join(root, "config"))

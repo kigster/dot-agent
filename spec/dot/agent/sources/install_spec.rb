@@ -272,6 +272,18 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     end
   end
 
+  describe "a source whose address holds a password" do
+    # curl refuses the space before it looks the host up, so nothing reaches the network.
+    let(:repo) { "https://alan:s3 cret@git.example.invalid/up.git" }
+
+    before { sources.install }
+
+    it { expect(output).to include("up: cloning https://***@git.example.invalid/up.git", "up: git clone failed") }
+    it { expect(output).not_to include("cret") }
+    it { expect(sources.list).to include("https://***@git.example.invalid/up.git") }
+    it { expect(sources.list).not_to include("cret") }
+  end
+
   describe "--refetch" do
     before do
       sources.install

@@ -35,6 +35,15 @@ RSpec.describe Dot::Agent::Publish::Plan do
     end
   end
 
+  # A token pasted without the https:// in front of it.
+  %w[ghp_TOKEN@github.com/alan/config ghp_TOKEN@github.com/alan/config.git].each do |pasted|
+    describe "with #{pasted.inspect}" do
+      let(:repo) { pasted }
+
+      it { expect { plan }.to raise_error(Dot::Agent::UsageError, /\A(?!.*ghp_TOKEN).*\*\*\*@github\.com/) }
+    end
+  end
+
   # A name ending in .git is a relative path typed without ./, not a GitHub repository.
   %w[backup.git profiles/foo.git].each do |path|
     describe "with #{path.inspect}" do

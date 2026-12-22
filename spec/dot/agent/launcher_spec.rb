@@ -28,6 +28,60 @@ RSpec.describe Dot::Agent::Launcher do
     it { expect { status }.to change(stderr, :string).to("dota: no configuration\n") }
   end
 
+  describe "when an error quotes a URL with a password" do
+    before do
+      allow(Dry::CLI).to receive(:new).and_return(command)
+      allow(command).to receive(:call).and_raise(error, "cannot read https://alan:s3cret@example.com/x")
+    end
+
+    [Dot::Agent::ConfigError, ArgumentError].each do |raised|
+      describe "in a #{raised}" do
+        let(:error) { raised }
+
+        it { expect { status }.to change(stderr, :string).to("dota: cannot read https://***@example.com/x\n") }
+      end
+    end
+  end
+
+  describe "when something prints around the streams it was given" do
+    before do
+      allow(Dry::CLI).to receive(:new).and_return(command)
+      allow(command).to receive(:call) { [$stdout, $stderr].each { |io| io.puts("https://alan:s3cret@example.com/x") } }
+    end
+
+    it { expect { status }.to output("https://***@example.com/x\n").to_stdout }
+    it { expect { status }.to output("https://***@example.com/x\n").to_stderr }
+
+    it "puts both back" do
+      before = [$stdout, $stderr]
+      status
+      expect([$stdout, $stderr]).to eq(before)
+    end
+  end
+
+  # dry-cli quotes the whole command line when it cannot make sense of it.
+  describe "a command line dry-cli refuses" do
+    ["https://alan:s3cret@example.com/x", "https:/alan:s3cret@example.com/x", "alan:s3cret@example.com/x"].each do |url|
+      [["local", "clone", url, "--bogus"], ["lcal", "clone", url], ["completion", url], ["install", "--skills=#{url}"],
+       ["local", "clone", url, "--profile"], ["list", url]].each do |words|
+        describe words.join(" ") do
+          let(:argv) { words }
+
+          it "prints no password" do
+            expect { status }.not_to output(/s3cret/).to_stdout
+            expect(stdout.string + stderr.string).not_to include("s3cret")
+          end
+        end
+      end
+    end
+
+    describe "with an unknown option" do
+      let(:argv) { ["local", "clone", "https://alan:s3cret@example.com/x", "--bogus"] }
+
+      it { expect { status }.to change(stderr, :string).to(%r{https://\*\*\*@example\.com/x --bogus}) }
+    end
+  end
+
   describe "when the command raises anything else" do
     before do
       allow(Dry::CLI).to receive(:new).and_return(command)
