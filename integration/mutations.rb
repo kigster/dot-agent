@@ -262,6 +262,28 @@ module Integration
          "def copy_new(entry, item, dest, name)\n          return :new if agents.include?(\"/laptop/\") && name == \"skills/turingery\"\n\n"]
       ]
     },
+    "purge" => {
+      "-n lists the skills dota did not write" => [
+        ["lib/dot/agent/purge/plan.rb", "place.items.reject { record.wrote?(it.path) }", "place.items.reject { record.installed?(it.path) }"]
+      ],
+      "-n lists nothing that dota wrote" => [["lib/dot/agent/purge/plan.rb", "place.items.reject { record.wrote?(it.path) }", "place.items"]],
+      "dota local purge --reset-my-environment --backup exits 64" => [
+        ["lib/dot/agent/purge.rb", "unless prompt || dry_run", "if false"],
+        ["lib/dot/agent/purge.rb", "Pass -n to only look\" unless prompt || dry_run", "Pass -n to only look\" if false\n        return if prompt.nil? && !dry_run"]
+      ],
+      "with nobody at a terminal it changes nothing, and neither does -n" => [
+        ["lib/dot/agent/purge.rb", "found.each { show(it) }", "found.each { show(it) }\n        Backup.create(paths:, plans: found)"]
+      ],
+      "the skill that got a yes is gone" => [
+        ["lib/dot/agent/purge/eraser.rb", "def call(plans) = plans.flat_map { |plan| erase(plan) + uninstall(plan) }", "def call(plans) = plans.flat_map { |plan| uninstall(plan) }"]
+      ],
+      "it is in the backup, whole" => [
+        ["lib/dot/agent/purge.rb", "saved = Backup.create(paths:, plans: chosen) if backup",
+         "saved = Backup.create(paths:, plans: chosen) if backup\n        FileUtils.rm_rf(Dir.glob(File.join(saved.directory, \"**/tables\"), File::FNM_DOTMATCH))"]
+      ],
+      "the ones that did not are as they were" => [["lib/dot/agent/purge.rb", "found.select { confirmed?(it, backup:) }", "found.each { confirmed?(it, backup:) }"]],
+      "RESTORE.txt puts it back" => [["lib/dot/agent/purge/backup.rb", "File.write(File.join(directory, RESTORE), script)", "File.write(File.join(directory, RESTORE), \"exit 0\\n\")"]]
+    },
     "concept" => {
       "explain prints the document" => [
         ["lib/dot/agent/cli/concept/explain.rb", "Dot::Agent::Concept.explain(paths:, out:, reporter:, formats:, output:, overwrite:)", 'out.puts("How dota works")']

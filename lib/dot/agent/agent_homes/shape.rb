@@ -38,6 +38,15 @@ module Dot
           end
         end
 
+        # What {.match?} goes by, the most telling last: a folder is still
+        # recognised for as long as the last of these is in it.
+        #
+        # @param shape [Symbol]
+        # @return [Array<String>] relative to the folder
+        def marks(shape)
+          { SKILL => [*MANIFESTS, SKILL_FILE], MANIFEST => MANIFESTS, BUNDLE => [*PARTS, *MANIFESTS], SCRIPT => MODULES }.fetch(shape)
+        end
+
         # @param path [String]
         # @return [Boolean]
         def skill?(path) = File.file?(File.join(path, SKILL_FILE))

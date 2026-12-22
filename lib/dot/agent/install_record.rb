@@ -61,6 +61,26 @@ module Dot
         places.names_of(path).any? { |name| within(name).any? { placed?(it) } }
       end
 
+      # Did `dota` put this here itself? Like {#installed?}, but false for what
+      # it only found and recorded, see {#adopted?}: that is somebody's own.
+      #
+      # @param path [String] absolute
+      # @return [Boolean]
+      def wrote?(path)
+        places.names_of(path).any? { |name| within(name).any? { placed?(it) && !it.adopted? } }
+      end
+
+      # Did `dota` make this very link? Unlike {#installed?} it is false for a
+      # link of somebody's own to a folder `dota` put something into, which is
+      # what a ~/.claude kept with the dotfiles is.
+      #
+      # @param path [String] absolute
+      # @return [Boolean] whether a row for exactly this path is a link, and it still has the target it was given
+      def own_link?(path)
+        row = table[places.name(path)]
+        !row.nil? && row.link? && status(row) == :unchanged
+      end
+
       # Whether a file, link or folder is exactly what was installed: the same
       # files with the same content, nothing added and nothing missing. Only
       # then may it be replaced or removed. An empty folder is not seen.

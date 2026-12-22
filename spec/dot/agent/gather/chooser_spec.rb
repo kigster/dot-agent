@@ -36,6 +36,22 @@ RSpec.describe Dot::Agent::Gather::Chooser do
     expect(taken).to include(".claude")
   end
 
+  it "goes by the date when one of them does not say its version" do
+    skill(".claude/skills/blah", "one", version: "9.0", description: "Blahs", time: old)
+    skill(".grok/skills/blah", "three", version: "8.0", description: "Blahs", time: old)
+    skill(".codex/skills/blah", "two", description: "Blahs", time: new)
+    gather
+    expect([taken, output]).to match([/two/, /its SKILL.md was changed last/])
+  end
+
+  it "does not trust a bare number in a manifest, which has lost its last zero" do
+    { ".grok" => ["1.10", new], ".agents" => ["1.9", old] }.each do |folder, (version, time)|
+      file("#{folder}/plugins/pack/plugin.json", %({"name":"pack","description":"Packs","version":#{version}}), time:)
+    end
+    gather
+    expect(output).to match(%r{taking ~/.grok/plugins/pack.*: its manifest was changed last})
+  end
+
   it "takes the later SKILL.md when no version tells" do
     skill(".claude/skills/blah", "one", description: "Blahs", time: old)
     skill(".codex/skills/blah", "two", description: "Blahs", time: new)
@@ -151,7 +167,7 @@ RSpec.describe Dot::Agent::Gather::Chooser do
     end
 
     context "when a real prompt has its input closed" do
-      let(:prompt) { TTY::Prompt.new(input: StringIO.new, output: StringIO.new) }
+      let(:prompt) { Dot::Agent::TerminalPrompt.new(input: File.open(File::NULL), output: StringIO.new) }
 
       it("copies nothing") { expect { expect(attempt).to be_a(Interrupt) }.not_to(change { snapshot(profile) }) }
     end

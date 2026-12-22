@@ -21,13 +21,17 @@ module Dot
           @out = out
         end
 
-        # @param argv [Array<String>] the command, not through a shell; a Hash in front of it sets or unsets variables
+        # @param argv [Array<String>] the command, not through a shell
         # @param chdir [String, nil] where to run it
-        # @param env [Hash{String => String}] variables to set for it
+        # @param env [Hash{String => String, nil}] variables to set, or to unset with nil
+        # @param seconds [Numeric, nil] how long it may take; nil for as long as it likes
         # @return [Array(String, String, Process::Status)] stdout, stderr, status
         # @raise [Errno::ENOENT] when the command is not on PATH
-        def capture(*argv, chdir: nil, env: {})
-          Open3.capture3(GitEnvironment::UNSET.merge(env), *argv, **{ chdir: }.compact)
+        # @raise [Errno::ETIMEDOUT] when it took longer, and was stopped
+        def capture(*argv, chdir: nil, env: {}, seconds: nil)
+          options = { chdir: }.compact
+          environment = GitEnvironment::UNSET.merge(env)
+          seconds ? TimedCapture.new(seconds:).call(environment, *argv, **options) : Open3.capture3(environment, *argv, **options)
         end
 
         # A vendor's command line, run through a shell because it is usually a

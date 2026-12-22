@@ -17,6 +17,7 @@ module Dot
             "regex" => %q{[a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@'"<>]*:([^\s/@'"$<>{}]{3,})@} },
           { "id" => "bearer-token", "description" => "a bearer token", "keywords" => ["bearer"], "entropy" => 3.0,
             "regex" => '(?i)\bbearer[ \t]+((?=[a-z._~+/-]*\d)[\w.~+/-]{16,}=*)' },
+          { "id" => "sk-key", "description" => "an API key", "keywords" => ["sk-"], "entropy" => 2.5, "regex" => '\bsk-(?:or-v1-)?([0-9a-f]{32,})\b' },
           { "id" => "named-secret", "description" => "a password or token", "keywords" => %w[passw passphrase secret token key credential],
             "regex" => "(?i)(?:passw(?:or)?d|passphrase|secret|token|api[_.-]?key|access[_.-]?key|private[_.-]?key|credential)[\\w-]{0,8}[\"'`]?" \
                        "[ \\t]*(?:=>|:=|=|:)[ \\t]*[\"'`]?((?=[^\\s\"'`]*\\d)(?=[^\\s\"'`]*[a-z])[^\\s\"'`$<>(){}\\[\\],;]{8,})(?=[\"'`\\s,;]|\\z)" },

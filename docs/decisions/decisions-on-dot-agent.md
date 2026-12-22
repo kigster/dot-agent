@@ -24,6 +24,7 @@
   - `local commit`, `local push`, `local pull`: keep the profile in step with `origin`. [decisions-on-profile-setup.md](decisions-on-profile-setup.md) has the rules.
   - `local clone REPO`: clone the private profile repository into the profile directory.
   - `local gather`: copy the skills and plugins somebody had before `dota` into the profile. [decisions-on-existing-skills.md](decisions-on-existing-skills.md) has the rules.
+  - `local purge`: remove the skills and plugins `dota` did not install, agent by agent. The same file has the rules.
   - `local remove`: take what `dota` installed off this machine, the local profile last. [decisions-on-install-record.md](decisions-on-install-record.md) has the rules.
   - `install`: assemble skills and plugins from the profile's configuration (`Sources`), copy them into `~/.agents` with every link resolved (`Copier`), then link `~/.agents` into `~/.claude` and every agent's instructions file to `~/.agents/AGENTS.md` (`Linker`). [decisions-on-file-manifest.md](decisions-on-file-manifest.md) says which installed skills it updates.
   - `refresh`: `git pull` every source, copy the changed skills and plugins over the ones in `~/.agents`, and relink. Runs no agent, executable or command installers.

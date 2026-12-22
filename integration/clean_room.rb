@@ -3,8 +3,10 @@
 require "digest"
 require "fileutils"
 require "open3"
+require "pty"
 require "rbconfig"
 require "rubygems/package"
+require "timeout"
 require "tmpdir"
 
 # What tests the gem as installed, never this checkout. Standard library only:
@@ -140,6 +142,43 @@ module Integration
       raise Failure, "#{shorten(words.first(3).join(" "))} exited #{exited.exitstatus || "on signal #{exited.termsig}"}, not #{status}"
     end
 
+    # Puts a program in front of every other on PATH, so that no real one of
+    # that name can be reached.
+    #
+    # @param name [String]
+    # @param body [String] shell
+    # @return [void]
+    def script(name, body)
+      FileUtils.mkdir_p(path("stubs"))
+      File.write(path("stubs/#{name}"), "#!/bin/sh\n#{body}\n", perm: 0o755)
+    end
+
+    # Runs one command at a terminal and answers its questions, each once it is
+    # on the screen.
+    #
+    # @param words [Array<String>] the command
+    # @param answers [Array<Array(String, String)>] what to wait for, and the keys to press then
+    # @param env [Hash{String => String}] overrides of {#environment}
+    # @param chdir [String]
+    # @param within [Numeric] seconds each question, and the end, may take
+    # @return [String] what was on the screen
+    # @raise [Failure] when a question does not come, or it does not exit 0
+    def converse(*words, answers:, env: {}, chdir: scratch, within: 60)
+      out.puts("\n$ #{shorten(words.join(" "))}  (at a terminal)")
+      screen = +""
+      PTY.spawn(environment(env), *words, unsetenv_others: true, chdir:) do |output, keyboard, pid|
+        answers.each do |question, keys|
+          read_until(output, screen, question, within)
+          keyboard.write(keys)
+        end
+        read_until(output, screen, nil, within)
+        exited = Process.wait2(pid).last
+        print_output(screen.delete("\r"), nil)
+        raise Failure, "#{shorten(words.first(3).join(" "))} exited #{exited.exitstatus.inspect} at a terminal, not 0" unless exited.success?
+      end
+      screen
+    end
+
     # @param description [String] the same in every run, so that a check can be named
     # @param condition [Boolean]
     # @param because [String, nil] what is wrong, when the condition is false
@@ -170,6 +209,29 @@ module Integration
 
     # @return [Array<String>] where the clean environment looks for commands, in order
     def search_path = [path("stubs"), path("gems/bin"), ruby_bindir, File.dirname(which("git")), "/usr/bin", "/bin"].uniq
+
+    # Looks only at what comes after the last answer.
+    #
+    # @param output [IO] the terminal
+    # @param screen [String] everything read so far; added to
+    # @param text [String, nil] nil reads to the end
+    # @param within [Numeric] seconds
+    # @return [void]
+    # @raise [Failure] when the text does not come
+    def read_until(output, screen, text, within)
+      seen = +""
+      Timeout.timeout(within) do
+        until text && seen.include?(text)
+          chunk = output.readpartial(4096).force_encoding(Encoding::UTF_8)
+          seen << chunk
+          screen << chunk
+        end
+      end
+    rescue EOFError, Errno::EIO # Linux says EIO when the program has closed its terminal
+      raise Failure, "it ended without asking #{text.inspect}: #{shorten(screen)}" if text
+    rescue Timeout::Error
+      raise Failure, "still waiting for #{text ? text.inspect : "its end"} after #{within} seconds: #{shorten(screen)}"
+    end
 
     # @param text [String]
     # @return [String] the text without the scratch directory's long name

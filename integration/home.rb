@@ -37,6 +37,14 @@ module Integration
     # @return [String] its output
     def dota(*words, **) = run("dota", *words, **)
 
+    # @param words [Array<String>] a dota command
+    # @param answers [Array<Array(String, String)>] as {CleanRoom#converse} takes them
+    # @return [String] what was on the screen
+    def dota_at_terminal(*words, answers:)
+      room.out.puts("\n[#{name}]")
+      room.converse("dota", *words, answers:, env: environment, chdir: root)
+    end
+
     # @param words [Array<String>] any command
     # @param options [Hash] `status:` and `show:`, as {CleanRoom#run} takes them
     # @return [String] its output

@@ -44,6 +44,7 @@ module Dot
         local.register "pull", Local::Pull
         local.register "clone", Local::Clone, aliases: ["l"]
         local.register "gather", Local::Gather
+        local.register "purge", Local::Purge
         local.register "remove", Local::Remove, aliases: ["r"]
       end
       register "install", Install

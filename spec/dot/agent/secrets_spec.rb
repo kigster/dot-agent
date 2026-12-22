@@ -30,6 +30,8 @@ RSpec.describe Dot::Agent::Secrets do
     "//registry.npmjs.org/:_authToken=npm_" + "x7Kq9mZ2pL4vR8tW3nB6yH1cF5sJ0dGaQeUi" => /npm access token/,
     "ghp_" + "x7Kq9mZ2pL4vR8tW3nB6yH1cF5sJ0dGaQeUi" => /GitHub Personal Access Token/,
     "key AKIA" + "Z7Q2M5K3W6R4T2YB" => /AWS/,
+    "Use sk-or-v1-" + ("3f9a0c7e1b5d2864" * 4) + " here" => "an API key",
+    "Use sk-" + ("3f9a0c7e1b5d2864" * 2) + " here" => "an API key",
     "-----BEGIN RSA PRIVATE KEY-----\n#{random * 3}\n-----END RSA PRIVATE KEY-----" => /Private Key/
   }.each do |line, what|
     describe "the line #{line[0, 24].inspect}..." do
@@ -56,10 +58,26 @@ RSpec.describe Dot::Agent::Secrets do
     end
   end
 
-  describe "a file named .env.example" do
-    let(:name) { ".env.example" }
+  %w[.env.example .envrc].each do |harmless|
+    describe "a file named #{harmless}, with nothing in it" do
+      let(:name) { harmless }
 
-    it { is_expected.to be_empty }
+      it { is_expected.to be_empty }
+    end
+  end
+
+  describe "a secret in an .envrc" do
+    let(:name) { ".envrc" }
+    let(:text) { "export API_TOKEN=#{"abcdefgh" + "1234567890"}\n" }
+
+    it { is_expected.to contain_exactly(have_attributes(line: 1)) }
+  end
+
+  it "raises no false alarm on the skills and documents of this repository" do
+    root = File.expand_path("../../..", __dir__)
+    shipped = Dir.glob(%w[resources/**/* docs/**/* *.md], File::FNM_DOTMATCH, base: root).map { File.join(root, it) }.select { File.file?(it) }
+    scanner = described_class.new(rules_file: Dot::Agent::Paths.default(env: {}).secret_rules)
+    expect(shipped.reject { scanner.scan(it).empty? }).to be_empty
   end
 
   describe "a secret far into a large file" do

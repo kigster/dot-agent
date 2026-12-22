@@ -141,6 +141,14 @@ RSpec.describe Dot::Agent::Gather do
       expect(vendored).to eq(%w[skills/ada/tidy/SKILL.md])
     end
 
+    it "does not ask the repository around a .git that git does not accept" do
+      skill("src/pack/tidy")
+      checkout("src", "https://github.com/ada/everything")
+      FileUtils.mkdir_p(at("src/pack/.git")) && link(".claude/skills/tidy", "../../src/pack/tidy")
+      gather
+      expect(vendored).to eq(%w[skills/claude/tidy/SKILL.md])
+    end
+
     it "does not take the owner of a home directory kept in git" do
       checkout(".", "https://github.com/ada/dotfiles")
       skill(".claude/skills/tidy")
@@ -208,6 +216,18 @@ RSpec.describe Dot::Agent::Gather do
       skill(".config/dot-agent/profile/src/vendor/skills/claude/blah", "old")
       gather
       expect([sources.map { it["name"] }, output]).to match([%w[vendor-skills], /blah is already in your profile/])
+    end
+  end
+
+  describe "a ~/.claude kept with the dotfiles, with dota's skills in it" do
+    { "before the install" => %i[move install], "after it" => %i[install move] }.each do |time, steps|
+      it "gives its own skill and none of dota's, when it was moved #{time}" do
+        skill(".claude/skills/mine")
+        move = -> { File.rename(at(".claude"), at("dotfiles")) && link(".claude", "dotfiles") }
+        steps.each { it == :move ? move.call : install_with_dota("tidy") }
+        gather
+        expect(vendored).to eq(%w[skills/claude/mine/SKILL.md])
+      end
     end
   end
 

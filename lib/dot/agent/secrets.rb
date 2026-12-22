@@ -26,7 +26,7 @@ module Dot
       #
       # @return [Hash{Regexp => String}]
       NAMES = {
-        /\A\.env(?!\.(?:example|sample|template)\z)/i => "an environment file",
+        /\A\.env(?!rc\z|\.(?:example|sample|template)\z)/i => "an environment file",
         /\.(?:pem|key|p12|pfx|jks|keystore)\z/i => "a key file",
         /\Aid_(?:rsa|dsa|ecdsa|ed25519)\z/ => "an SSH key",
         /\A(?:\.netrc|\.pypirc|credentials)\z/i => "a credentials file"
