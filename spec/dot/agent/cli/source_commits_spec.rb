@@ -17,7 +17,49 @@ RSpec.describe "dota install, dota refresh and the recorded commits", type: :aru
     HermeticGit.git(upstream, "init", "--quiet", "--initial-branch", "main")
     publish("first")
     share(desk)
+    record_at("2026-01-01T00:00:00Z")
     on(desk, "install -y")
+  end
+
+  # Sets the clock that what dota records from here on is dated by.
+  #
+  # @param time [String]
+  # @return [void]
+  def record_at(time)
+    allow(Dot::Agent::Sources::Commits::Row).to receive(:after).and_wrap_original do |after, previous, **row|
+      after.call(previous, **row, now: Time.iso8601(time))
+    end
+  end
+
+  # Both machines move the source, each to a commit of its own; then the
+  # desk's is pushed, and the laptop pulls.
+  #
+  # @param desk_at [String] when the desk recorded its commit
+  # @param laptop_at [String]
+  # @param before_the_pull [Array<String>] what the laptop runs first
+  # @return [Hash{String => String}] the commit of each machine
+  def take_turns(desk_at, laptop_at, before_the_pull = [])
+    ["local clone #{remote}", "install"].each { on(laptop, it) }
+    commits = { desk => desk_at, laptop => laptop_at }.to_h { |root, time| [root, refresh_at(root, time)] }
+    ["local commit", "local push"].each { on(desk, it) }
+    [*before_the_pull, "local pull"].each { on(laptop, it) }
+    commits
+  end
+
+  # @param root [String]
+  # @param time [String]
+  # @return [String] the commit it recorded, which nobody had before
+  def refresh_at(root, time)
+    record_at(time)
+    publish("from #{File.basename(root)}").tap { on(root, "refresh") }
+  end
+
+  # @return [Array<Array>] of each machine, once both installed what they have: what it recorded and installed, and what is left to commit
+  def settle
+    on(laptop, "install --overwrite -y")
+    on(desk, "local pull")
+    on(desk, "install --overwrite")
+    [desk, laptop].map { [recorded(it), installed(it), status(it)] }
   end
 
   # @param root [String]
@@ -147,34 +189,28 @@ RSpec.describe "dota install, dota refresh and the recorded commits", type: :aru
   # Each moved the source while the other was not looking.
   { "has not committed that" => [], "has committed that" => ["local commit"] }.each do |state, before_the_pull|
     describe "when both refreshed, to different commits, and the laptop #{state}" do
-      let!(:commits) { [] }
-      let!(:said) { take_turns(before_the_pull) }
-
-      # @param words [Array<String>] what the laptop runs before it pulls
-      # @return [String] what the pull said
-      def take_turns(words)
-        ["local clone #{remote}", "install"].each { on(laptop, it) }
-        [desk, laptop].each do |root|
-          commits << publish("from #{File.basename(root)}")
-          on(root, "refresh")
-          sleep 1.1
-        end
-        ["local commit", "local push"].each { on(desk, it) }
-        words.each { on(laptop, it) }
-        on(laptop, "local pull")
-      end
+      let(:times) { ["2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z"] }
+      let!(:commits) { take_turns(*times, before_the_pull) }
 
       it "is no obstacle to the pull, which keeps both rows", :aggregate_failures do
-        expect(said).to include("updated your profile from origin")
+        expect(last_command_started.stderr).to include("updated your profile from origin")
         expect(last_command_started).to have_exit_status(0)
-        expect(recorded(laptop)).to match_array(commits)
+        expect(recorded(laptop)).to match_array(commits.values)
       end
 
-      it "settles in one round on the one recorded last", :aggregate_failures do
-        on(laptop, "install -y")
-        on(desk, "local pull")
-        on(desk, "install --overwrite")
-        [desk, laptop].each { expect([recorded(it), installed(it), status(it)]).to eq([[commits.last], "from laptop", ""]) }
+      it("settles in one round on the laptop's, recorded last") { expect(settle).to eq([[[commits[laptop]], "from laptop", ""]] * 2) }
+
+      describe "and the desk's was recorded last" do
+        let(:times) { super().reverse }
+
+        it("settles on the desk's") { expect(settle).to eq([[[commits[desk]], "from desk", ""]] * 2) }
+      end
+
+      describe "and both were recorded in one second" do
+        let(:times) { ["2026-01-02T00:00:00Z"] * 2 }
+        let(:winner) { commits.max_by(&:last) }
+
+        it("settles on one of them, the same on both") { expect(settle).to eq([[[winner.last], "from #{File.basename(winner.first)}", ""]] * 2) }
       end
     end
   end

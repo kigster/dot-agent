@@ -62,9 +62,30 @@ RSpec.describe Dot::Agent::Sources::Commits do
       end
     end
 
-    it "are told apart by the commit when they were recorded in one second" do
-      write(row(newer, "2026-03-01T00:00:00Z"), row(older, "2026-03-01T00:00:00Z"))
-      expect(commits.of(source)).to eq(newer)
+    it "are told apart by the commit when they were recorded in one second, whatever their order", :aggregate_failures do
+      rows = [newer, older].map { row(it, "2026-03-01T00:00:00Z") }
+      [rows, rows.reverse].each do |order|
+        write(*order)
+        expect(described_class.load(profile).of(source)).to eq(newer)
+      end
+    end
+
+    describe "of one second, when the one that lost is the newest" do
+      let(:tied) { [newer, older].map { row(it, "2026-03-01T00:00:00Z") } }
+
+      before do
+        write(*tied)
+        refresh
+        File.write(file, tied.map { "#{it}\n" }.join, mode: "a")
+        refresh
+      end
+
+      # @return [void]
+      def refresh
+        described_class.load(profile).tap { it.record(source, older) }.save([source])
+      end
+
+      it("are settled for good by a refresh, after another merge too") { expect(File.read(file)).to match(/\A.*\nup,[^,]*,#{older},.*\n\z/) }
     end
 
     it "become one row" do

@@ -4,6 +4,7 @@ require "digest"
 require "fileutils"
 require "find"
 require_relative "clean_room"
+require_relative "clock"
 
 module Integration
   # The home directory of one machine: runs `dota` there, reads and writes its
@@ -17,9 +18,11 @@ module Integration
 
     # @param room [CleanRoom]
     # @param name [String] what the machine is called in the transcript
-    def initialize(room:, name:)
+    # @param clock [Clock] the one every machine goes by
+    def initialize(room:, name:, clock: Clock.new)
       @room = room
       @name = name
+      @clock = clock
       @kept = {}
       FileUtils.mkdir_p([root, path("tmp")])
     end
@@ -35,23 +38,20 @@ module Integration
     # @param words [Array<String>] a dota command
     # @param options [Hash] `status:` and `show:`, as {CleanRoom#run} takes them
     # @return [String] its output
-    def dota(*words, **) = run("dota", *words, **)
+    def dota(*words, **) = execute("dota", *words, env: clock.tick, **)
 
     # @param words [Array<String>] a dota command
     # @param answers [Array<Array(String, String)>] as {CleanRoom#converse} takes them
     # @return [String] what was on the screen
     def dota_at_terminal(*words, answers:)
       room.out.puts("\n[#{name}]")
-      room.converse("dota", *words, answers:, env: environment, chdir: root)
+      room.converse("dota", *words, answers:, env: environment.merge(clock.tick), chdir: root)
     end
 
     # @param words [Array<String>] any command
     # @param options [Hash] `status:` and `show:`, as {CleanRoom#run} takes them
     # @return [String] its output
-    def run(*words, **)
-      room.out.puts("\n[#{name}]")
-      room.run(*words, env: environment, chdir: root, **)
-    end
+    def run(*words, **) = execute(*words, env: {}, **)
 
     # @param words [Array<String>] a git command for the profile
     # @return [String] its output, without the last newline
@@ -134,8 +134,20 @@ module Integration
     # @return [CleanRoom]
     attr_reader :room
 
+    # @return [Clock]
+    attr_reader :clock
+
     # @return [Hash{String => String}] the user's own files, and their bytes
     attr_reader :kept
+
+    # @param words [Array<String>]
+    # @param env [Hash{String => String}] added to {#environment}
+    # @param options [Hash] `status:` and `show:`, as {CleanRoom#run} takes them
+    # @return [String] its output
+    def execute(*words, env:, **)
+      room.out.puts("\n[#{name}]")
+      room.run(*words, env: environment.merge(env), chdir: root, **)
+    end
 
     # @param file [String]
     # @return [Array]
