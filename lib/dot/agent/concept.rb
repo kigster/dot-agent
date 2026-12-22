@@ -22,9 +22,6 @@ module Dot
       # @return [Integer] below this a line holds no sentence, however narrow the terminal
       MINIMUM_WIDTH = 20
 
-      # @return [String] the ANSI SGR code of a diagram's heading: bold yellow
-      HEADING = "1;33"
-
       # @return [Integer] columns left free at the right of the text
       MARGIN = 5
 
@@ -71,7 +68,7 @@ module Dot
         # @param paths [Paths] where the diagrams are
         # @param out [IO] where the drawings go
         # @param reporter [Reporter] told when the terminal is too narrow
-        # @param env [Hash{String => String}] read for NO_COLOR
+        # @param env [Hash{String => String}] read for NO_COLOR and COLORTERM
         # @param columns [Integer] the width of the terminal
         # @return [void]
         #
@@ -81,7 +78,7 @@ module Dot
           diagrams = Diagrams.new(directory: paths.concept_diagrams, renderer: paths.merbmaid)
           painter = Reporter.new(err: out, color: color?(out, env))
           diagrams.each do |diagram|
-            out.puts("", painter.paint(diagram.title.upcase, HEADING), "")
+            out.puts("", heading(diagram, painter, env), "")
             out.puts(diagram.drawing { |text, kind| painter.paint(text, Kinds.fetch(kind).code) })
           end
           out.puts("", Kinds.all.map { painter.paint(" #{it.label} ", it.code) }.join("  ")) if painter.color
@@ -106,6 +103,15 @@ module Dot
         end
 
         private
+
+        # @param diagram [Diagram]
+        # @param painter [Reporter]
+        # @param env [Hash{String => String}]
+        # @return [String] the title in capitals, on a band one space wider at each end when there is colour
+        def heading(diagram, painter, env)
+          title = diagram.title.upcase
+          painter.color ? painter.paint(" #{title} ", Heading.code(env)) : title
+        end
 
         # @param formats [Array<Symbol>]
         # @return [Symbol]

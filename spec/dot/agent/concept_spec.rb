@@ -173,9 +173,15 @@ RSpec.describe Dot::Agent::Concept do
   describe ".show" do
     before { described_class.show(paths:, out:, reporter:, env:, columns:) }
 
-    it("prints headings in bold yellow capitals, between blank lines") do
-      expect(out.string).to start_with("\n\e[1;33mSET UP A MACHINE\e[0m\n\n")
-      expect(out.string).to include("\n\n\e[1;33mEVERYDAY USE: CHANGE, UPDATE OR REMOVE\e[0m\n\n")
+    it("prints headings in bold yellow capitals on a dark band, between blank lines") do
+      expect(out.string).to start_with("\n\e[1;38;5;220;48;5;236m SET UP A MACHINE \e[0m\n\n")
+      expect(out.string).to include("\n\n\e[1;38;5;220;48;5;236m EVERYDAY USE: CHANGE, UPDATE OR REMOVE \e[0m\n\n")
+    end
+
+    describe "on a terminal with true colour" do
+      let(:env) { { "COLORTERM" => "truecolor" } }
+
+      it("has the headings of the page") { expect(out.string).to start_with("\n\e[1;38;2;255;217;26;48;2;29;49;54m SET UP A MACHINE \e[0m\n\n") }
     end
 
     { "dota install" => :dota, "dota local commit" => :git, "dota local remove" => :destructive,
@@ -215,9 +221,10 @@ RSpec.describe Dot::Agent::Concept do
     end
 
     describe "with NO_COLOR" do
-      let(:env) { { "NO_COLOR" => "" } }
+      let(:env) { { "NO_COLOR" => "", "COLORTERM" => "truecolor" } }
 
       it { expect(out.string).not_to include("\e[") }
+      it("has no band to pad") { expect(out.string).to start_with("\nSET UP A MACHINE\n\n") }
     end
   end
 end
