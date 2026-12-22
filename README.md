@@ -142,6 +142,7 @@ We strongly recommend that you run `dota concept mermaid` or `dota concept show`
 | `dota local push`                        | Push the profile's commits to `origin`. Alias `p`            |
 | `dota local pull`                        | Fast-forward the profile to `origin`; stops when it has local changes |
 | `dota local clone REPO`                  | Clone your private profile repository into the profile directory. Alias `l` |
+| `dota local gather [OPTIONS]`            | Copy the skills and plugins you had before `dota` into your profile, so `install` puts them on every machine |
 | `dota local remove`                      | Remove what `dota` installed on this machine, its links, its hooks and the local profile. Alias `r` |
 | `dota install`                           | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
 | `dota refresh`                           | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers |
@@ -296,6 +297,20 @@ dota local pull                    # on another machine: fast-forward the profil
 - Each works on the profile's own repository only: it refuses when git would use another one, and ignores `GIT_DIR` and the like.
 - Each takes `-n`, which reaches no network and changes nothing. A refusal, or a git failure, exits 78 and names the command to run.
 
+### Bringing the skills you already have
+
+```bash
+dota local gather -n                                   # list what would be copied, and to where; change nothing
+dota local gather                                      # copy it into the profile and add it to the configuration
+dota local gather --except ~/.codex/skills,~/.grok     # leave out what is in these directories
+dota local gather --skills pdf,tidy                    # only these skills, and no plugins
+```
+
+- It looks in the folders where Claude Code, Codex, Amp, opencode, Grok and Pi keep skills and plugins you added, and in `~/.agents`. It passes over what `dota` installed, what the agents keep for themselves, and marketplace plugins. The originals stay where they are.
+- Copies go to `src/vendor/skills/<vendor>/<name>` and `src/vendor/plugins/<vendor>/<name>` in the profile, as real files without `.git`. The vendor is read from the skill's git remote, lock file or manifest; when none says, it is the folder it was in, such as `claude`. Nothing already in the profile is replaced.
+- When two skills have one name, the newer version is taken and you are told why. When they are different skills, or it cannot tell, it asks which to keep: `a` answers for this one, `A` also for every later one from the same directory. Without a terminal it copies neither and exits 1.
+- It adds the sources to `config/configuration.yml`, keeping your comments, after saving the old file beside it. Then it offers to commit what it added. When a file looks like it holds a secret, it names the file and leaves the commit to you.
+
 ### Leaving
 
 ```bash
@@ -322,6 +337,7 @@ A profile holds:
 | `context/`                         | Files every agent may read, installed at `~/.agents/context`                            |
 | `src/skills`, `src/plugins`        | Skills and plugin bundles you write yourself, installed with `local:` sources           |
 | `src/hooks`                        | The scripts your `hooks:` run, from where they are                                      |
+| `src/vendor/`                      | Skills and plugins `dota local gather` copied from your agents' folders                 |
 | `README.md`, `.gitignore`          | A short guide to the profile, and the ignore rules that keep keys and `.env*` out of it |
 
 Machines stay in step by pulling the profile (`dota local pull`) and running `install`, which brings what is new and what changed in the profile itself; `refresh` updates the skills other repositories hold; `dota` keeps no other shared state. `install` warns when `config/configuration.yml` has uncommitted changes, and installs the working copy. After a successful run that left the profile with changes, or with commits `origin` does not have, it lists the changed files and offers to commit them (`Update my dot-agent profile`) and push; `-y` accepts, and `-n` or a run with nobody at a terminal prints the two commands instead.

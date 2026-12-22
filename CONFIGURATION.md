@@ -130,6 +130,8 @@ The skills that ship inside the gem, read from where the gem is installed. Leave
 
 Skills and plugin bundles you keep in the profile itself. The path must be under `src/`; anything else is refused. `type` is `skills`, `plugin` or `plugins`, and the directory is read in place, so an edit there reaches the next `install` without a commit. A local skill with the same name as one from another source wins, and `install` says so. A link inside the directory that leads out of it is refused.
 
+`dota local gather` adds sources of this kind for what it copies: `vendor-skills` (`local: src/vendor/skills`) for all the skills, and one `vendor-plugins-<vendor>` for each vendor's plugins. They are ordinary sources; rename or narrow them as you like.
+
 ### Repository sources: `skills`, `plugin`, `plugins`
 
 ```yaml
