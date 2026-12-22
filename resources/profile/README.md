@@ -10,6 +10,7 @@ This repository decides what `dota install` puts on a machine. Keep it private: 
 | `context/`                 | Files copied to `~/.agents/context` for every agent to read              |
 | `src/skills/`              | Private skills, installed by a `local: src/skills` source                |
 | `src/plugins/`             | Private plugin bundles, installed by a `local: src/plugins` source       |
+| `src/hooks/`               | Executable scripts for the `hooks:` section, installed by `dota hooks`   |
 
 ```bash
 dota configure           # write config/configuration.yml; --edit opens it in your editor

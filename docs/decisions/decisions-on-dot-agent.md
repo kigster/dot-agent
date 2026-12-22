@@ -5,10 +5,10 @@
 - The repository is the Ruby gem `dot-agent`, module `Dot::Agent`, files under `lib/dot/agent/`.
 - One executable, `dota`. The program name in help and usage text is `dota`.
 - The gem's floor is Ruby 4.0, which dry-cli-help and dry-cli-ui need. Its runtime dependencies are ordinary gemspec dependencies.
-- Everything the gem installs lives under `resources/` and ships inside the gem: `skills/`, `config/AGENTS.md` (the generic half of `~/.agents/AGENTS.md`), `bin/` (the helper scripts), `profile/` (the template `generate` copies), and the configuration template and schema.
+- Everything the gem installs lives under `resources/` and ships inside the gem: `skills/`, `config/AGENTS.md` (the generic half of `~/.agents/AGENTS.md`), `bin/` (the helper scripts), `hooks/` (the TypeScript of the generated plugins), `profile/` (the template `generate` copies), and the configuration template and schema.
 - The working tree (`.sources/`, `skills/`, `plugins/`) is built under `~/.local/share/dot-agent`, then copied into `~/.agents`.
-- `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` move each directory, for development and for specs; `CODEX_HOME` and `XDG_CONFIG_HOME` move the agents' own directories.
-- An empty value of any of these variables counts as unset. A relative value of one of dota's own four is a usage error (64) that names the variable, since the directory would move with the working directory. A relative `CODEX_HOME` or `XDG_CONFIG_HOME` counts as unset, as the XDG specification says.
+- `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` move each directory, for development and for specs; `CODEX_HOME`, `XDG_CONFIG_HOME`, `GROK_HOME` and `PI_CODING_AGENT_DIR` move the agents' own directories.
+- An empty value of any of these variables counts as unset. A relative value of one of dota's own four is a usage error (64) that names the variable, since the directory would move with the working directory. A relative value of an agent's own variable, or of `XDG_CONFIG_HOME`, counts as unset, as the XDG specification says.
 - The version is a literal in `lib/dot/agent/version.rb`.
 - `dot-agent` replaces `agent-sync` and keeps no backwards compatibility with it: the owner is the only user moving over. No code detects an `agent-sync` installation. Moving over is `gem uninstall agent-sync --all --executables`, then `dota install --overwrite`, which saves each replaced item under `~/.agents/.backups`.
 
@@ -27,6 +27,7 @@
   - `refresh`: `git pull` every source, copy the changed skills and plugins over the ones in `~/.agents`, and relink. Runs no agent, executable or command installers.
   - `list`: every configured source, how it is narrowed, and what it installed. Reads only.
   - `agents [list|install|update] [NAME...]` and `executables ...`: report the entries of that block (the default), install what is missing (`--reinstall` reruns an installer for one already here), or run each `update:` line. The report is a deliverable, on STDOUT. A flag the verb does not take is a usage error (64). An entry asked for by name with no `installer:` or `update:` to run is refused (78) before any other entry's line runs.
+  - `hooks [AGENT...]`: put the hooks of the configuration into each agent. [decisions-on-hooks.md](decisions-on-hooks.md) holds the rules.
   - `examples`: print `configuration.example.yml`.
   - `configure`: write the profile's `config/configuration.yml` from one the gem ships, or block by block; `--edit` opens it in an editor and validates it.
   - `config validate [FILE]`: check that file (default: the profile's) against `configuration.schema.json` and the installer's own checks.
@@ -43,7 +44,7 @@
 ## Profile
 
 - A personal profile is a private git repository. `generate` creates it at `${XDG_CONFIG_HOME:-$HOME/.config}/dot-agent/profile/` by default, or in the DIRECTORY the user names.
-- Layout: `README.md`, `.gitignore`, the marker `.dot-agent.yml`, `config/configuration.yml` (written by `configure`), `config/AGENTS.md` (personal additions to the global instructions), `.dota.customizations.yml` (the answers `configure` saved), `context/`, `src/skills/`, `src/plugins/`, and an optional `justfile`.
+- Layout: `README.md`, `.gitignore`, the marker `.dot-agent.yml`, `config/configuration.yml` (written by `configure`), `config/AGENTS.md` (personal additions to the global instructions), `.dota.customizations.yml` (the answers `configure` saved), `context/`, `src/skills/`, `src/plugins/`, `src/hooks/` (scripts the hooks run), and an optional `justfile`.
 - `src/skills/` and `src/plugins/` hold only what the owner adds. A profile never holds copies of the gem's bundled skills; those reach a machine through a `bundled: true` source, which the configuration includes, narrows or leaves out.
 - `configure` offers small configurations for one language or one agent, minimal, curated (the complete one) and manual (an Inquirex question per block of the complete one). Its questions come from `configuration.example.yml`, the gem's skills and `configuration.topics.yml`. A file of answers, or a whole configuration, drives it without a TTY. It needs no LLM.
 - `generate` never writes over an existing profile: it refuses anything but an empty directory. `-n` writes nothing.
@@ -101,7 +102,7 @@
 - `--overwrite` saves an installed `~/.agents/AGENTS.md` that differs from the shipped one aside, dated, before replacing it. Copier and linker share one backup naming, `BackupName`.
 - An `AGENTS.md` still exactly as an earlier `install` wrote it is updated when the profile's half changes. An edited one is a conflict.
 - `-n` shows every link, even before `~/.agents` exists.
-- Every path comes from one `Paths` value built from the environment (`DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR`, `DOT_AGENT_RESOURCES`, `CODEX_HOME`, `XDG_CONFIG_HOME`) and `Dir.home`, so nothing below the CLI reads `ENV` or `Dir.home`.
+- Every path comes from one `Paths` value built from the environment (`DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR`, `DOT_AGENT_RESOURCES`, `CODEX_HOME`, `XDG_CONFIG_HOME`, `GROK_HOME`, `PI_CODING_AGENT_DIR`) and `Dir.home`, so nothing below the CLI reads `ENV` or `Dir.home`.
 - `pr-review-labels`, `setup-worktree`, `create-worktree` and `create-branch-name` stay standalone, ship in the gem, and `install` copies them to `~/.agents/bin`. `pr-review-labels` stays standard-library only and runs on Ruby 2.6.
 
 ## Configuration

@@ -17,7 +17,7 @@ module Dot
       # to agree.
       module Vocabulary
         # @return [Array<String>] keys the top level of the file may carry
-        TOP_LEVEL_KEYS = %w[agents executables sources].freeze
+        TOP_LEVEL_KEYS = %w[agents executables sources hooks].freeze
 
         # @return [Array<String>] keys an `agents:` or `executables:` entry may carry
         TOOL_KEYS = %w[name installer exists update].freeze

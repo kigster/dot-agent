@@ -15,10 +15,14 @@ module Dot
     # @!attribute [r] config_home
     #   @return [String] $XDG_CONFIG_HOME or ~/.config, where opencode and
     #     the agents.md proposal look for a global AGENTS.md
+    # @!attribute [r] grok
+    #   @return [String] Grok's home, $GROK_HOME or ~/.grok
+    # @!attribute [r] pi_agent
+    #   @return [String] Pi's agent directory, $PI_CODING_AGENT_DIR or ~/.pi/agent
     # @!attribute [r] profile
     #   @return [String] the personal profile, a private git repository whose
     #     configuration decides everything installed
-    Paths = Data.define(:resources, :work, :agents, :claude, :home, :codex, :config_home, :profile) do
+    Paths = Data.define(:resources, :work, :agents, :claude, :home, :codex, :config_home, :grok, :pi_agent, :profile) do
       # @param env [Hash{String => String}] usually ENV
       # @param home [String] the user's home directory
       # @return [Paths] the defaults, each overridable through env
@@ -31,7 +35,9 @@ module Dot
           claude: override(env, "CLAUDE_DIR") { File.join(home, ".claude") },
           home:,
           codex: absolute(env["CODEX_HOME"]) || File.join(home, ".codex"),
-          config_home: absolute(env["XDG_CONFIG_HOME"]) || File.join(home, ".config")
+          config_home: absolute(env["XDG_CONFIG_HOME"]) || File.join(home, ".config"),
+          grok: absolute(env["GROK_HOME"]) || File.join(home, ".grok"),
+          pi_agent: absolute(env["PI_CODING_AGENT_DIR"]) || File.join(home, ".pi", "agent")
         )
       end
 
@@ -51,8 +57,8 @@ module Dot
         value
       end
 
-      # The XDG rule, applied to CODEX_HOME as well: an empty or relative value
-      # counts as unset.
+      # The XDG rule, applied to every agent's own variable as well: an empty
+      # or relative value counts as unset.
       #
       # @param value [String, nil]
       # @return [String, nil] value when it is an absolute path
@@ -65,9 +71,12 @@ module Dot
       # @param home [String]
       # @param codex [String] defaults to ~/.codex
       # @param config_home [String] defaults to ~/.config
+      # @param grok [String] defaults to ~/.grok
+      # @param pi_agent [String] defaults to ~/.pi/agent
       # @param profile [String] defaults to <config_home>/dot-agent/profile
       def initialize(resources:, work:, agents:, claude:, home:,
                      codex: File.join(home, ".codex"), config_home: File.join(home, ".config"),
+                     grok: File.join(home, ".grok"), pi_agent: File.join(home, ".pi", "agent"),
                      profile: File.join(config_home, "dot-agent", "profile"))
         super
       end
@@ -125,6 +134,12 @@ module Dot
 
       # @return [String] the vendored library that draws them
       def merbmaid = File.join(gem_root, "vendor", "merbmaid", "lib", "merbmaid.rb")
+
+      # @return [String] the TypeScript a generated plugin is assembled from
+      def hooks_source = File.join(resources, "hooks")
+
+      # @return [String] the record of every hook `dota hooks` added, and to which file
+      def hooks_record = File.join(work, "hooks.json")
 
       # @return [String] where sources are cloned or run
       def staging = File.join(work, ".sources")

@@ -40,3 +40,12 @@ sources:
   - name: private-plugins
     type: plugins
     local: src/plugins
+
+# Programs the agents run at fixed points of a session, installed by
+# `dota hooks`. Keep the scripts in the profile's src/hooks/, e.g.:
+#   hooks:
+#     PreToolUse:
+#       - matcher: Bash
+#         hooks:
+#           - type: command
+#             script: src/hooks/guard.sh

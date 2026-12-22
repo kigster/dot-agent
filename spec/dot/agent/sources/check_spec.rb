@@ -177,4 +177,90 @@ RSpec.describe Dot::Agent::Sources, "#check" do
       end
     end
   end
+
+  describe "the hooks: section" do
+    # A command hook on PreToolUse, with these settings.
+    guard = ->(over = {}) { { "PreToolUse" => [{ "matcher" => "Bash", "hooks" => [{ "type" => "command", "command" => "true" }.merge(over).compact] }] } }
+    matching = ->(matcher) { { "PreToolUse" => [guard.call["PreToolUse"].first.merge("matcher" => matcher)] } }
+    # A hook of another shape, on PreToolUse unless said.
+    hook = ->(handler, event = "PreToolUse") { { event => [{ "hooks" => [handler] }] } }
+
+    {
+      "no event" => [{}, true],
+      "nothing under it" => [nil, false],
+      "a list" => [[], false],
+      "a command hook" => [guard.call, true],
+      "every setting of a command hook" => [guard.call("args" => ["-x", ""], "async" => true, "asyncRewake" => false, "shell" => "bash", "timeout" => 5,
+                                                       "statusMessage" => "Checking", "onFailure" => "block", "commandWindows" => "x",
+                                                       "additionalContextLimit" => 0, "if" => "Bash(git *)"), true],
+      "a script" => [guard.call("command" => nil, "script" => "src/hooks/guard.sh"), true],
+      "a script outside src/hooks/" => [guard.call("command" => nil, "script" => "src/guard.sh"), false],
+      "a script that climbs out" => [guard.call("command" => nil, "script" => "src/hooks/../../x"), false],
+      "an absolute script" => [guard.call("command" => nil, "script" => "/src/hooks/guard.sh"), false],
+      "a script hidden behind a newline" => [guard.call("command" => nil, "script" => "x\nsrc/hooks/guard.sh"), false],
+      "a script with a newline at its end" => [guard.call("command" => nil, "script" => "src/hooks/guard.sh\n"), false],
+      "a script and a command" => [guard.call("script" => "src/hooks/guard.sh"), false],
+      "neither a script nor a command" => [guard.call("command" => nil), false],
+      "an empty command" => [guard.call("command" => ""), false],
+      "a misspelled event" => [{ "PreToolUsed" => guard.call["PreToolUse"] }, false],
+      "an event only Codex has" => [{ "PreModelRequest" => guard.call["PreToolUse"] }, true],
+      "an event with no groups" => [{ "Stop" => [] }, false],
+      "an event that is a mapping" => [{ "Stop" => {} }, false],
+      "a group that is a string" => [{ "Stop" => ["true"] }, false],
+      "a group with no hooks" => [{ "Stop" => [{ "matcher" => "x" }] }, false],
+      "a group with an empty list" => [{ "Stop" => [{ "hooks" => [] }] }, false],
+      "a matcher that is a list" => [{ "PreToolUse" => [{ "matcher" => ["Bash"], "hooks" => [{ "type" => "command", "command" => "true" }] }] }, false],
+      "a matcher with nothing in it" => [{ "PreToolUse" => [{ "matcher" => nil, "hooks" => [{ "type" => "command", "command" => "true" }] }] }, false],
+      "a matcher that is no regular expression" => [matching.call("Bash("), false],
+      "a matcher whose parts do not fit together" => [matching.call("Bash|*"), false],
+      "a matcher in Ruby's own dialect" => [matching.call("\\ABash"), false],
+      "a matcher for everything" => [matching.call("*"), true],
+      "an empty matcher" => [matching.call(""), true],
+      "a matcher with a lookahead" => [matching.call("^(?!Read$)"), true],
+      "a list of names" => [matching.call("Edit, Write|mcp__a-b__c"), true],
+      "a misspelled group key" => [{ "Stop" => [{ "macher" => "x", "hooks" => [{ "type" => "command", "command" => "true" }] }] }, false],
+      "a handler that is a string" => [hook.call("true"), false],
+      "a handler with no type" => [hook.call({ "command" => "true" }), false],
+      "a type no agent has" => [hook.call({ "type" => "shell", "command" => "true" }), false],
+      "a misspelled handler key" => [guard.call("timout" => 5), false],
+      "a key of another type" => [guard.call("url" => "https://example.com"), false],
+      "an if: on an event that never evaluates it" => [hook.call({ "type" => "command", "command" => "true", "if" => "Bash(git *)" }, "Stop"), false],
+      "a timeout of zero" => [guard.call("timeout" => 0), false],
+      "a timeout of a day" => [guard.call("timeout" => 86_400), true],
+      "a timeout meant as milliseconds" => [guard.call("timeout" => 600_000), false],
+      "an endless timeout" => [guard.call("timeout" => 1e30), false],
+      "a timeout in words" => [guard.call("timeout" => "5"), false],
+      "a fractional timeout" => [guard.call("timeout" => 1.5), false],
+      "a whole timeout written as a fraction" => [guard.call("timeout" => 5.0), true],
+      "an onFailure nothing knows" => [guard.call("onFailure" => "stop"), false],
+      "a shell nothing knows" => [guard.call("shell" => "fish"), false],
+      "an async in words" => [guard.call("async" => "yes"), false],
+      "args that are a string" => [guard.call("args" => "-x"), false],
+      "a negative context limit" => [guard.call("additionalContextLimit" => -1), false],
+      "an HTTP hook" => [hook.call({ "type" => "http", "url" => "https://example.com", "headers" => { "A" => "b" }, "allowedEnvVars" => ["A"] }), true],
+      "an HTTP hook with no url" => [hook.call({ "type" => "http" }), false],
+      "an HTTP hook with a numeric header" => [hook.call({ "type" => "http", "url" => "https://example.com", "headers" => { "A" => 1 } }), false],
+      "an MCP tool hook" => [hook.call({ "type" => "mcp_tool", "server" => "s", "tool" => "t", "input" => { "a" => 1 } }), true],
+      "an MCP tool hook with no tool" => [hook.call({ "type" => "mcp_tool", "server" => "s" }), false],
+      "a prompt hook" => [hook.call({ "type" => "prompt", "prompt" => "Is it safe?", "model" => "m" }), true],
+      "an agent hook with no prompt" => [hook.call({ "type" => "agent" }), false]
+    }.each do |label, (section, acceptable)|
+      describe "with #{label}" do
+        let(:doc) { { "hooks" => section } }
+
+        it("the schema agrees") { expect(schema_accepts?).to be(acceptable) }
+        it("the installer agrees") { expect(installer_accepts?).to be(acceptable) }
+      end
+    end
+
+    it "names the same events in both" do
+      expect(schema_document.dig("properties", "hooks", "properties").keys).to match_array(Dot::Agent::Hooks::Vocabulary::EVENTS)
+    end
+
+    describe "an event with a typo" do
+      let(:doc) { { "hooks" => { "PreToolUze" => [] } } }
+
+      it("suggests the event that was meant") { expect { sources.check }.to raise_error(Dot::Agent::ConfigError, /did you mean PreToolUse\?/) }
+    end
+  end
 end

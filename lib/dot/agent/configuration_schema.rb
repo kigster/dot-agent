@@ -53,8 +53,10 @@ module Dot
         return found if found.any?
 
         found = schemer.validate(document).map { "#{it["data_pointer"].then { |at| at.empty? ? "/" : at }} #{it["type"]}" }
-        found << "/sources duplicate-name" if found.empty? && duplicate_names?(document)
-        found
+        return found if found.any? || !document.is_a?(Hash)
+
+        found << "/sources duplicate-name" if duplicate_names?(document)
+        found + bad_matchers(document)
       end
 
       private
@@ -77,13 +79,24 @@ module Dot
       # JSON Schema's uniqueItems compares whole entries, and two entries with
       # one name and different repositories are still one staging directory.
       #
-      # @param document [Object] a document the schema has already accepted
+      # @param document [Hash] a document the schema has already accepted
       # @return [Boolean]
       def duplicate_names?(document)
-        return false unless document.is_a?(Hash)
-
         names = Array(document["sources"]).map { it["name"].downcase }
         names.uniq.size != names.size
+      end
+
+      # The schema's `format: regex` looks at the characters of a pattern and
+      # not at how they fit together: it takes `a|*`.
+      #
+      # @param document [Hash] a document the schema has already accepted
+      # @return [Array<String>] one line per matcher that is no regular expression
+      def bad_matchers(document)
+        document.fetch("hooks", {}).flat_map do |event, groups|
+          groups.each_with_index.filter_map do |group, index|
+            "/hooks/#{event}/#{index}/matcher regex" if group.key?("matcher") && !Hooks.matcher?(group["matcher"])
+          end
+        end
       end
 
       # @return [String]

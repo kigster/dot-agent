@@ -19,7 +19,7 @@ module Dot
         exit_code_without_arguments 0
 
         group "Your private profile", "local"
-        group "Manage agentic environment", "install", "refresh", "list", "agents", "executables"
+        group "Manage agentic environment", "install", "refresh", "list", "agents", "executables", "hooks"
         group "Configuration", "configure", "config", "examples"
         group "Other", "version", "completion"
 
@@ -49,6 +49,7 @@ module Dot
       register "list", List
       register "agents", Agents
       register "executables", Executables
+      register "hooks", Hooks
       register "configure", Configure
       register "config" do |config|
         config.register "validate", Config::Validate

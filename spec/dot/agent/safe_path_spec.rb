@@ -194,6 +194,12 @@ RSpec.describe Dot::Agent::SafePath do
     it { expect(File.read(target)).to eq("hello\n") }
     it { expect(Dir.children(File.join(root, "t"))).to eq(["out.txt"]) }
 
+    describe "with a mode" do
+      before { described_class.write_atomically(target, "secret\n", mode: 0o600) }
+
+      it { expect(File.stat(target).mode & 0o777).to eq(0o600) }
+    end
+
     describe "with scratch left by an earlier, killed run" do
       before do
         File.write(File.join(root, "t", ".out.txt.dot-agent-1"), "partial")

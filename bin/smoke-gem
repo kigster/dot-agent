@@ -33,7 +33,7 @@ class SmokeGem
   TOP_LEVEL = %w[CHANGELOG.md LICENSE.txt README.md docs exe lib resources vendor].freeze
 
   # @return [Array<String>] what the installed gem must hold under resources/
-  RESOURCES = %w[bin concept config profile skills configurations configuration.example.yml configuration.schema.json].freeze
+  RESOURCES = %w[bin concept config hooks profile skills configurations configuration.example.yml configuration.schema.json].freeze
 
   # The commands that create a profile and check it, in order: generate publishes it
   # to an empty local repository, configure writes its configuration, and the
