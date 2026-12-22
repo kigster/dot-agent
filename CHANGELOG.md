@@ -11,6 +11,9 @@
 - `dota --help` groups the commands under headings.
 - Add `dota concept`, the first command in the help. `dota concept explain` prints what dota is for as coloured text, or opens it in `less` (`--less`), as Markdown (`--markdown`) or as a PDF (`--pdf`). `dota concept show` draws how the commands fit together as boxes and arrows, and `dota concept mermaid` opens the same flowcharts in your browser, drawn by Mermaid.
 - New runtime dependencies: `asciidoctor-pdf`, `asciidown` and `tty-markdown`, loaded only by `dota concept explain`. The gem also carries a copy of [merbmaid](https://github.com/peterc/merbmaid), which draws the diagrams.
+- Fix a password or token reaching the screen when a repository URL was mistyped (`https:/TOKEN@host/x`, a space or a `/` in the password, no scheme): `dota local clone` and `dota local generate` refuse such an address without printing it, and refuse whitespace in anything but a path. Every line dota prints, error messages and `dota list` included, masks passwords in URLs, also those of a source's `repo:` or `install:`.
+- `dota local clone` refuses a repository whose `config` folder is a symbolic link.
+- `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES`: an empty value counts as unset, and a relative one is refused with exit status 64.
 
 ## [1.0.1] - 2026-12-20
 
