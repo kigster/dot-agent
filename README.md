@@ -176,7 +176,7 @@ dota configure --edit --with vscode   # skip the questions: edit the configurati
 | `curated`     | Complete        | Everything in [`configuration.example.yml`](resources/configuration.example.yml)                  |
 | `manual`      | Select manually | What you choose from the complete one, block by block                                             |
 
-The first six are the files in [`resources/configurations`](resources/configurations), and each also installs the skills you keep in the profile's `src/skills`. Ruby, Python and JS/TS name no coding agent, so at a terminal `configure` asks which ones you use. No configuration needs a credential to install.
+The first six are the files in [`resources/configurations`](resources/configurations), and each also installs the skills you keep in the profile's `src/skills`. Ruby, Python, JS/TS and Complete name no coding agent, so at a terminal `configure` asks which ones you use; without one, or with `--flow NAME -y`, it keeps the ones you chose last time and says so. `-y` alone takes Complete exactly as it ships. No configuration needs a credential to install.
 
 A configuration cannot choose an agent's model. `agy` starts on Gemini Neon when your plan includes it (Free and Plus do not); `/model` inside `agy` changes it. `agy` reads the skills in `~/.agents/skills`, but not `~/.agents/AGENTS.md`: its own global instructions are `~/.gemini/AGENTS.md`, which `dota` does not link.
 
@@ -185,7 +185,7 @@ A manual selection walks the complete configuration block by block: each source,
 - The configuration is validated against the schema and by the installer's own checks before it is written. A different configuration already there is copied first to `configuration.yml.backup.on.<YYYY-MM-DD>`, which the profile's `.gitignore` keeps out of git; an identical one is left alone. If it holds sections no shipped configuration has (ones you added by hand), `configure` names them before writing: they stay only in that backup, so copy them back with `dota configure --edit`.
 - Your answers are saved in the profile as `.dota.customizations.yml`, in the `--answers` format below. The next `dota configure` asks again, with them as the defaults; `--flow manual -y` takes them without asking. `-y` alone answers nothing, so it leaves them as they are.
 - It rewrites one section of the profile's `config/AGENTS.md`, "Tools this profile installs", to match the executables you kept. The rest of the file stays as you wrote it.
-- `--edit` opens the existing configuration in an editor (`--with vscode`, `cursor`, `vim`, `emacs` or `jetbrains`; otherwise `$VISUAL`, then `$EDITOR`) and validates it when the editor closes. An invalid file stays as you left it.
+- `--edit` opens the existing configuration in an editor (`--with vscode`, `cursor`, `vim`, `emacs` or `jetbrains`; otherwise `$VISUAL`, then `$EDITOR`) and validates it when the editor closes. For an editor that opens its own window (VS Code and its relatives, Zed, Sublime Text, TextMate, BBEdit, JetBrains, gvim), dota adds the flag that makes it wait when `$VISUAL` or `$EDITOR` lacks it. An invalid file stays as you left it.
 - With nobody at a terminal and none of `-y`, `--answers`, or a `--flow` other than `manual`, it exits 64. It commits only the context files you wrote in; `install` offers to commit the rest.
 
 At a terminal, `configure` ends by offering to open your context files in the editor, one by one: `context/about-me.md`, `context/how-i-like-to-work.md` and `context/forbidden-identities.md`, which `install` gives to every agent.
@@ -194,6 +194,7 @@ At a terminal, `configure` ends by offering to open your context files in the ed
 - The files you wrote in go into one commit, `Write my agent context`. Nothing else in the profile does, staged or not.
 - A template you left as it was, or emptied, is not committed; one that `configure` had just copied is removed again.
 - Answer no, or pass `--no-context`, to skip this. `--context` and `-y` open the files without asking. Without a terminal the step is skipped, and `configure` says so.
+- If your editor returns at once anyway, the files stay where they are for it to open, and `configure` prints the command that commits them later.
 - If the editor cannot be found or fails, your configuration and the files you saved stay, and `configure` tells you.
 
 An answers file names a choice (`keep`, `unfilter` or `drop`; `true` and `false` mean keep and drop) for any block, and the agents. Whatever it leaves out is asked, or taken from the flow. With one of the first six configurations it may name only the agents:

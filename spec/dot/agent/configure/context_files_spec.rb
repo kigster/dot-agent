@@ -11,7 +11,7 @@ require "tty-prompt"
 RSpec.describe Dot::Agent::Configure::ContextFiles do
   subject(:run) { step.call(context:, yes:, dry_run:, with: "vim") }
 
-  let(:step) { described_class.new(paths:, reporter: Dot::Agent::Reporter.new(err: stderr, color: false), prompt:, editor:) }
+  let(:step) { described_class.new(paths:, reporter: Dot::Agent::Reporter.new(err: stderr, color: false), prompt:, editor:, clock:) }
   let(:root) { File.realpath(Dir.mktmpdir("context-")) }
   let(:paths) { Dot::Agent::Paths.default(env: { "XDG_CONFIG_HOME" => File.join(root, "xdg") }, home: root) }
   let(:profile) { paths.profile }
@@ -31,6 +31,12 @@ RSpec.describe Dot::Agent::Configure::ContextFiles do
     end
   end
   let(:prepare) { nil }
+  # A person takes a while over each file.
+  let(:clock) { ticking(30) }
+
+  # @param seconds [Numeric]
+  # @return [Proc] a clock that is that much later each time it is read
+  def ticking(seconds) = [0].then { |now| -> { now[0] += seconds } }
 
   # @param name [String]
   # @return [String] the profile's context file of that name
@@ -142,6 +148,86 @@ RSpec.describe Dot::Agent::Configure::ContextFiles do
 
     it("stays as they saved it") { expect(File.read(context_file("about-me.md"))).to eq("") }
     it("is not committed") { expect(commits).to eq(2) }
+  end
+
+  describe "with an editor that returns at once" do
+    let(:clock) { ticking(0.1) }
+    let(:saves) { {} }
+
+    before { run }
+
+    it("leaves the templates for the editor that is still starting") { expect(status).to eq(names.map { "?? context/#{it}" }) }
+    it { expect(commits).to eq(1) }
+    it { expect(stderr.string).to include("your editor returned at once", "context/about-me.md, context/forbidden-identities.md, context/how-i-like-to-work.md") }
+    it("warns that the command takes every file it names") { expect(stderr.string).to include("leave out of that command any file you did not write in") }
+    it("says how to commit them later") { expect(stderr.string).to match(%r{git -C \S+ add -- context/about-me\.md .*--only -- context/about-me\.md}) }
+
+    describe "but saved" do
+      let(:saves) { names.to_h { [it, "written\n"] } }
+
+      it { expect(committed).to eq(names.map { "context/#{it}" }) }
+      it { expect(stderr.string).not_to include("returned at once") }
+    end
+  end
+
+  describe "a file the editor renamed" do
+    let(:editor) { ->(file, with:) { File.rename(file, "#{file}.mine") if file.end_with?("about-me.md") && with } }
+
+    before { run }
+
+    it { expect(File).to exist(context_file("about-me.md.mine")) }
+    it { expect(stderr.string).to include("context/about-me.md: deleted or renamed, so it is not committed") }
+  end
+
+  describe "a file saved back to what is committed" do
+    let(:saves) { { "about-me.md" => "old\n" } }
+    let(:prepare) do
+      FileUtils.mkdir_p(File.join(profile, "context"))
+      File.write(context_file("about-me.md"), "old\n")
+      HermeticGit.commit_all(profile)
+      File.write(context_file("about-me.md"), "newer\n")
+    end
+
+    before { run }
+
+    it { expect(commits).to eq(2) }
+    it { expect(stderr.string).to include("context/about-me.md: the same as in your last commit") }
+  end
+
+  describe "in a profile whose directory is a link" do
+    let(:prepare) do
+      File.rename(profile, File.join(root, "checkout"))
+      File.symlink(File.join(root, "checkout"), profile)
+    end
+
+    before { run }
+
+    it { expect(opened.size).to eq(3) }
+    it { expect(committed).to eq(["context/about-me.md"]) }
+    it { expect(File.symlink?(profile)).to be(true) }
+  end
+
+  { "merge" => %w[merge --no-commit --no-ff other], "cherry-pick" => %w[cherry-pick other] }.each do |what, command|
+    describe "during an unfinished #{what}" do
+      let(:prepare) do
+        HermeticGit.git(profile, "switch", "--quiet", "-c", "other")
+        File.write(File.join(profile, "README.md"), "theirs\n")
+        HermeticGit.commit_all(profile)
+        HermeticGit.git(profile, "switch", "--quiet", "-")
+        File.write(File.join(profile, what == "merge" ? "other.md" : "README.md"), "ours\n")
+        HermeticGit.commit_all(profile)
+        HermeticGit.run(profile, *command)
+        HermeticGit.git(profile, "add", "README.md")
+      end
+
+      it { expect { run }.to raise_error(Dot::Agent::ConfigError, %r{context files are written, but your profile has an unfinished #{what}; finish it first, then run: git -C \S+ add -- context/about-me\.md}) }
+
+      describe "the index" do
+        before { expect { run }.to raise_error(Dot::Agent::ConfigError) } # rubocop:disable RSpec/ExpectInHook
+
+        it("does not take the file into it") { expect(status).to include("?? context/about-me.md") }
+      end
+    end
   end
 
   describe "answering no" do
@@ -294,6 +380,7 @@ RSpec.describe Dot::Agent::Configure::ContextFiles do
 
     it { expect(commits).to eq(1) }
     it { expect(File.read(context_file("about-me.md"))).to eq("I write Ruby.\n") }
+    it { expect(stderr.string).to include("context/about-me.md: git ignores it, so it is not committed") }
   end
 
   describe "when a hook refuses the commit" do

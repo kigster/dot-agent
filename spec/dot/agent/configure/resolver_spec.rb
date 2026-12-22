@@ -8,7 +8,7 @@ RSpec.describe Dot::Agent::Configure::Resolver do
   let(:with) { nil }
 
   before do
-    %w[code vim emacs].each do |name|
+    %w[code vim emacs gvim zed subl mate idea bbedit].each do |name|
       File.write(File.join(bin, name), "")
       FileUtils.chmod(0o755, File.join(bin, name))
     end
@@ -28,6 +28,33 @@ RSpec.describe Dot::Agent::Configure::Resolver do
 
     its(:argv) { is_expected.to eq([File.join(bin, "vim"), "-u", "NONE", "c.yml"]) }
     its(:typed) { is_expected.to eq(%w[vim -u NONE c.yml]) }
+  end
+
+  {
+    "code" => %w[code --wait c.yml],
+    "code -n" => %w[code --wait -n c.yml],
+    "code -n --wait" => %w[code -n --wait c.yml],
+    "code -w" => %w[code -w c.yml],
+    "code -nw" => %w[code -nw c.yml],
+    "zed -n" => %w[zed --wait -n c.yml],
+    "zed -nw" => %w[zed -nw c.yml],
+    "subl -nw" => %w[subl -nw c.yml],
+    "mate --no-wait" => %w[mate --no-wait c.yml],
+    "idea" => %w[idea --wait c.yml],
+    "idea -w" => %w[idea --wait -w c.yml],
+    "idea --wait" => %w[idea --wait c.yml],
+    "bbedit" => %w[bbedit --wait c.yml],
+    "gvim -gf" => %w[gvim -gf c.yml],
+    "gvim -font Monaco" => %w[gvim -f -font Monaco c.yml],
+    "gvim" => %w[gvim -f c.yml],
+    "gvim --nofork" => %w[gvim --nofork c.yml]
+  }.each do |value, typed|
+    describe "$EDITOR=#{value}, which returns at once unless told to wait" do
+      let(:env) { { "PATH" => bin, "EDITOR" => value } }
+
+      its(:typed) { is_expected.to eq(typed) }
+      its(:argv) { is_expected.to eq([File.join(bin, typed.first), *typed.drop(1)]) }
+    end
   end
 
   describe "a quoted argument" do

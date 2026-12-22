@@ -4,11 +4,12 @@ module Dot
   module Agent
     module Configure
       # What a configuration holds that `configure` cannot write again: keys
-      # the shipped configurations lack, and agents, executables or sources they
-      # do not name. Those were added by hand, so a new configuration built
+      # the shipped configurations lack, and agents they do not
+      # name, and executables or sources they do not hold. A source counts as
+      # shipped whatever its filters, since `configure` changes those itself. Those were added by hand, so a new configuration built
       # from the shipped one leaves them out.
       class Extras
-        # @return [Array<String>] the blocks whose entries are matched by name
+        # @return [Array<String>] the blocks that are lists of named entries
         LISTS = %w[agents executables sources].freeze
 
         # @param shipped [Array<Hash>] every configuration the gem ships, parsed
@@ -41,16 +42,16 @@ module Dot
           entries = configuration[kind]
           return [] unless entries.is_a?(Array)
 
-          names = entries.filter_map { it["name"] if it.is_a?(Hash) }
-          (names - known(kind)).map { "#{kind}/#{it}" }
+          entries.grep(Hash).reject { known?(kind, it) }.filter_map { it["name"] }.map { "#{kind}/#{it}" }
         end
 
         # @param kind [String]
-        # @return [Array<String>] the names `configure` can write for that block
-        def known(kind)
-          return agents if kind == "agents"
+        # @param entry [Hash]
+        # @return [Boolean] whether `configure` can write that entry
+        def known?(kind, entry)
+          return agents.include?(entry["name"]) if kind == "agents"
 
-          shipped.flat_map { Array(it[kind]) }.filter_map { it["name"] if it.is_a?(Hash) }
+          shipped.flat_map { Array(it[kind]) }.any? { it.except(*Blocks::FILTERS) == entry.except(*Blocks::FILTERS) }
         end
       end
     end

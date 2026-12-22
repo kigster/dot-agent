@@ -27,11 +27,11 @@ flowchart LR
 - It writes the profile's `config/configuration.yml` from one of the configurations the gem ships, shaped by the person's answers. The configuration file is validated against the schema and by `Sources` before it is written.
 - At a terminal its first question is which configuration to start from: Ruby, Python, JS/TS, Claude Code, Codex, Gemini Neon, Minimal, Complete, or Select manually. `--flow` answers it: `ruby`, `python`, `javascript`, `claude-code`, `codex`, `gemini-neon`, `minimal`, `curated` (Complete) or `manual`. There is one flag, not one for the file and one for the questions, so no two can disagree.
 - The first six are files in `resources/configurations`, taken whole. Each is small, differs from the others, needs no credential, names nobody, and installs the profile's own `src/skills`. Sources come from the vendor or were already used here; each installer is the vendor's own line with its page cited. Specs run every one through both validators.
-- A configuration that names no coding agent (Ruby, Python, JS/TS) is followed by the agents question at a terminal. An answers file may name the agents of any of the six, and nothing else: their sources are not blocks, so choosing blocks there is refused.
+- A configuration that names no coding agent (Ruby, Python, JS/TS, Complete) is followed by the agents question at a terminal. Under `-y`, or with nobody to ask, it keeps the agents the last run was given and says so. `-y` without `--flow` answers nothing, so there Complete is taken as it ships. An answers file may name the agents of any of the six, and nothing else: their sources are not blocks, so choosing blocks there is refused.
 - Gemini Neon installs Google's Antigravity CLI (`agy`), which individual accounts use instead of Gemini CLI. A configuration cannot choose the model. Neon is what `agy` starts on where the plan includes it, so `configure` prints that, and that `/model` changes it.
 - Complete is `resources/configuration.example.yml`. Minimal is that file with every block dropped. Select manually walks it.
 - An existing `config/configuration.yml` that differs from the new one is copied first to its `BackupName` (`configuration.yml.backup.on.<YYYY-MM-DD>`); one that is already the same is left alone. The new file is written beside the old one and renamed over it.
-- When the existing configuration has sections no shipped configuration has (added by hand), it names them before writing and says they stay only in the backup.
+- When the existing configuration has sections no shipped configuration has (added by hand, a source under a shipped name included), it names them before writing and says they stay only in the backup.
 - `-y` copies the whole complete configuration as it is, then opens it in the editor (at a terminal; without one it only copies).
 - `manual` walks the complete configuration block by block. For each block that installs something it says what the block is for, then asks one question:
   1. keep it as it is,
@@ -44,11 +44,13 @@ flowchart LR
 - The answers are saved in the profile as `.dota.customizations.yml`, in the `--answers` format. A later `dota configure` asks again, with the saved answers as the defaults. `-y` without `--flow` answers nothing, so it leaves the saved answers alone.
 - `--edit` skips the walk: it opens the existing configuration in the editor and validates it, as `configure` did before. `--with EDITOR` chooses the editor in every mode.
 - After the configuration, it opens the context templates (`resources/profile/context/*.md`) in the profile's `context/`, one by one, in the same editor:
-  - A file the person already has is opened, never replaced. A missing one is copied from the template first. A link, at `context/` or at a file, is reported and not opened.
+  - A file the person already has is opened, never replaced. A missing one is copied from the template first. A link, at `context/` or at a file, is reported and not opened; the profile directory itself may be one.
   - At a terminal it asks first; yes is the default while a file is still unwritten. `-y` and `--context` open the files without asking, `--no-context` skips them. Without a terminal it skips them and says so. `-n` names them.
+  - An editor that returns within a second and changed nothing did not wait. Its files stay, a copied template included, since it may still be opening them; `configure` says so and prints the command that commits them.
   - A missing or failing editor ends this step with a warning. The configuration, and whatever was saved, stay.
 - `configure` makes one commit, `Write my agent context`. It holds the context files the person changed in that run, and nothing else in the profile, staged or not. The configuration, the answers and `config/AGENTS.md` are left for `install` or `dota local commit`.
 - A template that was left untouched or emptied is not the person's text, so it is not committed. One that `configure` had just copied is removed again, so that no later commit takes it.
+- A file the person wrote that git ignores is reported. During an unfinished merge or cherry-pick git cannot commit some files alone, so `configure` refuses before it stages any (78).
 - A commit git refuses exits 78 with the command that commits those files alone. An interrupted editor exits 130 and nothing is committed.
 - Without a terminal and without `-y`, `--flow` or `--answers`, it stops with a usage error that names what works there: `-y`, any `--flow` but `manual`, and `--answers FILE`.
 

@@ -17,8 +17,12 @@ sources:
     bundled: true
     include_skills: /\A(pr-review-cycle|markdown-conventions)\z/
 
-  # OpenAI's plugins, which replaced github.com/openai/skills. Most of the
-  # others need their plugin's MCP server; this skill stands on its own.
+  # OpenAI's plugins, which replaced github.com/openai/skills. The skill sends
+  # Codex to another one, openai-platform-api-key, before it runs an app. That
+  # one needs the plugin's MCP server and script, so it is not installed here:
+  # set OPENAI_API_KEY yourself, or install the plugin in Codex.
+  # The repository has no licence file, and the plugin calls itself
+  # "Proprietary"; dota clones it from OpenAI and ships no copy.
   # https://github.com/openai/plugins
   - name: openai
     type: skills

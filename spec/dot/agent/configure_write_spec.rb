@@ -87,6 +87,13 @@ RSpec.describe Dot::Agent::Configure, ".write" do
       it { expect(prompt).to have_received(:select).with(/\Agoogle-cloud-data/, anything, default: 1) }
     end
 
+    describe "picking the complete one" do
+      let(:picked) { "curated" }
+
+      it("asks nothing about its blocks") { expect(prompt).to have_received(:select).once }
+      it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[codex]) }
+    end
+
     describe "picking the manual selection" do
       let(:picked) { "manual" }
 

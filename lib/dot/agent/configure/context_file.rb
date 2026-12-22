@@ -49,9 +49,10 @@ module Dot
         # @return [Boolean] whether nobody has written it yet: it is missing, empty, or the template
         def unwritten? = text.strip.empty? || text.strip == File.binread(template).strip
 
-        # @return [Symbol] what the editor left: :unchanged; :blank, when it was emptied or
+        # @return [Symbol] what the editor left: :gone, when there is no such file any more; :unchanged; :blank, when it was emptied or
         #   holds the template alone; :written, when it holds text the person saved
         def outcome
+          return :gone unless File.exist?(file)
           return :unchanged if text == before
 
           unwritten? ? :blank : :written

@@ -84,7 +84,7 @@
 - A symbolic link in place of the marker, the configuration or the `config` folder is refused.
 - STDOUT stays empty.
 - `configure --edit` opens the profile's `config/configuration.yml`; `configure` without it writes the file from one of the shipped configurations, offers the editor, then opens the context files and commits the ones the person wrote in.
-- Without `--with` it uses `$VISUAL`, then `$EDITOR`.
+- Without `--with` it uses `$VISUAL`, then `$EDITOR`. For a known editor that opens its own window and returns at once, it adds the flag that makes it wait (`--wait`, or `-f` for gvim) unless one is there, alone or inside a cluster such as `-nw`, or `--no-wait` is, because dota acts on what was saved when the editor ends.
 - `--with` takes `vscode` (`code --wait`), `cursor` (`cursor --wait`), `vim`, `emacs` or `jetbrains`. `jetbrains` is the first of `rubymine`, `idea`, `webstorm` and `pycharm` found on `PATH`, run with `--wait`.
 - After the editor exits it validates the file with both validators (the JSON schema and the Ruby parser). An invalid file stays as edited, and the command exits 78.
 
