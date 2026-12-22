@@ -53,12 +53,47 @@ RSpec.describe Dot::Agent::Concept::Page do
     it("comes with its licence") { is_expected.to include("SIL OPEN FONT LICENSE Version 1.1", "The Barlow Project Authors") }
   end
 
+  # The rules for the screen, and those `@media print` puts over them.
+  describe "its colours" do
+    let(:print) { html[/^@media print \{\n(.*?)^\}/m, 1] }
+    let(:screen) { html.sub(print, "") }
+
+    # @param rules [String]
+    # @return [Hash{String => String}] name => "#rrggbb"
+    def colors(rules) = rules.scan(/--(paper|panel|ink|quiet|edge): (#\h{6});/).to_h
+
+    it("are dark, and one set") do
+      expect(screen.scan(/--(?:paper|panel): (#\h{6});/).flatten).to eq(["#10201f", "#172b2b"])
+    end
+
+    it("follow no preference of the browser") { is_expected.not_to match(/prefers-color-scheme|light-dark\(/) }
+
+    it("tell the browser that its own parts are dark too") do
+      expect(screen.scan(/color-scheme(?:: |" content=")([^;"]+)/).flatten).to eq(%w[dark dark])
+    end
+
+    it("turn to dark ink on white on paper, where headings and legend keep their own background") do
+      expect(colors(print)).to include("paper" => "#ffffff", "panel" => "#ffffff")
+      expect(print).to include("color-scheme: light;", "h2, #legend li { print-color-adjust: exact; }")
+    end
+
+    # Text needs 4.5 to 1; lines, box borders and the focus outline need 3.
+    { "the screen" => :screen, "paper" => :print }.each do |medium, rules|
+      %w[paper panel].product({ "ink" => 4.5, "quiet" => 4.5, "edge" => 3 }.to_a).each do |ground, (color, ratio)|
+        it("meet WCAG AA on #{medium}: #{color} on #{ground}") do
+          set = colors(public_send(rules))
+          expect(contrast(set.fetch(color), set.fetch(ground))).to be >= ratio
+        end
+      end
+    end
+  end
+
   describe "the chart headings" do
     let(:rule) { html[/^h2 \{(.*?)^\}/m, 1] }
     let(:colors) { rule.scan(/^  (?:background|color): (#\h{6});$/).flatten }
 
     it("are capitals, by style alone") { expect(rule).to include("text-transform: uppercase;") }
-    it("are yellow on a dark band that needs no theme") { expect(colors).to eq(["#1d3136", "#ffd91a"]) }
+    it("are yellow on a dark band of their own") { expect(colors).to eq(["#1d3136", "#ffd91a"]) }
     it("meet WCAG AA") { expect(contrast(*colors)).to be >= 4.5 }
   end
 
@@ -69,7 +104,7 @@ RSpec.describe Dot::Agent::Concept::Page do
       expect(html.scan(%r{<li class="(\w+)">([^<]+)</li>})).to eq(kinds.map { [it.name.to_s, it.label] })
     end
 
-    it("have the terminal's colours, in one rule for both themes") do
+    it("have the terminal's colours, in one rule") do
       expect(html.scan(/^\.(\w+) \{ --box: (\S+); --text: (\S+); \}$/))
         .to eq(kinds.map { [it.name.to_s, it.background.hex, it.foreground.hex] })
     end
