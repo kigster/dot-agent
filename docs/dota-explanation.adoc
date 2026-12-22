@@ -64,7 +64,7 @@ To replace the skills and plugins that are already there too, run `dota install 
 
 Every file it installs is listed in `config/file-manifest.csv`, with its checksum. When a source later brings a skill that is not on the list, `dota install` warns you, installs it all the same, and adds it. The list blocks nothing: the configuration alone decides what is installed.
 
-At the end `dota install` offers to commit and push what changed in the profile.
+At the end `dota install` offers to commit and push what changed in the profile. It makes no offer when a file there looks like it holds a secret, not even with `-y`.
 
 === Refresh
 
@@ -85,10 +85,6 @@ dota hooks --typescript
 ----
 
 `dota hooks` adds them beside the hooks you already have, and saves a dated copy of each settings file first. Codex runs a new hook only after you trust it: open `/hooks` in Codex. Amp, opencode and Pi run plugins instead of hooks, so `--typescript` generates one for each.
-
-== If you already have skills
-
-If you already have skills in `~/.claude`, `~/.codex` or another agent's folder, `dota local gather` copies them into the profile after `dota configure`, and `dota install` then puts them on every machine.
 
 == Keeping your local profile in step
 
@@ -112,7 +108,11 @@ dota local pull
 dota install
 ----
 
-If machine #1 ran `dota refresh`, `dota install` on machine #2 leaves the older skills in place and says how many are behind. `dota install --overwrite` brings them to the recorded commits.
+`dota local commit` and `dota local push` name a file that looks like it holds a secret, but they do not stop for it.
+
+`dota local pull` stops when you have changes of your own that are not committed. The files `dota` writes itself do not stop it.
+
+If machine #1 ran `dota refresh`, a plain `dota install` on machine #2 leaves the older skills in place and says how many are behind. To get the same versions, run `dota local pull` and then `dota install --overwrite`.
 
 == The skills you already have
 
@@ -120,7 +120,7 @@ You may have collected skills and plugins before you met `dota`. `dota install` 
 
 === Gather
 
-`dota local gather` copies the skills and plugins you added to your agents into the profile, under `src/vendor/`, and adds them to the configuration. The originals stay where they are. Once you push the profile, `dota install` can put the copies on every machine.
+`dota local gather` copies the skills and plugins you added to your agents into the profile, under `src/vendor/`, and adds them to the configuration. The originals stay where they are. One in `~/.agents` follows your profile from the next `dota install`, and your original is moved to `~/.agents/.backups` before `dota install`, `dota refresh` or `dota local remove` replaces or removes it. Once you push the profile, `dota install` can put the copies on every machine.
 
 [source,bash]
 ----
@@ -148,16 +148,17 @@ dota local purge --reset-my-environment --backup
 dota install
 ----
 
-It does nothing without `--reset-my-environment`. With it, it lists what it found for each agent and asks, and the default answer is No.
+It does nothing without `--reset-my-environment`. With it, it lists what it found for each agent and asks, and the default answer is No. Nothing goes before you have answered every question, and Ctrl-C, Ctrl-D or a closed terminal at a question cancels the whole purge.
 
 Run `dota local gather` first, then commit and push. Read what it says it did not take, because `dota local purge` may delete that too. `dota local gather` does not save:
 
 * plugins from a marketplace, and plugins written for Amp, opencode or Pi alone;
 * the older of two versions, and the skill you did not choose;
 * a skill that differs from one of the same name in your profile;
-* the git history of a skill you cloned.
+* the git history of a skill you cloned;
+* files your profile's `.gitignore` covers, such as `.env`: it copies them, but git does not commit them.
 
-`--backup` puts a copy of what it deletes in `~/.local/share/dot-agent/purge-backup`, and prints the command that restores it. Of a marketplace plugin it keeps only the command to install it again, not its files or its data.
+`--backup` puts a copy of what it deletes in `~/.local/share/dot-agent/purge-backup`, and prints the command that restores it. Of a marketplace plugin it keeps only the command to install it again, not its files, so what you changed inside one is lost.
 
 == Leaving
 
