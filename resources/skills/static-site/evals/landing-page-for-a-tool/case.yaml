@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: landing-page-for-a-tool
+expected_outcome: |
+  Several HTML pages that each fit the screen, one fixed nav with at least one dropdown, and a 200ms cross-fade.
