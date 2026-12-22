@@ -115,7 +115,7 @@ RSpec.describe Dot::Agent::FileManifest do
     # @return [void]
     def write_on(machine, skills)
       rows = skills.map { |name, digit| described_class::Row.new(path: ".agents/skills/#{name}/SKILL.md", sha256: digit * 64, source: "up") }
-      described_class::Writer.new(File.join(tmp, machine)).call?(rows)
+      described_class::Writer.new(File.join(tmp, machine)).call(rows)
       HermeticGit.commit_all(File.join(tmp, machine), "#{machine} installed")
     end
 
@@ -168,7 +168,7 @@ RSpec.describe Dot::Agent::FileManifest do
 
     let(:attributes_file) { File.join(paths.profile, ".gitattributes") }
     let(:rule) { "config/file-manifest.csv merge=union\n" }
-    let(:write) { described_class::Writer.new(paths.profile).call?([described_class::Row.new(*good)]) }
+    let(:write) { described_class::Writer.new(paths.profile).call([described_class::Row.new(*good)]) }
 
     it "gets the merge rule with the first manifest" do
       write

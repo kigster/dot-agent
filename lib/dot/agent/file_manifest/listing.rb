@@ -5,17 +5,23 @@ require "digest"
 module Dot
   module Agent
     class FileManifest
-      # Brings the manifest up to date after a copy, and says what a person
-      # should know: a skill it did not list, and an installed one that is not
-      # what it lists.
+      # Brings the manifest up to date after a copy.
+      #
+      # Every machine writes it, and they need not agree: another version of
+      # the gem, a command that ran on another day, a pull that failed. So a
+      # machine changes the rows of an item only when it changed the item in
+      # this run, or when there are none; otherwise two of them would undo each
+      # other's rows for ever. The {Report} says what differs.
       #
       # It is written once, after everything was copied. Only the parts the run
       # covered change. What the source holds is listed, never what somebody
-      # edited here; an installed skill the run skipped keeps its rows, since
-      # another machine may have listed a newer one.
+      # edited here.
       class Listing
         # @return [Hash{String => String}] who brings what no source does, by its place in ~/.agents
         OWN = { Copier::INSTRUCTIONS => "profile", "context" => "profile", "bin" => "dot-agent" }.freeze
+
+        # @return [Array<Symbol>] the outcomes of an item this run wrote
+        WRITTEN = %i[new updated replaced].freeze
 
         # @param manifest [FileManifest]
         # @param paths [Paths]
@@ -28,18 +34,22 @@ module Dot
           @assembly = assembly
           @reporter = reporter
           @dry_run = dry_run
-          @listed = manifest.rows.group_by(&:item)
+          @listed = manifest.rows.reject { orphan?(it) }.group_by(&:item)
         end
 
+        # @return [Array<String>] the skills and plugins that `install` brings up to date, as `skills/tidy`:
+        #   {Sources::Assembly#following}, and those listed for a source the configuration no longer has
+        def following = assembly.following | manifest.rows.select { orphan?(it) && assembly.owners.key?(it.item) }.map(&:item)
+
         # @param entries [Array<Copier::Entry, Copier::Bundle, Copier::Instructions>] the rows of the copy table this run covered
-        # @param outcomes [Hash{String => Symbol}] what became of each skill and plugin, as {Copier::Placer#outcomes}
+        # @param outcomes [Hash{String => Symbol}] what became of each item, as {Copier::Placer#outcomes}
         # @return [void]
         def update(entries, outcomes)
           covered = entries.map(&:label)
-          kept = manifest.rows.reject { covered.include?(it.label) }
-          rows = entries.flat_map { it.generated? ? assembled(it, outcomes) : own(it) } + one_per_path(kept)
-          warn_unlisted(outcomes)
-          warn_different(rows, outcomes)
+          @ignored = Ignored.new(paths:, assembly:).in(entries)
+          others = manifest.rows.reject { covered.include?(it.label) }
+          rows = entries.flat_map { present(it, outcomes) + absent(it, outcomes) } + one_per_path(others)
+          Report.new(manifest:, paths:, assembly:, reporter:, ignored:).call(rows, outcomes)
           write(rows)
         end
 
@@ -60,108 +70,94 @@ module Dot
         # @return [Boolean]
         attr_reader :dry_run
 
-        # @return [Hash{String => Array<Row>}] what the manifest had, by item
+        # @return [Array<String>] the paths no other machine gets, as {Ignored#in}
+        attr_reader :ignored
+
+        # @return [Hash{String => Array<Row>}] what the manifest has, by item, but for the rows of dropped sources
         attr_reader :listed
 
-        # @param entry [Copier::Bundle, Copier::Entry, Copier::Instructions]
-        # @return [Array<Row>]
-        def own(entry)
+        # @param row [Row]
+        # @return [Boolean] whether its source is no longer in the configuration
+        def orphan?(row) = !OWN.key?(row.label) && !assembly.configured.include?(row.source)
+
+        # @param entry [Copier::Entry, Copier::Bundle, Copier::Instructions]
+        # @param outcomes [Hash{String => Symbol}]
+        # @return [Array<Row>] of the items its source has
+        def present(entry, outcomes)
           return [] unless entry.present?
 
-          source = OWN.fetch(entry.label)
-          return [Row.new(path: ".agents/#{entry.label}", sha256: Digest::SHA256.hexdigest(entry.text), source:)] unless entry.directory?
-
-          valid(entry.items.flat_map { Row.of("#{entry.label}/#{File.basename(it)}", it, source) })
+          keys(entry).flat_map do |key, item|
+            source = OWN[entry.label] || assembly.owners[key]
+            source ? rows_for(key, outcomes[key]) { offered(entry, key, item, source) } : []
+          end
         end
 
-        # @param entry [Copier::Entry] skills or plugins
-        # @param outcomes [Hash{String => Symbol}]
-        # @return [Array<Row>]
-        def assembled(entry, outcomes)
-          items = entry.present? ? entry.items.to_h { ["#{entry.label}/#{File.basename(it)}", it] } : {}
-          items.select { |key, _| assembly.owners.key?(key) }.flat_map { |key, item| rows_for(key, item, outcomes[key]) } + unseen(entry.label, items)
-        end
+        # @param entry [Copier::Entry, Copier::Bundle, Copier::Instructions]
+        # @return [Hash{String => String, nil}] its items by their place under ~/.agents; AGENTS.md is one, with no file of its own
+        def keys(entry) = entry.directory? ? entry.items.to_h { ["#{entry.label}/#{File.basename(it)}", it] } : { entry.label => nil }
 
         # @param key [String]
-        # @param item [String] where the sources build put it
         # @param outcome [Symbol, nil]
+        # @yieldreturn [Array<Row>] what the source has
         # @return [Array<Row>]
-        def rows_for(key, item, outcome)
-          offered = valid(Row.of(key, item, assembly.owners.fetch(key)))
-          return offered unless Copier::Placer::SKIPPED.include?(outcome)
-          return one_per_path(listed[key], offered) if listed.key?(key)
-
+        def rows_for(key, outcome)
+          known = listed.fetch(key, [])
+          # Two rows for a path are two machines' versions, merged by git: one of them has to be chosen, and whole.
+          return known if known.any? && !WRITTEN.include?(outcome) && known.uniq(&:path).size == known.size
           # Installed before the manifest listed it. A copy nobody edited is
           # what the profile installed; an edited one is this machine's affair.
-          outcome == :outdated ? valid(Row.of(key, File.join(paths.agents, key), assembly.owners.fetch(key))) : offered
+          return listable(Row.of(key, File.join(paths.agents, key), assembly.owners.fetch(key))) if known.empty? && outcome == :outdated
+
+          yield
         end
 
-        # What this machine did not see this time: a source it could not
-        # fetch, or whose command it did not run, still installs what it did.
-        #
-        # @param label [String]
-        # @param items [Hash{String => String}]
+        # @param entry [Copier::Entry, Copier::Bundle, Copier::Instructions]
+        # @param key [String]
+        # @param item [String, nil]
+        # @param source [String]
         # @return [Array<Row>]
-        def unseen(label, items)
-          rows = manifest.rows.select { it.label == label && !items.key?(it.item) }
-          one_per_path(rows.select { assembly.configured.include?(it.source) && !assembly.reconciled.include?(it.source) })
-        end
+        def offered(entry, key, item, source)
+          return [Row.new(path: ".agents/#{key}", sha256: Digest::SHA256.hexdigest(entry.text), source:)] unless item
 
-        # @param rows [Array<Row>] perhaps with two machines' rows for one path
-        # @param preferred [Array<Row>] the ones to choose when they are among them
-        # @return [Array<Row>]
-        def one_per_path(rows, preferred = [])
-          rows.group_by(&:path).values.map { |same| (same & preferred).first || same.min_by(&:to_a) }
+          listable(Row.of(key, item, source))
         end
 
         # A file whose name a CSV line cannot hold is installed and not listed.
         #
         # @param rows [Array<Row>]
         # @return [Array<Row>]
-        def valid(rows) = rows.select { it.valid?([it.label]) }
+        def listable(rows) = rows.reject { ignored.include?(it.path) || !it.valid?([it.label]) }
 
+        # @param entry [Copier::Entry, Copier::Bundle, Copier::Instructions]
         # @param outcomes [Hash{String => Symbol}]
-        # @return [void]
-        def warn_unlisted(outcomes)
-          return if manifest.fresh?
-
-          outcomes.each do |key, outcome|
-            source = assembly.owners[key]
-            next if source.nil? || listed.key?(key)
-
-            doing = Copier::Placer::SKIPPED.include?(outcome) ? "it is already here, and is added" : "installed all the same, and added"
-            reporter.warn(reporter.paint("#{key} from #{source} is not in the file manifest: #{doing}", "1;33"))
-          end
+        # @return [Array<Row>] of the listed items its source does not have on this machine, and another may
+        def absent(entry, outcomes)
+          here = entry.present? ? keys(entry) : {}
+          gone = listed.reject { |key, rows| here.key?(key) || rows.first.label != entry.label || outcomes[key] == :retired }
+          one_per_path(gone.values.flatten.reject { settled?(it) })
         end
 
-        # @param rows [Array<Row>] the manifest as it will be
-        # @param outcomes [Hash{String => Symbol}]
-        # @return [void]
-        def warn_different(rows, outcomes)
-          wanted = rows.group_by(&:item)
-          different = outcomes.select { |_, outcome| Copier::Placer::SKIPPED.include?(outcome) }.keys.select do |key|
-            wanted.key?(key) && wanted[key].sort_by(&:path) != installed(key, wanted[key].first.source).sort_by(&:path)
-          end
-          return if different.empty?
+        # @param row [Row]
+        # @return [Boolean] whether its source was read, and has the same for every machine
+        def settled?(row)
+          return row.source == "profile" && row.label != Copier::INSTRUCTIONS if OWN.key?(row.label)
 
-          reporter.warn("already installed, and not what the file manifest lists: #{different.join(", ")}. `dota refresh` updates what nobody " \
-                        "edited; `dota install --overwrite` replaces the rest too, saving it first")
+          assembly.reconciled.include?(row.source) && assembly.shared?(row.source)
         end
 
-        # @param key [String]
-        # @param source [String]
-        # @return [Array<Row>] what this machine has; none for a link that leads nowhere
-        def installed(key, source)
-          place = File.join(paths.agents, key)
-          SafePath.plain_tree?(place) ? Row.of(key, place, source) : []
-        end
+        # @param rows [Array<Row>] perhaps with two machines' rows for one path
+        # @return [Array<Row>]
+        def one_per_path(rows) = rows.group_by(&:path).values.map { |same| same.min_by(&:to_a) }
 
         # @param rows [Array<Row>]
         # @return [void]
         def write(rows)
-          return if dry_run || rows.empty? || !Writer.new(paths.profile).call?(rows)
+          writer = Writer.new(paths.profile)
+          return if rows.empty? || !writer.change?(rows)
+          return reporter.note("#{PATH} would be updated") if dry_run
 
-          reporter.note("#{PATH} is updated; commit it with your profile")
+          writer.call(rows)
+          reporter.note("#{PATH} is updated; `dota local commit` commits it")
         end
       end
     end

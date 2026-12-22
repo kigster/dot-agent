@@ -123,6 +123,7 @@ module Dot
         # @param entry [Entry, Bundle, Instructions]
         # @return [Summary]
         def current(entry)
+          outcomes[entry.label] = :same
           reporter.note("#{entry.label} #{dim("already up to date")}")
           Summary.zero.with(existing: 1)
         end
@@ -161,6 +162,7 @@ module Dot
             SafePath.scratch_beside(path) unless dry_run
           end
           provenance.forget(label, name)
+          outcomes["#{label}/#{name}"] = :retired
           summary
         end
 
@@ -206,7 +208,7 @@ module Dot
         # @param outcome [Symbol]
         # @return [void]
         def note(entry, item, outcome)
-          outcomes["#{entry.label}/#{File.basename(item)}"] = outcome if entry.generated?
+          outcomes["#{entry.label}/#{File.basename(item)}"] = outcome
         end
 
         # @param entry [Entry, Bundle, Instructions]
@@ -321,6 +323,7 @@ module Dot
         # @param entry [Entry, Bundle, Instructions]
         # @return [Summary]
         def conflict(entry)
+          outcomes[entry.label] = :kept
           reporter.warn("#{entry.label} already there, pass --overwrite to replace it")
           Summary.zero.with(conflicts: 1)
         end
@@ -342,7 +345,7 @@ module Dot
               write_file(entry, target)
             end
           end
-          entry.items.each { note(entry, it, :new) }
+          entry.directory? ? entry.items.each { note(entry, it, :new) } : outcomes[entry.label] = :updated
           reporter.ok("#{entry.label} #{dim("<- #{entry.origin}")}")
           Summary.zero.with(copied: 1)
         end

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "digest"
+require "shellwords"
+require "yaml"
 require_relative "../checkout/profile_repository"
 
 # What `dota install` and `dota refresh` do with the file manifest, and which
@@ -100,7 +102,7 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
 
     it("lists no link") { expect(File.read(manifest)).not_to include(".claude") }
     it("warns of nothing") { expect(output).not_to include("not in the file manifest") }
-    it("offers to commit it") { expect(output).to include("?? config/file-manifest.csv", "commit it with your profile") }
+    it("offers to commit it") { expect(output).to include("?? config/file-manifest.csv", "`dota local commit` commits it") }
 
     it "changes nothing the second time", :aggregate_failures do
       expect { dota("install") }.not_to(change { [File.read(manifest), skills_in] })
@@ -272,6 +274,147 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
     end
   end
 
+  # Machines need not agree: whoever writes last must not undo the other for ever.
+  describe "two machines that take turns" do
+    let(:second) { expand_path("second") }
+    let(:remote) { expand_path("profile.git") }
+    let(:other) { File.join(second, ".config/dot-agent/profile") }
+    let(:extra) { "" }
+    let(:configuration) { "#{super()}#{extra}" }
+
+    before do
+      File.write(File.join(profile, ".gitignore"), "config/configuration.schema.json\n.DS_Store\n")
+      HermeticGit.git(home, "init", "--quiet", "--bare", "--initial-branch", "main", remote)
+      HermeticGit.git(profile, "remote", "add", "origin", remote)
+      HermeticGit.commit_all(profile)
+      HermeticGit.git(profile, "push", "--quiet", "-u", "origin", "HEAD")
+      use(second)
+      dota("local clone #{remote}")
+    end
+
+    # @param root [String] whose turn it is
+    # @param flags [String] of the install
+    # @return [String] the commit the remote has afterwards
+    def turn(root, flags = "-y")
+      use(root)
+      dota("local pull")
+      dota("install #{flags}")
+      HermeticGit.git(remote, "rev-parse", "HEAD")
+    end
+
+    # @return [Array<String>] the commit after each of six turns
+    def turns = Array.new(3) { [turn(home), turn(second)] }.flatten
+
+    # Settled once each has had its turn, and with nothing left to commit.
+    shared_examples "machines that settle" do
+      it "changes nothing after one round", :aggregate_failures do
+        expect(turns.drop(1).uniq.size).to eq(1)
+        expect([profile, other].map { HermeticGit.git(it, "status", "--porcelain") }).to eq(["", ""])
+      end
+    end
+
+    describe "with the same of everything" do
+      it_behaves_like "machines that settle"
+    end
+
+    describe "with two versions of the gem" do
+      let(:extra) { "  - name: bundled\n    type: skills\n    bundled: true\n    include_skills: /\\A(markdown-conventions|only-newer|pr-review-cycle)\\z/\n" }
+      let(:newer) { expand_path("newer/resources") }
+
+      before do
+        FileUtils.mkdir_p(File.dirname(newer))
+        root = File.expand_path("../../../..", __dir__)
+        %w[resources exe].each { FileUtils.cp_r(File.join(root, it), File.dirname(newer)) }
+        %w[config/AGENTS.md bin/setup-worktree skills/pr-review-cycle/SKILL.md].each { File.write(File.join(newer, it), "\n# newer\n", mode: "a") }
+        skill(File.join(newer, "skills"), "only-newer")
+        FileUtils.rm_rf(File.join(newer, "skills/markdown-conventions"))
+        File.write(File.join(newer, "bin/only-newer"), "#!/bin/sh\n")
+        File.delete(File.join(newer, "bin/create-worktree"))
+      end
+
+      # @param root [String]
+      # @return [void]
+      def use(root)
+        super
+        root == second ? set_environment_variable("DOT_AGENT_RESOURCES", newer) : delete_environment_variable("DOT_AGENT_RESOURCES")
+      end
+
+      it_behaves_like "machines that settle"
+
+      it "says what differs, and that refresh is not the answer", :aggregate_failures do
+        turns
+        use(home)
+        output = dota("install")
+        expect(output).to match(/not what the file manifest lists: AGENTS\.md, .*Another machine has another version of dot-agent/)
+        expect(output).not_to include("already installed, and not what")
+      end
+    end
+
+    describe "with a command that makes something else on each" do
+      let(:script) { "mkdir -p .agents/skills/made && printf '%s' \"$HOME\" > .agents/skills/made/SKILL.md" }
+      let(:extra) { YAML.dump([{ "name" => "made", "type" => "command", "install" => "sh -c #{script.shellescape}" }]).delete_prefix("---\n").gsub(/^/, "  ") }
+
+      it_behaves_like "machines that settle"
+
+      it "really differs, and lists one of them", :aggregate_failures do
+        turns
+        expect([home, second].map { installed("made", root: it) }).to eq([home, second])
+        expect(File.readlines(manifest).grep(/made/).size).to eq(1)
+      end
+    end
+
+    describe "with a file git ignores, on one of them" do
+      before { File.write(File.join(profile, "src/skills/mine/.DS_Store"), "finder") }
+
+      it_behaves_like "machines that settle"
+
+      it "does not list it, nor say that it differs", :aggregate_failures do
+        turn(home)
+        expect(File.read(manifest)).not_to include(".DS_Store")
+        expect(dota("install")).not_to include("not what the file manifest lists")
+      end
+    end
+
+    describe "with a file git ignores in a plugin and in its skill" do
+      let(:extra) { "  - name: private-plugins\n    type: plugins\n    local: src/plugins\n" }
+
+      before do
+        skill(File.join(profile, "src/plugins/hut/skills"), "decode")
+        %w[src/plugins/hut src/plugins/hut/skills/decode context].each { File.write(File.join(profile, it, ".DS_Store"), "finder") }
+        HermeticGit.commit_all(profile)
+        HermeticGit.git(profile, "push", "--quiet")
+      end
+
+      it_behaves_like "machines that settle"
+
+      it "lists neither", :aggregate_failures do
+        turn(home)
+        expect(File.read(manifest)).to include(".agents/plugins/hut/skills/decode/SKILL.md", ".agents/skills/decode/SKILL.md")
+        expect(File.read(manifest)).not_to include(".DS_Store")
+      end
+    end
+
+    # The second refreshed and shared it; the first cannot reach the source.
+    { "that cannot reach the source" => "-y", "that skips the sources" => "-y --no-sources" }.each do |what, flags|
+      describe "and one #{what}" do
+        before do
+          turns
+          publish("tidy", "second")
+          use(second)
+          dota("refresh")
+          dota("local commit")
+          dota("local push")
+          FileUtils.mv(upstream, "#{upstream}-gone")
+        end
+
+        it "leaves the newer rows alone", :aggregate_failures do
+          expect { turn(home, flags) }.not_to(change { HermeticGit.git(remote, "rev-parse", "HEAD") })
+          expect(last_command_started.stderr).to include("not what the file manifest lists: skills/tidy")
+        end
+      end
+    end
+  end
+
   # The first machine is behind: the second refreshed, and committed the manifest.
   describe "two machines with one profile" do
     let(:second) { expand_path("second") }
@@ -304,6 +447,67 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
       File.write(manifest, ".agents/skills/tidy/SKILL.md,#{"0" * 64},up\n", mode: "a")
       dota("install")
       expect(File.readlines(manifest).grep(/tidy/)).to eq([".agents/skills/tidy/SKILL.md,#{published},up\n"])
+    end
+  end
+
+  describe "a skill that another source brings now" do
+    let(:replacement) { expand_path("replacement") }
+
+    before do
+      dota("install")
+      skill(File.join(replacement, "skills"), "tidy", "from another")
+      HermeticGit.git(replacement, "init", "--quiet", "--initial-branch", "main")
+      HermeticGit.commit_all(replacement)
+      configure(configuration.sub("name: up", "name: another").sub(upstream, replacement))
+    end
+
+    it "is installed, and listed for that source", :aggregate_failures do
+      expect(dota("install")).not_to include("not in the file manifest")
+      expect(installed("tidy")).to eq("from another")
+      expect(File.readlines(manifest).grep(/tidy/)).to match([/,another\n\z/])
+    end
+
+    it "is kept when it was edited, and said to differ", :aggregate_failures do
+      skill(File.join(home, ".agents/skills"), "tidy", "mine now")
+      expect(dota("install")).to include("skills/tidy differs from its source")
+      expect(installed("tidy")).to eq("mine now")
+      expect(File.readlines(manifest).grep(/tidy/)).to match([/,another\n\z/])
+    end
+
+    it "is installed too when the run before was stopped after it had fetched" do
+      FileUtils.chmod(0o500, File.join(home, ".agents/skills"))
+      dota("install")
+      FileUtils.chmod(0o700, File.join(home, ".agents/skills"))
+      dota("install")
+      expect(installed("tidy")).to eq("from another")
+    end
+
+    it "is only relabelled when the source was renamed", :aggregate_failures do
+      configure(configuration.sub("name: up", "name: renamed"))
+      expect(dota("install")).not_to include("file manifest lists")
+      expect(File.readlines(manifest).grep(/tidy/)).to match([/,renamed\n\z/])
+    end
+  end
+
+  describe "what install says about updates" do
+    before { dota("install") }
+
+    it("is nothing when there are none") { expect(dota("install")).not_to include("waiting") }
+
+    it "is their number, and the command", :aggregate_failures do
+      publish("tidy", "second")
+      expect(dota("install").scan("1 installed skill or plugin has an update waiting: run `dota refresh`").size).to eq(1)
+      expect(dota("refresh")).not_to include("waiting")
+      expect(dota("install")).not_to include("waiting")
+    end
+  end
+
+  describe "the first full install after one of AGENTS.md alone" do
+    before { dota("install --agents-md") }
+
+    it "warns of no skill, and lists them", :aggregate_failures do
+      expect(dota("install")).not_to include("not in the file manifest")
+      expect(listed).to eq(%w[mine tidy])
     end
   end
 
@@ -372,7 +576,7 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
       dota("install")
       File.write(manifest, File.readlines(manifest).grep_v(/tidy/).join)
       expect { dota("install -n") }.not_to(change { File.read(manifest) })
-      expect(last_command_started.stderr).to include("skills/tidy from up is not in the file manifest")
+      expect(last_command_started.stderr).to include("skills/tidy from up is not in the file manifest", "config/file-manifest.csv would be updated")
     end
   end
 

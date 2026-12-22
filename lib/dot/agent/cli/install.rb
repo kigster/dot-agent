@@ -72,7 +72,7 @@ module Dot
 
           sources.complete!("install") do
             listing = manifest.listing(assembly:, reporter:, dry_run:)
-            set_up(paths:, dry_run:, selection:, held: sources.held, following: assembly.from_profile, listing:, **options.slice(:overwrite, :setup, :yes))
+            set_up(paths:, dry_run:, selection:, held: sources.held, listing:, **options.slice(:overwrite, :setup, :yes))
           end
         end
 
@@ -85,14 +85,13 @@ module Dot
         # @param dry_run [Boolean]
         # @param selection [Selection]
         # @param held [Array<String>] see {Sources#held}
-        # @param following [Array<String>] see {Copier}
         # @param listing [FileManifest::Listing]
         # @param overwrite [Boolean]
         # @param setup [Boolean] whether to link ~/.agents into every agent
         # @param yes [Boolean] commit and push without asking
         # @return [void]
-        def set_up(paths:, dry_run:, selection:, held:, following:, listing:, overwrite: false, setup: true, yes: false)
-          Copier.new(paths:, reporter:, dry_run:, overwrite:, selection:, held:, following:, listing:).call
+        def set_up(paths:, dry_run:, selection:, held:, listing:, overwrite: false, setup: true, yes: false)
+          Copier.new(paths:, reporter:, dry_run:, overwrite:, selection:, held:, following: listing.following, listing:).call
           link(paths:, dry_run:, overwrite:, selection:) if setup
           Copier::PathHint.new(paths:, reporter:).call if selection.include?(Selection::CORE)
           ProfileSync.new(paths:, reporter:, prompt:).call(yes:, dry_run:)

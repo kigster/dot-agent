@@ -20,15 +20,18 @@
 
 - `install` leaves a skill or plugin of a fetched source, or of the gem, as it is once it is there, whoever put it there, and leaves its rows. `refresh` updates installed ones nobody edited, and their rows. `install --overwrite` replaces them, saving an edited copy first.
 - What the profile holds itself follows it on every `install`, unless the installed copy was edited: `AGENTS.md`, `context/`, and the skills and plugins of `local:` sources. So `dota local pull` and `dota install` bring a skill changed on one machine to the next. The helper scripts follow the gem.
-- With no manifest yet, everything is listed without a warning.
+- A skill that another source brings than before follows the new source on `install`, unless the installed copy was edited. Its rows name the new source either way.
+- A machine changes the rows of an item only when it wrote the item in this run, or when there are none. Machines may differ for good (two versions of the gem, a command that ran on another day, a source that could not be fetched), and rows taken from each one's own sources would change on every run.
+- Files the profile's git ignores are not listed: no other machine gets them.
+- A part (`skills/`, `plugins/`) with no rows yet is listed without a warning.
 - A skill or plugin it does not list gets one bold yellow warning with its source, is installed, and is added.
-- Installed skills that are not what it lists are named once, at the end, with `dota refresh` and `dota install --overwrite`.
-- A source or skill dropped from the configuration loses its rows. A source this machine could not fetch, or whose command it did not run, keeps them. A run narrowed by `--skills` and the like changes only the rows of the parts it covers.
-- It is written once, after everything was copied. `--dry-run` writes nothing.
+- Installed skills that are not what it lists are named once, at the end, with `dota refresh` and `dota install --overwrite`. What comes with the gem or the profile is named apart, since `refresh` does not change it. `install` also gives the number of updates that `refresh` would bring.
+- A source or skill dropped from the configuration loses its rows. A source this machine could not fetch keeps them, and so does an item that this machine's gem or command does not have, since another's may. A run narrowed by `--skills` and the like changes only the rows of the parts it covers.
+- It is written once, after everything was copied. `--dry-run` writes nothing, and says that it would change.
 - `install` offers to commit it, with the rest of the profile.
 
 ## Two machines
 
 - The profile's `.gitattributes` gives it git's `union` merge, which keeps the lines of both sides. The rule is in the profile template, and is added with the first manifest to a profile that has none for it.
-- So the reader accepts several rows for one path, rows out of order and a second header. The next run writes one row per file.
+- So the reader accepts several rows for one path, rows out of order and a second header. The next run chooses one version of each item, whole, and writes one row per file.
 - A file with conflict markers is refused, and the message says which lines to delete.
