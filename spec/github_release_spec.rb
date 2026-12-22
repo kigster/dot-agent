@@ -24,9 +24,13 @@ RSpec.describe GithubRelease do
       echo "$@" >> '#{root}/calls.log'
       case "$1 $2" in
         "release view")
-          [ -f '#{root}/exists' ] && exit 0
+          [ -f '#{root}/draft' ] && { echo true; exit 0; }
+          [ -f '#{root}/exists' ] && { echo false; exit 0; }
           [ -f '#{root}/broken' ] && { echo "HTTP 401: Bad credentials" >&2; exit 1; }
           echo "release not found" >&2; exit 1 ;;
+        "release edit")
+          [ -f '#{root}/edit-fails' ] && { echo "HTTP 502" >&2; exit 1; }
+          exit 0 ;;
         "release create")
           [ -f '#{root}/create-fails' ] && { echo "HTTP 502" >&2; exit 1; }
           exit 0 ;;
@@ -51,7 +55,7 @@ RSpec.describe GithubRelease do
 
       it "creates it from the verified tag with generated notes" do
         status
-        expect(calls).to eq(["release view v1.0.0 --repo https://github.com/example/dot-agent",
+        expect(calls).to eq(["release view v1.0.0 --json isDraft --jq .isDraft --repo https://github.com/example/dot-agent",
                              "release create v1.0.0 --verify-tag --generate-notes --repo https://github.com/example/dot-agent"])
       end
     end
@@ -64,6 +68,22 @@ RSpec.describe GithubRelease do
       it "only looks" do
         status
         expect(calls.map { it.split.first(2).join(" ") }).to eq(["release view"])
+      end
+    end
+
+    context "when the release is a draft, as one whose tag was deleted" do
+      before { FileUtils.touch(File.join(root, "draft")) }
+
+      it { is_expected.to eq(0) }
+
+      it "publishes it from the tag" do
+        status
+        expect(calls.last).to eq("release edit v1.0.0 --draft=false --verify-tag --repo https://github.com/example/dot-agent")
+      end
+
+      it "fails when GitHub refuses" do
+        FileUtils.touch(File.join(root, "edit-fails"))
+        expect([status, stderr.string]).to match([1, /the draft v1\.0\.0 was not published: HTTP 502/])
       end
     end
 
