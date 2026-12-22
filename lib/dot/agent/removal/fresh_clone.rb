@@ -52,6 +52,15 @@ module Dot
           FileUtils.rm_rf(scratch)
         end
 
+        # A name as macOS compares it: neither case nor the spelling of an accent tells two files apart.
+        #
+        # @param path [String]
+        # @return [String]
+        def self.key(path)
+          name = path.dup.force_encoding(Encoding::UTF_8)
+          name.valid_encoding? ? name.unicode_normalize(:nfc).downcase(:fold) : name.b
+        end
+
         # @param git [ProfileGit] the scratch repository
         # @param commit [String]
         def initialize(git:, commit:)
@@ -97,10 +106,7 @@ module Dot
 
         # @param path [String]
         # @return [String]
-        def key(path)
-          name = path.dup.force_encoding(Encoding::UTF_8)
-          name.valid_encoding? ? name.unicode_normalize(:nfc).downcase(:fold) : name.b
-        end
+        def key(path) = self.class.key(path)
 
         # @param entry [Entry]
         # @param path [String]

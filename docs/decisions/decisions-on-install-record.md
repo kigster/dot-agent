@@ -29,6 +29,7 @@
   - Also refused: git hooks (any file in `.git/hooks` but the samples), submodule repositories left in `.git/modules`, other worktrees of the profile, an `origin` inside the profile, no `origin`, no repository.
 - It is `dota local remove`, alias `r`. It lists everything it will remove, including the configurations `configure` moved aside, which nothing else holds, then asks once, with No as the default. `-y` skips the question; no terminal without `-y` or `-n` is a usage error (64).
 - It works file by file. Each file and link is compared with its row again right before it is deleted. What was edited or added, what is reached through a symbolic link, and what the list did not show stays; so does the folder it is in.
+- The hooks `dota hooks` added go first, under the rules of [decisions-on-hooks.md](decisions-on-hooks.md). Hooks that changed between the list and the removal stop it, and a settings file that cannot be read refuses it before anything goes.
 - The folders recorded files were in are removed when they are empty, deepest first, with the top folders the copy step makes, then `~/.agents`. An empty folder somebody made, backups, the work directory, the remote repository, the coding agents and the executables stay. So do folders outside `~/.agents` that the link step had to create.
 - The record keeps the rows of what was kept, and goes when there are none.
 - It needs git 2.29 or newer, and refuses with an older one before anything else.

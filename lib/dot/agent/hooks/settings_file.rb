@@ -24,6 +24,18 @@ module Dot
                      write: writer(before, document, created))
         end
 
+        # @return [Array<String>] a line for each hook of dota's that is still as dota added it
+        def installed
+          document = Document.parse(content, label)
+          owned.select { document.include?(it) }.map { "#{label}: #{it.label}" }
+        end
+
+        # @return [Array<String>] a line for each hook of dota's that somebody changed
+        def edited
+          edits = Edits.new(Document.parse(content, label), owned:, desired: [])
+          owned.select { edits.abandoned?(it) }.map { "#{label}: #{it.label}" }
+        end
+
         private
 
         # @return [Array<Entry>] what the record says is dota's

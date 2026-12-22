@@ -5,7 +5,7 @@ require "tty-prompt"
 module Dot
   module Agent
     # Takes what `dota` installed off this machine: the files it copied into
-    # ~/.agents, the links it made, and the local profile. The opposite of
+    # ~/.agents, the links it made, the hooks it put into the agents' settings, and the local profile. The opposite of
     # `install`, and just as careful: the {InstallRecord} says what is dota's,
     # and only what still matches the record is deleted. An edited file, a file
     # somebody added and a repointed link stay and are reported.
@@ -80,7 +80,12 @@ module Dot
           raise ConfigError, "nothing was removed: `dota install` ran since the list was shown; run it again"
         end
 
-        profile.delete(now) { Eraser.new(plan:, paths:, reporter:).call }
+        plan.hooks.unchanged!
+
+        profile.delete(now) do
+          plan.hooks.remove
+          Eraser.new(plan:, paths:, reporter:).call
+        end
         reporter.note("#{paths.work} holds the fetched sources and is left; nothing needs it any more") if File.directory?(paths.work)
       end
 

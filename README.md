@@ -142,7 +142,7 @@ We strongly recommend that you run `dota concept mermaid` or `dota concept show`
 | `dota local push`                        | Push the profile's commits to `origin`. Alias `p`            |
 | `dota local pull`                        | Fast-forward the profile to `origin`; stops when it has local changes |
 | `dota local clone REPO`                  | Clone your private profile repository into the profile directory. Alias `l` |
-| `dota local remove`                      | Remove what `dota` installed on this machine, its links and the local profile. Alias `r` |
+| `dota local remove`                      | Remove what `dota` installed on this machine, its links, its hooks and the local profile. Alias `r` |
 | `dota install`                           | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
 | `dota refresh`                           | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers |
 | `dota list`                              | Show every source, how it is narrowed, and what it installed |
@@ -305,6 +305,7 @@ dota local remove -y   # without asking
 ```
 
 - It removes the files `dota` copied into `~/.agents` and the links it made, then the local profile. A file you edited or added is kept and reported.
+- It takes the hooks `dota hooks` added out of each agent's file first, after a dated backup; the file is rewritten as JSON indented by two spaces, with everything else in it kept. A hook that stays and runs something in the profile is named with its file, for you to delete. Not looked at are `settings.local.json`, a project's own settings, and plugins `dota` did not generate (it writes `dota-hooks.ts`).
 - It needs git 2.29 or newer.
 - It refuses, with exit status 78, unless your remote can give back everything in the profile. It contacts `origin` for the commits, and compares every file with a fresh checkout, so a file git ignores, a token a git filter redacts, a git hook or a git-lfs file stops it too. `-n` does not use the network. Old configurations `dota configure` moved aside are the exception: the list names them, and they go with the profile.
 - It never touches the repository on GitHub, the coding agents, the executables, or the backups in `~/.agents/.backups`. It leaves the fetched sources in `~/.local/share/dot-agent` and says so.

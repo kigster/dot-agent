@@ -6,7 +6,7 @@ module Dot
       class Local
         # Takes what dota installed off this machine, the local profile last.
         class Remove < Command
-          desc "Remove what dota installed on this machine, its links and the local profile; keeps what you edited"
+          desc "Remove what dota installed on this machine, its links, its hooks and the local profile; keeps what you edited"
 
           option :yes, type: :boolean, default: false, aliases: ["-y"], desc: "Remove without asking"
           option :dry_run, type: :boolean, default: false, aliases: ["-n"], desc: "List what would be removed; remove nothing"

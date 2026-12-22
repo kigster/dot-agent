@@ -17,8 +17,11 @@ module Dot
         # @param backups [Array<String>] old configurations that go with the profile
         # @param paths [Paths]
         # @param reporter [Reporter]
-        def initialize(record:, backups:, paths:, reporter:)
+        # @param hooks [InstalledHooks]
+        # @raise [ConfigError] when a file with hooks in it cannot be read
+        def initialize(record:, backups:, paths:, reporter:, hooks: InstalledHooks.new(paths:, reporter:))
           @record = record
+          @hooks = hooks
           @recorded = record.rows.dup
           @backups = backups
           @home = File.expand_path(paths.home)
@@ -36,6 +39,9 @@ module Dot
         # @return [Array<String>]
         attr_reader :backups
 
+        # @return [InstalledHooks]
+        attr_reader :hooks
+
         # @return [Array<InstallRecord::Row>] what is still as dota installed it, and nothing else
         def removable = with(:unchanged)
 
@@ -48,9 +54,11 @@ module Dot
           reporter.warn("there is no install record in #{tilde(agents)}, so no installed file or link is removed") if record.rows.empty?
           reporter.say(reporter.paint("To be removed", 1))
           items(removable).each { |path, rows| reporter.say("    #{tilde(path)}#{" (#{rows.size} files)" if rows.size > 1}") }
+          hooks.show
           reporter.say("    #{tilde(profile.path)} (the local profile#{"; #{profile.checkout} is kept" if profile.checkout})")
           backups.each { reporter.say("    #{tilde(it)} (an old configuration, saved nowhere else)") }
           report_kept
+          hooks.show_kept(profile.path)
         end
 
         # @param row [InstallRecord::Row]

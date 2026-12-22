@@ -57,20 +57,34 @@ module Dot
       # @raise [ConfigError] when the record or a file it names cannot be read
       def remove(dry_run: false)
         record = Record.load(paths.hooks_record)
-        changes = record.files.map { |path, claim| Destination.for(path, claim, home: paths.home).plan(nil) }
+        changes = destinations(record).map { it.plan(nil) }
         Changes.new(record:, reporter:, dry_run:).apply(changes)
       end
 
       # @return [Array<String>] a line for each thing {#remove} would take back
+      # @raise [ConfigError] when the record, or a file it names, cannot be read
+      def installed = destinations.flat_map(&:installed)
+
+      # @return [Array<String>] a line for each thing dota added and somebody changed, which {#remove} leaves
+      # @raise [ConfigError] when the record, or a file it names, cannot be read
+      def edited = destinations.flat_map(&:edited)
+
+      # @param directory [String]
+      # @return [Array<String>] a line for each hook {#remove} leaves that runs something in the directory, dota's or not
       # @raise [ConfigError] when the record cannot be read
-      def installed
-        Record.load(paths.hooks_record).files.flat_map do |path, claim|
-          label = Sources::Labels.new(work: paths.work, home: paths.home).tilde(path)
-          claim.plugin? ? [label] : claim.entries.map { "#{label}: #{it.label}" }
-        end
+      def left_running(directory)
+        claims = Record.load(paths.hooks_record).files
+        leftovers = Leftovers.new(directory:, home: paths.home, config_home: paths.config_home)
+        (claims.keys | Target.all(paths).values.map(&:path)).flat_map { leftovers.call(it, claims[it]) }
       end
 
       private
+
+      # @param record [Record]
+      # @return [Array<Destination>] every file dota added something to
+      def destinations(record = Record.load(paths.hooks_record))
+        record.files.map { |path, claim| Destination.for(path, claim, home: paths.home) }
+      end
 
       # @return [Paths]
       attr_reader :paths
