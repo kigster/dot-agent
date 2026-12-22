@@ -11,7 +11,7 @@
 - `dota configure` can install Google's Antigravity CLI (`agy`).
 - `dota install` and `dota refresh` no longer pull the repository around a source checkout whose `.git` is damaged, such as a home directory kept in git; `dota install --refetch` clones the source again.
 - A `dota local generate` that fails, or is stopped by a signal, also removes the parent directories it created and restores the mode of an empty directory it was given. A full disk or a missing permission is reported as itself, no longer as a missing git.
-- A terminal that closes in the middle of a question no longer hangs `dota configure`, and no longer counts as a yes to the commit and push that `dota install` offers.
+- Only Enter or y accepts the commit and push that `dota install` offers. Ctrl-D, Ctrl-Z, a closed terminal and keys pressed before the question was shown no longer do, and a closed terminal no longer hangs `dota configure`.
 - `dota --help` groups the commands under headings.
 - Add an integration test (`just integration`, and a CI job on Linux and macOS): it takes the built gem through a user's whole life with `dota` in throwaway homes.
 - Add `dota concept`, the first command in the help. `dota concept explain` prints what dota is for as coloured text, or opens it in `less` (`--less`), as Markdown (`--markdown`) or as a PDF (`--pdf`). `dota concept show` draws how the commands fit together as boxes and arrows, coloured by what each box is, and `dota concept mermaid` opens the same flowcharts in your browser, drawn by Mermaid.

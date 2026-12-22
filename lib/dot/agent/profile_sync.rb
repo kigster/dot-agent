@@ -105,14 +105,14 @@ module Dot
       end
 
       # @yield the question
-      # @return [Boolean] the answer; no when the terminal closed, since nobody agreed
+      # @return [Boolean] the answer; no when the input ended, since nobody agreed
       # @raise [Interrupt] when the person cancels
       def asked
         yield
       rescue ::TTY::Reader::InputInterrupt
         raise Interrupt
       rescue EOFError
-        reporter.warn("the terminal closed before you answered")
+        reporter.warn("the input ended before you answered")
         false
       end
     end

@@ -1,17 +1,29 @@
 # frozen_string_literal: true
 
 require "delegate"
+require "io/console"
 
 module Dot
   module Agent
-    # The terminal a question is read from. tty-prompt does not notice that
-    # its input has closed: a menu waits forever, and a yes-or-no question
-    # takes its default, so `install` would commit and push with nobody there
-    # to agree. Read through this, a closed terminal raises EOFError.
+    # The terminal a question is read from, where the end of the input is
+    # never an answer. tty-prompt takes it for one: a yes-or-no question
+    # returns its default when the terminal closes, and also on Ctrl-D and
+    # Ctrl-Z, which a terminal in raw mode delivers as characters; a menu waits
+    # forever. Read through this, all of them raise EOFError.
     class PromptInput < SimpleDelegator
+      # @return [Array<String>] the keys that end the input: Ctrl-D and Ctrl-Z
+      ENDINGS = ["\x04", "\x1A"].freeze
+
       # @return [String] the character typed
-      # @raise [EOFError] when the terminal is closed
-      def getc(...) = closing { super || raise(EOFError, "the terminal is closed") }
+      # @raise [EOFError] when the input ends
+      def getc(...)
+        closing do
+          typed = super
+          raise EOFError, "the input ended" if typed.nil? || ENDINGS.include?(typed)
+
+          typed
+        end
+      end
 
       # @yield with the terminal in raw mode
       # @return [Object] what the block returns
@@ -22,6 +34,14 @@ module Dot
       # @return [Object] what the block returns
       # @raise [EOFError] when the terminal is closed
       def noecho(...) = closing { __getobj__.noecho(...) }
+
+      # Drops the keys pressed and not read yet.
+      #
+      # @return [void]
+      # @raise [EOFError] when the terminal is closed
+      def discard_typed
+        closing { __getobj__.iflush } if tty?
+      end
 
       private
 

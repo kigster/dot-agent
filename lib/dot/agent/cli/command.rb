@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "tty-prompt"
-
 module Dot
   module Agent
     module CLI
@@ -40,8 +38,8 @@ module Dot
           base.with(profile: File.expand_path(profile))
         end
 
-        # @return [TTY::Prompt, nil] a prompt when a person is at the terminal
-        def prompt = ($stdin.tty? ? ::TTY::Prompt.new(input: PromptInput.new($stdin), output: err, interrupt: :signal) : nil)
+        # @return [TerminalPrompt, nil] a prompt when a person is at the terminal
+        def prompt = ($stdin.tty? ? TerminalPrompt.new(input: $stdin, output: err) : nil)
 
         # @return [Reporter] progress lines on this command's error stream
         def reporter = Reporter.new(err:)

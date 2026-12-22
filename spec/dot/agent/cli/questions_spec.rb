@@ -1,0 +1,149 @@
+# frozen_string_literal: true
+
+require_relative "../../../support/fake_gh"
+require_relative "../../../support/terminal_session"
+require_relative "../checkout/profile_repository"
+
+# Every question dota asks, on a real terminal: only an answer counts as one.
+# `local clone` and `local generate` ask nothing.
+RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeClass
+  include_context "with a fake gh"
+
+  let(:configuration) { File.join(profile, "config", "configuration.yml") }
+  let(:arguments) { ["install"] }
+  let(:question) { %r{push it to origin\? \(Y/n\)} }
+  let(:session) { TerminalSession.new(world_environment, *arguments) }
+  let(:bare) { ProfileRepository.create(root) }
+
+  # @param directory [String]
+  # @return [Array<String>] the subjects of its commits, newest first
+  def log_of(directory) = HermeticGit.git(directory, "log", "--format=%s", "main").lines(chomp: true)
+
+  # Every key a keyboard sends that answers nothing by itself.
+  #
+  # @return [Array<String>]
+  def silent_keys
+    control = (1..26).map(&:chr) - ["\x03", "\x04", "\n", "\r", "\x1A"]
+    control + ["\0", "\x1C", "\x1D", "\x7F", "\e[A", "\e[B", "\e[C", "\e[D", "\e[H", "\e[F", "\e[5~", "\e[6~", "\e[3~", "\eOP"]
+  end
+
+  before do
+    FileUtils.mkdir_p(File.dirname(profile))
+    HermeticGit.git(root, "clone", "--quiet", bare, profile)
+  end
+
+  after { session.close }
+
+  describe "install's offer to commit and push" do
+    before do
+      File.write(File.join(profile, "note.md"), "a note\n")
+      session.wait_for(question)
+    end
+
+    { "Enter" => ["\r"], "y" => %W[y \r], "Y" => %W[Y \r], "yes" => %W[y e s \r] }.each do |name, keys|
+      it "takes #{name} as a yes", :aggregate_failures do
+        expect(session.press(*keys).finish.exitstatus).to eq(0)
+        expect(log_of(bare)).to eq(["Update my dot-agent profile", "Seed the profile"])
+      end
+    end
+
+    { "Ctrl-D" => ["\x04"], "Ctrl-Z" => ["\x1A"], "y, then Ctrl-D" => %W[y \x04], "yes, then Ctrl-Z" => %W[y e s \x1A],
+      "n" => %W[n \r], "a word that is no answer, then n" => %W[x \r n \r] }.each do |name, keys|
+      it "does not take #{name} as a yes, and prints the commands", :aggregate_failures do
+        expect(session.press(*keys).finish.exitstatus).to eq(0)
+        expect(session.seen).to include("to keep it, run:")
+        expect([log_of(profile), log_of(bare)]).to all(eq(["Seed the profile"]))
+      end
+    end
+
+    it "commits nothing on Ctrl-C", :aggregate_failures do
+      expect(session.press("\x03").finish.exitstatus).to eq(130)
+      expect(log_of(profile)).to eq(["Seed the profile"])
+    end
+
+    it "commits nothing when the terminal hangs up", :aggregate_failures do
+      expect(session.hang_up.finish).not_to be_success
+      expect(log_of(profile)).to eq(["Seed the profile"])
+    end
+
+    it "goes on waiting through every other key", :aggregate_failures do
+      session.press(*silent_keys)
+      expect(session).to be_running
+      expect(log_of(profile)).to eq(["Seed the profile"])
+    end
+  end
+
+  # Enter, pressed while the install still ran, was no answer to a question
+  # not yet on the screen.
+  describe "keys pressed before the question" do
+    let(:git_log) { File.join(root, "git.log") }
+    let(:gate) { File.join(root, "gate") }
+    let(:world_environment) { super().merge("PATH" => "#{File.join(root, "slow")}#{File::PATH_SEPARATOR}#{super().fetch("PATH")}") }
+
+    before do
+      File.write(File.join(profile, "note.md"), "a note\n")
+      FileUtils.mkdir_p(File.join(root, "slow"))
+      File.write(File.join(root, "slow", "git"), "#!/bin/sh\necho x >> #{git_log}\nuntil [ -f #{gate} ]; do sleep 0.05; done\nexec #{ProfileRepository::GIT} \"$@\"\n")
+      File.chmod(0o755, File.join(root, "slow", "git"))
+      Timeout.timeout(30) { sleep 0.05 until session && File.exist?(git_log) }
+      session.press("\r", "y", "\r")
+      FileUtils.touch(gate)
+      session.wait_for(question)
+    end
+
+    it "answer nothing", :aggregate_failures do
+      sleep 0.5
+      expect(session).to be_running
+      expect(log_of(profile)).to eq(["Seed the profile"])
+    end
+  end
+
+  describe "configure's first menu" do
+    let(:arguments) { ["configure"] }
+
+    before do
+      File.write(configuration, "agents: []\n")
+      session.wait_for(/keep it as it is/)
+    end
+
+    { "Ctrl-D" => "\x04", "Ctrl-Z" => "\x1A" }.each do |name, key|
+      it "stops at #{name}, writing nothing", :aggregate_failures do
+        expect(session.press(key).finish.exitstatus).to eq(64)
+        expect(session.seen).to include("the input ended before every question was answered")
+        expect(File.read(configuration)).to eq("agents: []\n")
+      end
+    end
+
+    it "writes nothing when the terminal hangs up", :aggregate_failures do
+      expect(session.hang_up.finish).not_to be_success
+      expect(File.read(configuration)).to eq("agents: []\n")
+    end
+
+    it "goes on waiting through every other key", :aggregate_failures do
+      session.press(*silent_keys)
+      expect(session).to be_running
+      expect(session.seen.scan("keep it as it is (").size).to be <= 1
+      expect(File.read(configuration)).to eq("agents: []\n")
+    end
+  end
+
+  describe "configure's offer to open the editor" do
+    let(:arguments) { ["configure", "--flow", "curated"] }
+    let(:opened) { File.join(root, "opened") }
+    let(:world_environment) { super().merge("EDITOR" => File.join(root, "editor"), "VISUAL" => "") }
+
+    before do
+      File.write(File.join(root, "editor"), "#!/bin/sh\ntouch #{opened}\n")
+      File.chmod(0o755, File.join(root, "editor"))
+      session.wait_for(%r{in your editor\? \(y/N\)})
+    end
+
+    { "Ctrl-D" => ["\x04"], "Ctrl-Z" => ["\x1A"], "y, then Ctrl-D" => %W[y \x04], "Enter" => ["\r"], "n" => %W[n \r] }.each do |name, keys|
+      it "opens nothing on #{name}, and keeps the configuration", :aggregate_failures do
+        expect(session.press(*keys).finish.exitstatus).to eq(0)
+        expect(File).not_to exist(opened)
+        expect(File.read(configuration)).to include("sources:")
+      end
+    end
+  end
+end

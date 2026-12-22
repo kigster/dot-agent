@@ -149,12 +149,12 @@ RSpec.describe Dot::Agent::Configure, ".write" do
     it { expect { write }.to raise_error(Interrupt) }
   end
 
-  describe "when the terminal closes at the last question" do
+  describe "when the input ends at the last question" do
     let(:prompt) { instance_double(TTY::Prompt, select: "keep", multi_select: []).tap { allow(it).to receive(:yes?).and_raise(EOFError) } }
 
     before { write }
 
-    it { expect(stderr.string).to include("the terminal closed; the configuration is written") }
+    it { expect(stderr.string).to include("the input ended; the configuration is written") }
     it { expect(File).to exist(paths.config_file) }
   end
 end

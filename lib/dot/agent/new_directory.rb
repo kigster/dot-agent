@@ -10,9 +10,10 @@ module Dot
     # parents made on the way; an empty one that did exist is emptied and gets
     # its mode back.
     #
-    # `rm_rf` is safe here because a destination that holds anything, is a
-    # file or is a link when this is built is never removed: everything under
-    # the directory was then written by this run.
+    # A destination that holds anything, is a file or is a link when this is
+    # built is never removed, so nothing that was there before the run is lost
+    # to `rm_rf`. A file another process writes into the new directory while
+    # the run is going does go with it.
     #
     # @example
     #   destination = Dot::Agent::NewDirectory.new(paths.profile)

@@ -4,20 +4,31 @@ require "io/console"
 require "pty"
 require "stringio"
 require "timeout"
-require "tty-prompt"
 
-RSpec.describe Dot::Agent::PromptInput do
+# The rest of the keys are in cli/questions_spec, through the real executable.
+RSpec.describe Dot::Agent::TerminalPrompt do
   let(:terminal) { PTY.open }
   let(:keyboard) { terminal.first }
   let(:screen) { terminal.last }
-  let(:prompt) { TTY::Prompt.new(input: described_class.new(screen), output: StringIO.new, interrupt: :signal) }
+  let(:output) { StringIO.new }
+  let(:prompt) { described_class.new(input: screen, output:) }
 
   after { terminal.each { it.close unless it.closed? } }
 
   describe "with a person at the terminal" do
-    before { keyboard.write("n\r") }
+    let!(:person) do
+      Thread.new do
+        sleep 0.02 until output.string.include?("Push?")
+        sleep 0.1
+        keyboard.write("n\r")
+      end
+    end
 
-    it("reads the answer") { expect(Timeout.timeout(5) { prompt.yes?("Push?") }).to be(false) }
+    before { keyboard.write("y\r") }
+
+    after { person.join }
+
+    it("reads the answer, not what was typed before the question") { expect(Timeout.timeout(5) { prompt.yes?("Push?") }).to be(false) }
   end
 
   { "a menu" => ->(prompt) { prompt.select("Which?", %w[a b]) }, "a multiple choice" => ->(prompt) { prompt.multi_select("Which?", %w[a b]) },

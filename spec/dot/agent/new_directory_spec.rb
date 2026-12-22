@@ -39,6 +39,24 @@ RSpec.describe Dot::Agent::NewDirectory do
     end
   end
 
+  # Without the shield the signal is raised in the middle of the removal.
+  describe "when another signal arrives while it removes" do
+    before do
+      fill
+      allow(FileUtils).to receive(:rm_rf).and_call_original
+      allow(FileUtils).to receive(:rm_rf).with(directory).and_wrap_original do |original, path|
+        %w[TERM HUP].each { Process.kill(it, Process.pid) }
+        sleep 0.1
+        original.call(path)
+      end
+    end
+
+    it "finishes the removal", :aggregate_failures do
+      expect { destination.remove }.not_to raise_error
+      expect(Dir.children(scratch)).to be_empty
+    end
+  end
+
   describe "when an empty directory was there" do
     before do
       FileUtils.mkdir_p(directory)
