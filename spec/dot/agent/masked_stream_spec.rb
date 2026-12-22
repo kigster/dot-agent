@@ -32,6 +32,15 @@ RSpec.describe Dot::Agent::MaskedStream do
 
   it("says how much it was given, as IO#write does") { expect(stream.write(url)).to eq(url.bytesize) }
 
+  # Compressed data holds runs of bytes that look like the password of a URL.
+  describe "write_verbatim" do
+    let(:bytes) { (0..255).to_a.pack("C*") + "\xFFa//\x80x@ https://alan:s3cret@host/x".b }
+
+    it("changes no byte") { expect { stream.write_verbatim(bytes) }.to change(io, :string).to(bytes) }
+    it("says how much it wrote") { expect(stream.write_verbatim(bytes)).to eq(bytes.bytesize) }
+    it("differs from write, which masks them") { expect { stream.write(bytes) }.to change(io, :string).to(satisfy { it.b != bytes }) }
+  end
+
   # One character at a time, or at an offset, there is no URL to recognise.
   %i[putc pwrite].each do |name|
     describe name.to_s do
@@ -53,14 +62,16 @@ RSpec.describe Dot::Agent::MaskedStream do
     end
 
     # The launcher puts the masked streams in the globals, and the old ones back.
+    # The document `concept explain` saves ships with the gem, so it holds no secret.
     it "prints nothing around it" do
-      expect(offences.grep_v(%r{\Adot/agent/launcher\.rb:\d+: \$std(?:out|err)\b})).to be_empty
+      expect(offences.grep_v(%r{\Adot/agent/launcher\.rb:\d+: \$std(?:out|err)\b})
+                     .grep_v(%r{\Adot/agent/concept/destination\.rb:\d+: out\.write_verbatim\(})).to be_empty
     end
   end
 
   describe OutputGuard do
     ["STDOUT.puts x", "::STDERR.write(x)", "$stderr = File.open(x)", "$stdin, $stdout = a, b", "out.putc(x)", "err.pwrite(x, 0)",
-     "IO.copy_stream(file, out)", "out.__getobj__.puts(x)", "IO.for_fd(1).puts(x)",
+     "IO.copy_stream(file, out)", "out.write_verbatim(x)", "out.__getobj__.puts(x)", "IO.for_fd(1).puts(x)",
      "$stdout.to_io.puts(x)", "$stderr.to_io.puts(x)", "$stdout.reopen(file)", "$stderr.reopen(file)"].each do |code|
       it("reports #{code}") { expect(described_class.offences(code)).not_to be_empty }
     end

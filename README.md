@@ -97,7 +97,7 @@ We strongly recommend that you run `dota concept mermaid` or `dota concept show`
 
 | Command                                  | What it does                                                 |
 | :--------------------------------------- | :----------------------------------------------------------- |
-| `dota concept explain [OPTIONS]`         | Explain in words what `dota` does: on the terminal, or as Markdown or PDF in your own viewer (use -m or -p flags) |
+| `dota concept explain [OPTIONS]`         | Explain in words what `dota` does: on the terminal, as Markdown or PDF in your own viewer (use -m or -p flags), or in a file (-o) |
 | `dota concept show`                      | Draw how you use `dota`, from a new machine to leaving, as boxes and arrows |
 | `dota concept mermaid`                   | Open the same flowcharts in your browser, drawn by Mermaid   |
 | `dota local generate [REPO] [DIRECTORY]` | Create your profile, a private git repository, and publish it to REPO, by default `dot-agent-$USER`. Alias `g` |
@@ -118,7 +118,7 @@ We strongly recommend that you run `dota concept mermaid` or `dota concept show`
 | `dota version`                           | Print the version                                            |
 | `dota completion bash\|zsh`              | Print a shell completion script                              |
 
-Every command that changes your profile, your configuration or what is installed takes `-n` / `--dry-run`. `dota concept explain --markdown`, `--pdf` and `dota concept mermaid` have no such flag: each writes one file to a new temporary directory and opens it. Every command takes `--help`, and every command but `completion` takes `--profile DIR` and `-v` (full backtrace on failure).
+Every command that changes your profile, your configuration or what is installed takes `-n` / `--dry-run`. `dota concept explain --markdown`, `--pdf` and `dota concept mermaid` have no such flag: each writes one file, to a new temporary directory to open it or to the FILE you name with `-o`. Every command takes `--help`, and every command but `completion` takes `--profile DIR` and `-v` (full backtrace on failure).
 
 For shell completion, add one line to your shell's startup file:
 
@@ -130,15 +130,20 @@ eval "$(dota completion bash)"   # ~/.bashrc
 ### Seeing how it fits together
 
 ```bash
-dota concept show                # the whole flow, as boxes and arrows
-dota concept mermaid             # the same flowcharts, in your browser
-dota concept explain             # what a profile is and what each step does, in words, at most 95 columns wide
-dota concept explain --less      # in less
-dota concept explain --markdown  # in your default Markdown application
-dota concept explain --pdf       # in your default PDF viewer
+dota concept show                           # the whole flow, as boxes and arrows
+dota concept mermaid                        # the same flowcharts, in your browser
+dota concept explain                        # what a profile is and what each step does, in words, at most 95 columns wide
+dota concept explain --less                 # in less
+dota concept explain --markdown             # in your default Markdown application
+dota concept explain --pdf                  # in your default PDF viewer
+dota concept explain --pdf -o dota.pdf      # save the PDF and open nothing
+dota concept explain --markdown -o dota.md  # save the Markdown
+dota concept explain --markdown -o -        # to STDOUT, for a pipe
 ```
 
 `--text` (the default), `--less`, `--markdown` and `--pdf` exclude each other: two of them exit 64. Text and drawings go to STDOUT, without colour when it is not a terminal or `NO_COLOR` is set. In the drawings the colour of a box says what it is: a `dota` command, one that runs git, a destructive one, a note or a repository. The Markdown, the PDF and the Mermaid page are written to a temporary directory and stay there, since your viewer reads them after `dota` has exited.
+
+`-o FILE` (`--output`) writes the document to FILE instead and opens nothing. Without `--markdown` or `--pdf` it writes plain text. A file that exists stays as it is unless you pass `--overwrite`, and a run that fails or is stopped leaves no half-written file. `-o -` writes to STDOUT, but not a PDF to a terminal. `-o` with `--less`, and `--overwrite` without `-o`, exit 64.
 
 The page loads one exact version of [Mermaid](https://mermaid.js.org) from cdn.jsdelivr.net, and the browser refuses it if its hash differs. Without a network the page shows the source of each flowchart and says why.
 

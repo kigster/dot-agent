@@ -5,7 +5,8 @@ require "stringio"
 
 module Dot
   module Agent
-    # An output stream that masks the password of every URL written to it. In
+    # An output stream that masks the password of every URL written to it, except
+    # through {#write_verbatim}. In
     # all else it is the stream it wraps (`tty?`, `winsize`, `fileno`), so
     # colours, prompts and progress lines work as they would without it.
     #
@@ -36,6 +37,14 @@ module Dot
         __getobj__.write(Checkout.redact(text, address: addresses))
         text.bytesize
       end
+
+      # Writes bytes as they are. In a PDF a run of compressed bytes can look
+      # like the password of a URL, and masking it would break the file. Only
+      # for a document the gem itself ships: nothing here is masked.
+      #
+      # @param bytes [String]
+      # @return [Integer] how many bytes were written
+      def write_verbatim(bytes) = __getobj__.binmode.write(bytes)
 
       # @param text [String]
       # @return [Integer]

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "tmpdir"
+
 module Dot
   module Agent
     module Concept
@@ -32,6 +34,16 @@ module Dot
         def write_pdf(file)
           Library.load("asciidoctor-pdf")
           ::Asciidoctor.convert_file(source, backend: "pdf", safe: :unsafe, to_file: file)
+        end
+
+        # @param scratch [String] the directory the PDF is made below; nothing stays there
+        # @return [String] the bytes of the PDF
+        def pdf(scratch:)
+          Dir.mktmpdir("dota-concept-", scratch) do |directory|
+            file = File.join(directory, "explanation.pdf")
+            write_pdf(file)
+            File.binread(file)
+          end
         end
 
         private
