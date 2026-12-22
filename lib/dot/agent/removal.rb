@@ -86,7 +86,16 @@ module Dot
           plan.hooks.remove
           Eraser.new(plan:, paths:, reporter:).call
         end
-        reporter.note("#{paths.work} holds the fetched sources and is left; nothing needs it any more") if File.directory?(paths.work)
+        report_work if File.directory?(paths.work)
+      end
+
+      # What `purge` moved aside is there too, and nothing else has it.
+      #
+      # @return [void]
+      def report_work
+        backups = File.join(paths.work, Purge::Backup::FOLDER)
+        left = File.exist?(backups) ? "; your own skills are in #{backups}, so look there before you delete it" : "; nothing needs it any more"
+        reporter.note("#{paths.work} holds the fetched sources and is left#{left}")
       end
 
       # @return [Boolean] the answer; no when the input ended, since nobody agreed

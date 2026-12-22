@@ -64,6 +64,7 @@ It then symlinks every agent's instructions file to `~/.agents/AGENTS.md`, and l
 == If you already have skills
 
 If you already have skills in `~/.claude`, `~/.codex` or another agent's folder, `dota local gather` copies them into the profile after `dota configure`, and `dota install` then puts them on every machine.
+To start clean instead, `dota local purge --reset-my-environment` removes the skills and plugins dota did not install. It asks for each agent, and `--backup` keeps a copy.
 
 == Keeping your local profile in step
 

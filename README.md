@@ -143,6 +143,7 @@ We strongly recommend that you run `dota concept mermaid` or `dota concept show`
 | `dota local pull`                        | Fast-forward the profile to `origin`; stops when it has local changes |
 | `dota local clone REPO`                  | Clone your private profile repository into the profile directory. Alias `l` |
 | `dota local gather [OPTIONS]`            | Copy the skills and plugins you had before `dota` into your profile, so `install` puts them on every machine |
+| `dota local purge [OPTIONS]`             | Remove the skills and plugins `dota` did not install, agent by agent, after asking |
 | `dota local remove`                      | Remove what `dota` installed on this machine, its links, its hooks and the local profile. Alias `r` |
 | `dota install`                           | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
 | `dota refresh`                           | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers |
@@ -312,6 +313,20 @@ dota local gather --skills pdf,tidy                    # only these skills, and 
 - When two skills have one name, the newer version is taken and you are told why. When they are different skills, or it cannot tell, it asks which to keep: `a` answers for this one, `A` also for every later one from the same directory. Without a terminal it copies neither and exits 1.
 - It adds the sources to `config/configuration.yml`, keeping your comments, after saving the old file beside it. Then it offers to commit what it added. When a file in that commit looks like it holds a secret, it names the file and line and makes no offer, on this run and every later one: take the secret out, or run `dota local commit` when it is none.
 - It tells you when `install` would leave a gathered skill out, because you narrowed its source, or would take it instead of another source's skill of the same name. What it cannot read it names, goes on, and exits 1.
+
+### Starting clean
+
+```bash
+dota local purge -n                                 # list what would be removed; change nothing
+dota local purge --reset-my-environment --backup    # move it aside
+dota local purge --reset-my-environment             # delete it
+```
+
+- It removes the skills and plugins `dota` did **not** install, for the agents your configuration names and in `~/.agents`. `--reset-my-environment` is the only thing that makes `dota` remove or move what it did not install; without it, or without a terminal, it changes nothing and exits 64. Run `dota local gather` first to keep what you want.
+- It lists everything for one agent, asks, and goes on to the next. The default is No and there is no `-y`. Nothing is removed until every question is answered.
+- `--backup` copies everything to `~/.local/share/dot-agent/purge-backup/<time>/` and compares the copy before it deletes anything; when that fails, nothing is deleted. It prints the commands that put everything back, and keeps them there in `RESTORE.txt`.
+- Marketplace plugins are removed by the agent's own command (`claude plugin uninstall`, `codex plugin remove`, `grok plugin uninstall`, `pi remove`), and a backup holds the commands to install them again. The data they saved is kept where the agent can keep it (Claude Code and Grok). Packages Amp and opencode installed themselves are left to you.
+- A link is removed as a link. Folders the agents keep for themselves, anything that is not recognisably a skill or a plugin, and anything reached through a linked folder stay, and are named.
 
 ### Leaving
 

@@ -91,6 +91,15 @@ RSpec.describe Dot::Agent::Removal do
     e
   end
 
+  describe "a work directory with backups of a purge" do
+    before do
+      write(File.join(paths.work, "purge-backup/2026-12-21T100000/.claude/skills/mine/SKILL.md"), "mine\n")
+      removal
+    end
+
+    it("does not call it useless") { expect(output).to include("your own skills are in").and(satisfy { !it.include?("nothing needs it any more") }) }
+  end
+
   describe "a home nobody touched since the install" do
     before { removal }
 
