@@ -102,6 +102,17 @@ RSpec.describe Dot::Agent::ProfileSync do
     it { expect { sync }.to raise_error(Interrupt) }
   end
 
+  describe "at a terminal that closes" do
+    let(:prompt) do
+      TTY::Prompt.new(input: Dot::Agent::PromptInput.new(File.open(File::NULL)), output: StringIO.new, interrupt: :signal)
+    end
+
+    before { sync }
+
+    it("commits nothing") { expect(log_of(profile)).to eq("Start my dot-agent profile\n") }
+    it { expect(err.string).to include("the terminal closed before you answered", "to keep it, run:") }
+  end
+
   describe "with commits that are not pushed, and nothing edited" do
     let(:prompt) { instance_double(TTY::Prompt, yes?: true) }
     let(:edited) { false }

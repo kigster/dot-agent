@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
+require "tty-prompt"
+
 module Dot
   module Agent
     module CLI
       # What every command inherits: the ui helpers, the shared flags, and the
-      # objects a command hands to the library (paths, reporter).
+      # objects a command hands to the library (paths, reporter, prompt).
       class Command < Dry::CLI::Command
         include Dry::CLI::UI
 
@@ -37,6 +39,9 @@ module Dot
 
           base.with(profile: File.expand_path(profile))
         end
+
+        # @return [TTY::Prompt, nil] a prompt when a person is at the terminal
+        def prompt = ($stdin.tty? ? ::TTY::Prompt.new(input: PromptInput.new($stdin), output: err, interrupt: :signal) : nil)
 
         # @return [Reporter] progress lines on this command's error stream
         def reporter = Reporter.new(err:)

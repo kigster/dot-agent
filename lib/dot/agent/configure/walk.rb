@@ -216,10 +216,13 @@ module Dot
         # @yield the question
         # @return [Object] the answer
         # @raise [Interrupt] when the person cancels
+        # @raise [UsageError] when the terminal closes
         def asked
           yield
-        rescue ::TTY::Reader::InputInterrupt, EOFError
+        rescue ::TTY::Reader::InputInterrupt
           raise Interrupt
+        rescue EOFError
+          raise UsageError, "the terminal closed"
         end
       end
     end

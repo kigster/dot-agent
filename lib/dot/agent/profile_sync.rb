@@ -16,7 +16,7 @@ module Dot
       # @param reporter [Reporter]
       # @param prompt [#yes?, nil] asks at a terminal; nil when there is none
       # @param runner [Sources::Runner] runs git
-      def initialize(paths:, reporter:, prompt:, runner: Sources::Runner.new)
+      def initialize(paths:, reporter:, prompt:, runner: Sources.runner)
         @git = ProfileGit.new(directory: paths.profile, runner:)
         @reporter = reporter
         @prompt = prompt
@@ -105,12 +105,15 @@ module Dot
       end
 
       # @yield the question
-      # @return [Object] the answer
+      # @return [Boolean] the answer; no when the terminal closed, since nobody agreed
       # @raise [Interrupt] when the person cancels
       def asked
         yield
-      rescue ::TTY::Reader::InputInterrupt, EOFError
+      rescue ::TTY::Reader::InputInterrupt
         raise Interrupt
+      rescue EOFError
+        reporter.warn("the terminal closed before you answered")
+        false
       end
     end
   end

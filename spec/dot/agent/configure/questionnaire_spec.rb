@@ -163,4 +163,13 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
 
     it { expect { answers }.to raise_error(Interrupt) }
   end
+
+  describe "when the terminal closes" do
+    let(:flow) { "custom" }
+    let(:prompt) do
+      TTY::Prompt.new(input: Dot::Agent::PromptInput.new(File.open(File::NULL)), output: StringIO.new, interrupt: :signal)
+    end
+
+    it { expect { answers }.to raise_error(Dot::Agent::UsageError, /the terminal closed before every question was answered.*--answers FILE/) }
+  end
 end
