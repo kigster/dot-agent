@@ -251,6 +251,26 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
     it { expect(File.read(instructions)).to eq("# Personal instructions\n\nAlways write tests.\n") }
   end
 
+  describe "the context files with nobody at a terminal" do
+    let(:flags) { "--flow minimal" }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(command.stderr).to include("nobody at a terminal, so your context files were not opened") }
+
+    describe "and --no-context" do
+      let(:flags) { "--flow minimal --no-context" }
+
+      it { expect(command.stderr).not_to include("context files") }
+    end
+  end
+
+  describe "--edit --context" do
+    let(:flags) { "--edit --context" }
+
+    it { is_expected.to have_exit_status(64) }
+    it { expect(command.stderr).to include("--edit opens the configuration alone") }
+  end
+
   describe "with saved answers an older release wrote" do
     let(:flags) { "--flow manual -y" }
     let(:prepare) { File.write(File.join(profile, ".dota.customizations.yml"), "sources:\n  retired: keep\n  bundled: drop\n") }

@@ -43,7 +43,13 @@ flowchart LR
 - `--answers FILE` answers from a file, whose `flow` is one of the `--flow` values (`manual` when it names none and nor does the flag, `curated` under `-y`), and a file that is a whole configuration is used as it is.
 - The answers are saved in the profile as `.dota.customizations.yml`, in the `--answers` format. A later `dota configure` asks again, with the saved answers as the defaults. `-y` without `--flow` answers nothing, so it leaves the saved answers alone.
 - `--edit` skips the walk: it opens the existing configuration in the editor and validates it, as `configure` did before. `--with EDITOR` chooses the editor in every mode.
-- `configure` never commits.
+- After the configuration, it opens the context templates (`resources/profile/context/*.md`) in the profile's `context/`, one by one, in the same editor:
+  - A file the person already has is opened, never replaced. A missing one is copied from the template first. A link, at `context/` or at a file, is reported and not opened.
+  - At a terminal it asks first; yes is the default while a file is still unwritten. `-y` and `--context` open the files without asking, `--no-context` skips them. Without a terminal it skips them and says so. `-n` names them.
+  - A missing or failing editor ends this step with a warning. The configuration, and whatever was saved, stay.
+- `configure` makes one commit, `Write my agent context`. It holds the context files the person changed in that run, and nothing else in the profile, staged or not. The configuration, the answers and `config/AGENTS.md` are left for `install` or `dota local commit`.
+- A template that was left untouched or emptied is not the person's text, so it is not committed. One that `configure` had just copied is removed again, so that no later commit takes it.
+- A commit git refuses exits 78 with the command that commits those files alone. An interrupted editor exits 130 and nothing is committed.
 - Without a terminal and without `-y`, `--flow` or `--answers`, it stops with a usage error that names what works there: `-y`, any `--flow` but `manual`, and `--answers FILE`.
 
 ## `dota install`

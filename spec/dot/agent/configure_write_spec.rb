@@ -12,7 +12,7 @@ RSpec.describe Dot::Agent::Configure, ".write" do
   include EditorScripts
 
   subject(:write) do
-    described_class.write(paths:, reporter: Dot::Agent::Reporter.new(err: stderr, color: false), prompt:, flow:, answers:, yes:, with:, env:)
+    described_class.write(paths:, reporter: Dot::Agent::Reporter.new(err: stderr, color: false), prompt:, flow:, answers:, yes:, with:, env:, context:)
   end
 
   let(:root) { Dir.mktmpdir("configure-walk-") }
@@ -22,6 +22,7 @@ RSpec.describe Dot::Agent::Configure, ".write" do
   let(:stderr) { StringIO.new }
   let(:flow) { "manual" }
   let(:answers) { nil }
+  let(:context) { false }
   let(:yes) { false }
   let(:with) { "vim" }
   let(:more) { false }
@@ -102,6 +103,25 @@ RSpec.describe Dot::Agent::Configure, ".write" do
     it("asks nothing") { expect(prompt).not_to have_received(:select) }
     it("opens the editor without asking") { expect(arguments_of("vim")).to eq([paths.config_file]) }
     it { expect(prompt).not_to have_received(:yes?) }
+  end
+
+  describe "the context files, after the configuration" do
+    let(:context) { true }
+
+    before { write }
+
+    it("are the last thing the editor opens") { expect(arguments_of("vim")).to eq([File.join(paths.profile, "context", "how-i-like-to-work.md")]) }
+    it { expect(File).to exist(paths.config_file) }
+  end
+
+  describe "the context files with no editor to open" do
+    let(:context) { true }
+    let(:with) { nil }
+
+    before { write }
+
+    it { expect(stderr.string).to include("set $VISUAL or $EDITOR", "your configuration is written") }
+    it { expect(Dir.glob(File.join(paths.profile, "context", "*"))).to be_empty }
   end
 
   describe "-y at a terminal with no editor to open" do

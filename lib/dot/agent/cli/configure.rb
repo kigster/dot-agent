@@ -7,7 +7,8 @@ module Dot
     module CLI
       # Writes the profile's configuration from one the gem ships, asking
       # which, and for a manual selection about each block; or, with --edit, opens it in an editor and
-      # validates it. Never commits.
+      # validates it. Then opens the context files, and commits only those
+      # the person wrote in.
       class Configure < Command
         desc "Write the profile's configuration from one the gem ships, or block by block; --edit opens it in your editor instead"
 
@@ -21,6 +22,8 @@ module Dot
         option :edit, type: :boolean, default: false, desc: "Ask nothing: open the configuration in the editor, then validate it"
         option :with, type: :string, desc: "Editor to use: #{Dot::Agent::Configure.editor_names.join(", ")}; " \
                                            "default $VISUAL, then $EDITOR"
+        option :context, type: :boolean, desc: "Open your context files in the editor afterwards, and commit the ones you write in " \
+                                               "(asked at a terminal; -y opens them)"
         option :dry_run, type: :boolean, default: false, aliases: ["-n"],
                          desc: "Ask and check, then print the configuration; write nothing. With --edit, print the editor command"
 
@@ -38,7 +41,7 @@ module Dot
 
           sources.profile!
           Dot::Agent::Configure.write(paths:, reporter:, prompt:, installer_check: check,
-                                      **options.slice(:flow, :answers, :yes, :with, :dry_run))
+                                      **options.slice(:flow, :answers, :yes, :with, :dry_run, :context))
         end
 
         private
@@ -51,6 +54,7 @@ module Dot
         # @raise [UsageError] when --edit is combined with a flag of the walk
         def edit(paths:, sources:, check:, **options)
           walk = options.values_at(:flow, :answers).any? || options[:yes]
+          raise UsageError, "--edit opens the configuration alone; drop --context, or drop --edit" if options[:context]
           raise UsageError, "--edit asks nothing; drop --flow, --answers and -y, or drop --edit" if walk
 
           sources.ready!
