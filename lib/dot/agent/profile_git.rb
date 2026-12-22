@@ -24,6 +24,9 @@ module Dot
       # @return [Array<String>] the arguments of a `git merge` that only fast-forwards, and replaces no ignored file
       FAST_FORWARD = %w[--ff-only --no-overwrite-ignore FETCH_HEAD].freeze
 
+      # @return [Hash{String => String}] the ref git keeps while something is unfinished => what it is
+      UNFINISHED = { "MERGE_HEAD" => "merge", "CHERRY_PICK_HEAD" => "cherry-pick" }.freeze
+
       # @return [String] how `git ls-files --stage` starts the line of a link to another repository
       GITLINK = "160000 "
 
@@ -54,6 +57,10 @@ module Dot
       # @return [Boolean] whether the working tree differs from the last commit
       # @raise [ConfigError] when git cannot tell
       def changed? = changes.any?
+
+      # @param path [String] relative to the profile
+      # @return [Boolean] whether `.gitignore` keeps it out of git
+      def ignored?(path) = git("check-ignore", "--quiet", "--", path).last.success?
 
       # @return [Boolean] whether `origin` is set
       def origin? = git("remote", "get-url", "origin").last.success?
@@ -91,10 +98,11 @@ module Dot
       # @param message [String]
       # @param only [Array<String>] files relative to the profile; everything when empty
       # @return [void]
-      # @raise [ConfigError] when the profile is not {#committable!}, or git cannot stage or commit
+      # @raise [ConfigError] when the profile is not {#committable!}, when `only` is given during an
+      #   unfinished merge or cherry-pick, or when git cannot stage or commit
       def commit(message: MESSAGE, only: [])
-        only.empty? ? committable! : refuse_conflicts!
         retry_with = command(:commit, message:, only:)
+        only.empty? ? committable! : narrowable!(retry_with)
         add, narrowed = pathspecs(only)
         expect!(git("add", *add), "commit", retry_with:)
         expect!(git("-c", "user.useConfigOnly=true", "commit", "--quiet", "-m", message, *narrowed), "commit", retry_with:)
@@ -192,6 +200,21 @@ module Dot
 
       # @return [String] the command that puts local commits on top of `origin`'s
       def reconcile = "git -C #{directory.shellescape} pull --rebase origin #{branch.shellescape}"
+
+      # Refuses what git would refuse only after the files were staged: a
+      # commit of some files while a merge or a cherry-pick (a rebase stops as
+      # one) waits to be committed whole.
+      #
+      # @param retry_with [String] the command to run once that is finished
+      # @return [void]
+      # @raise [ConfigError] naming what is unfinished
+      def narrowable!(retry_with)
+        refuse_conflicts!
+        unfinished = UNFINISHED.find { |ref, _| git("rev-parse", "--verify", "--quiet", ref).last.success? }
+        return unless unfinished
+
+        raise ConfigError, "your profile has an unfinished #{unfinished.last}; finish it first, then run: #{retry_with}"
+      end
 
       # @return [void]
       # @raise [ConfigError] when the index holds unmerged paths

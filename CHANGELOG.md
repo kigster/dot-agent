@@ -6,6 +6,8 @@
 - No git that `dota` starts follows `GIT_DIR` or the other variables that tie git to one repository, so a run from a git hook or alias works on the profile and its sources only.
 - `dota configure` first asks which configuration to start from: Ruby, Python, JS/TS, Claude Code, Codex, Gemini Neon, Minimal, Complete, or Select manually. `--flow` takes the same choice without a terminal. **Breaking:** `--flow custom` is now `--flow manual`, and `dota configure` no longer starts with the questions about each block.
 - `dota configure` then opens your context files (`context/*.md`) one by one in your editor and commits the ones you write in, and nothing else. `--no-context` skips this; without a terminal it is skipped.
+- `dota configure` makes the usual desktop editors wait (`EDITOR=code` runs `code --wait`), and says what to do when an editor returns at once anyway.
+- `dota configure` keeps the coding agents chosen last time when nobody is asked.
 - `dota configure` can install Google's Antigravity CLI (`agy`).
 - `dota install` and `dota refresh` no longer pull the repository around a source checkout whose `.git` is damaged, such as a home directory kept in git; `dota install --refetch` clones the source again.
 - `dota --help` groups the commands under headings.

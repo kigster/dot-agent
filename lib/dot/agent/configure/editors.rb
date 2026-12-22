@@ -19,7 +19,25 @@ module Dot
                      install_hint: "In the IDE, choose Tools > Create Command-line Launcher")
         ].freeze
 
+        # @return [Hash{Array<String> => Array<String>}] programs that open their own window and return
+        #   at once => the flags that make them wait, the one to add first
+        WAITING = {
+          %w[code code-insiders codium cursor windsurf zed subl mate bbedit rubymine idea webstorm pycharm] => %w[--wait -w],
+          %w[gvim mvim] => %w[-f --nofork]
+        }.freeze
+
         module_function
+
+        # The flag `$VISUAL` or `$EDITOR` leaves out: dota acts on what was
+        # saved once the editor ends, so an editor that returns at once has to
+        # be told to wait.
+        #
+        # @param words [Array<String>] the program as typed, and its arguments
+        # @return [Array<String>] the flag to put after the program; empty when it waits, or is not known
+        def waiting(words)
+          flags = WAITING.find { |programs, _| programs.include?(File.basename(words.first)) }&.last || []
+          words.intersect?(flags) ? [] : flags.first(1)
+        end
 
         # @return [Array<String>] the valid `--with` values
         def names = ALL.map(&:name)

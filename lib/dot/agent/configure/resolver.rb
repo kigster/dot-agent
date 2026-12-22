@@ -42,7 +42,8 @@ module Dot
         end
 
         # $VISUAL first, then $EDITOR. A value such as `code --wait` is split
-        # into words and run without a shell.
+        # into words and run without a shell, with its flag to wait added when
+        # it needs one ({Editors.waiting}).
         #
         # @param file [String]
         # @return [Invocation]
@@ -52,7 +53,8 @@ module Dot
           found = locator.find(words.first) ||
                   raise(UsageError, "$#{variable} names #{words.first.inspect}, which is not an executable on PATH")
 
-          Invocation.new(argv: [found, *words.drop(1), file], typed: [*words, file])
+          arguments = [*Editors.waiting(words), *words.drop(1), file]
+          Invocation.new(argv: [found, *arguments], typed: [words.first, *arguments])
         rescue ArgumentError => e
           raise UsageError, "cannot read $#{variable}: #{e.message}"
         end

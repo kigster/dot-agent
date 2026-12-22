@@ -14,7 +14,9 @@ sources:
     bundled: true
     include_skills: /\A(ruby-conventions|ruby-rspec-conventions|ruby-cli-tools|rails-credentials-structure)\z/
 
-  # Active Record: models, queries, migrations. https://github.com/hoblin/claude-ruby-marketplace
+  # Active Record: models, queries, migrations. A third party's repository
+  # (MIT), not a vendor's, and every refresh takes its latest version.
+  # https://github.com/hoblin/claude-ruby-marketplace
   - name: ruby-marketplace
     type: skills
     repo: https://github.com/hoblin/claude-ruby-marketplace

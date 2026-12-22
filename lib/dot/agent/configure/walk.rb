@@ -112,9 +112,11 @@ module Dot
         # @raise [ConfigError, UsageError]
         def collect(flow:, given:, yes:)
           parsed = Answers.parse(given, blocks:, agents: topics.agent_names)
+          as_shipped = shipped?(flow:, given:, yes:)
           flow ||= parsed.flow || unnamed_flow(given:, yes:)
           return start_from(flow, given: parsed, yes:) if starting.include?(flow)
 
+          parsed = parsed.with(agents: chosen_agents(yes:)) if flow == "curated" && parsed.agents.nil? && !as_shipped
           questionnaire.call(flow:, given: parsed, saved:, yes:)
         end
 
@@ -142,8 +144,19 @@ module Dot
           end
 
           agents = given.agents || starting.call(flow).fetch("agents").map { it.fetch("name") }
-          agents = questionnaire.agents(saved:) if given.agents.nil? && agents.empty? && prompt && !yes
+          agents = chosen_agents(yes:) if given.agents.nil? && agents.empty?
           Answers.new(flow:, choices: {}, agents:)
+        end
+
+        # The agents of a configuration that names none: the person's answer,
+        # or, when nobody is asked, the ones the last run was given.
+        #
+        # @param yes [Boolean]
+        # @return [Array<String>]
+        def chosen_agents(yes:)
+          return questionnaire.agents(saved:) if prompt && !yes
+
+          saved.agents.to_a.tap { reporter.note("keeping the coding agents you chose before: #{it.join(", ")}") if it.any? }
         end
 
         # @return [Answers] what the last run saved; nothing when there is no file or it no longer fits

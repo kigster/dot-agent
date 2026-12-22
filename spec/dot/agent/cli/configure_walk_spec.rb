@@ -148,6 +148,30 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
     it("takes nothing it shipped itself for something added by hand") { expect(command.stderr).not_to include("sections the shipped one does not") }
   end
 
+  %w[ruby curated].each do |name|
+    describe "--flow #{name} after a run that chose agents" do
+      let(:flags) { "--flow #{name}" }
+      let(:prepare) { File.write(File.join(profile, ".dota.customizations.yml"), "flow: manual\nagents: [codex]\n") }
+
+      it("keeps them") { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[codex]) }
+      it { expect(saved).to include("agents" => %w[codex]) }
+      it { expect(command.stderr).to include("keeping the coding agents you chose before: codex") }
+
+      describe "with -y" do
+        let(:flags) { "--flow #{name} -y" }
+
+        it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[codex]) }
+      end
+
+      describe "with an answers file that names none" do
+        let(:flags) { "--flow #{name} --answers #{expand_path("answers.yml")}" }
+        let(:answers) { "agents: []\n" }
+
+        it { expect(configuration.fetch("agents")).to eq([]) }
+      end
+    end
+  end
+
   describe "--flow ruby -n" do
     let(:flags) { "--flow ruby -n" }
 
