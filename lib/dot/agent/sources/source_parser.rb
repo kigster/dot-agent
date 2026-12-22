@@ -32,7 +32,7 @@ module Dot
           Source.new(name:, type:, local: hash["local"], bundled: hash["bundled"], repo: origin(hash, name, type), path: hash["path"],
                      install: command_for(hash, name, type), adopt: adoption(hash["adopt"], name, type),
                      skill_filters: rules(hash, name, "skills"), plugin_filters: plugins,
-                     agents: targeting[:include], exclude_agents: targeting[:exclude])
+                     agents: targeting[:include], exclude_agents: targeting[:exclude], clock: FilterClock.new)
         end
 
         # @param hash [Hash]

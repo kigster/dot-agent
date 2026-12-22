@@ -72,13 +72,14 @@ module Dot
 
         # Moves a complete fetch into place. The checkout it replaces is moved
         # aside first and removed only once the new one is there; if the move
-        # fails, the old one goes back.
+        # fails, the old one goes back, and if the run is killed in between,
+        # the next one puts it back.
         #
         # @param candidate [String] the finished fetch, in scratch
         # @param dest [String] the source's directory in staging
         # @return [void]
         def publish(candidate, dest)
-          aside = BackupName.free(dest) if File.exist?(dest)
+          aside = Leftovers.aside(SafePath.scratch_beside(dest)) if File.exist?(dest)
           File.rename(dest, aside) if aside
           File.rename(candidate, dest)
           FileUtils.rm_rf(aside) if aside
@@ -138,7 +139,7 @@ module Dot
         # Takes argv after `git` as its positional arguments.
         #
         # @param source [Source] named in the failure message, its address masked
-        # @param verb [String] "pull" or "clone", for the failure message
+        # @param verb [String] "pull", "clone" or "init", for the failure message
         # @return [Boolean]
         def git_succeeds?(*, source:, verb:)
           _out, err, status = runner.capture("git", *)
@@ -146,6 +147,9 @@ module Dot
 
           said = Agent::Checkout.redact(err.lines.first.to_s.strip, address: source.repo)
           reporter.bad("#{source.name}: git #{verb} failed: #{said}")
+          false
+        rescue Errno::ENOENT
+          reporter.bad("#{source.name}: git is not on PATH")
           false
         end
 
@@ -173,14 +177,6 @@ module Dot
             return true
           end
 
-          unless executables
-            # False, so the source is not counted as reconciled and keeps
-            # whatever links it has: not running a command is not an
-            # instruction to uninstall.
-            reporter.note("#{source.name}: --no-executables, not running: #{source.install}")
-            return false
-          end
-
           reporter.note("#{source.name}: $ #{source.install}")
           return true if dry_run
 
@@ -194,7 +190,8 @@ module Dot
         def execute(checkout)
           source = checkout.source
           argv = source.argv
-          contain(checkout.dir)
+          return false unless contained?(checkout)
+
           stdout, stderr, status = runner.capture(*argv, chdir: checkout.dir)
           return true if status.success?
 
@@ -209,13 +206,13 @@ module Dot
         # up for a .git, and from inside staging the first one it meets may be
         # whatever repository the work directory sits in. Making the staging
         # directory a repository of its own stops the walk where the
-        # containment does.
+        # containment does. When git cannot do that, the command does not run.
         #
-        # @param dir [String]
-        # @return [void]
-        def contain(dir)
-          FileUtils.mkdir_p(dir)
-          runner.capture("git", "init", "-q", dir) unless File.directory?(File.join(dir, ".git"))
+        # @param checkout [Checkout]
+        # @return [Boolean]
+        def contained?(checkout)
+          FileUtils.mkdir_p(checkout.dir)
+          checkout.repo? || git_succeeds?("init", "-q", checkout.dir, source: checkout.source, verb: "init")
         end
 
         # The last thing a failed command said, whichever stream it said it on.

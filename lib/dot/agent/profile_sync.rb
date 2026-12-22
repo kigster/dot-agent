@@ -89,7 +89,7 @@ module Dot
         git.push
         reporter.ok("pushed your profile to origin (#{git.destination})")
       rescue ConfigError => e
-        raise ConfigError, "the install finished, but #{e.message}"
+        raise ConfigError, "your files are installed, but #{e.message}"
       end
 
       # @param steps [Array<Symbol>]

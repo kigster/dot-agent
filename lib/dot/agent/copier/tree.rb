@@ -29,7 +29,7 @@ module Dot
           FileUtils.mkdir_p(File.dirname(to))
           scratch = SafePath.scratch_beside(to)
           copy_resolved(from, scratch)
-          replaced = "#{scratch}-replaced"
+          replaced = Leftovers.aside(scratch)
           File.rename(to, replaced) if File.exist?(to) || File.symlink?(to)
           File.rename(scratch, to)
           scratch = nil

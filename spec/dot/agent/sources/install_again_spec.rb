@@ -130,7 +130,9 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
     describe "and somebody put a plugin of their own there" do
       let(:meanwhile) { forget("plugins/one") }
 
-      it("does not install skills from it") { expect(output.scan("skills/one-skill <- market").size).to eq(1) }
+      it("installs the skills of the source, not of theirs") do
+        expect(File.readlink(File.join(paths.skills, "one-skill"))).to eq(File.join(paths.staging, "market", "plugins", "one", "skills", "one-skill"))
+      end
     end
 
     describe "and its source leaves the configuration" do
@@ -170,6 +172,66 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
       it("says how to get dota's copy") do
         expect(output).to include("one already exists and was not put there by dota; left alone. " \
                                   "To install dota's, move #{File.join(paths.plugins, "one")} aside and run it again")
+      end
+
+      it("brings its skills back all the same") { expect(installed_skills).to eq(all_skills) }
+    end
+  end
+
+  describe "when the record lost a plugin whose source is gone from the configuration" do
+    before do
+      sources.install
+      forget("plugins/one", "skills/one-skill")
+      write_yaml(local_config, { "sources" => [source] })
+      sources.install
+    end
+
+    it { expect(output).to include("plugins/one comes from no source, and dota has no record of making it; left alone. Delete #{File.join(paths.plugins, "one")}") }
+    it { expect(installed_plugins).to eq(%w[one]) }
+    it { expect(output).not_to include("skills/alpha comes from no source") }
+  end
+
+  # Its files match the source, so only `.git` says that it is not dota's.
+  describe "when a plugin's place holds a repository with work nobody pushed" do
+    let(:plugin) { File.join(paths.plugins, "whole") }
+    let(:whole) { upstream(%w[inner], name: "whole") }
+    let(:source) { { "name" => "whole", "type" => "plugin", "repo" => whole } }
+    let(:branches) { git(plugin, "branch", "--list", "mine") }
+
+    # @return [void]
+    def commit_elsewhere
+      git(plugin, "checkout", "-q", "-b", "mine")
+      File.write(File.join(plugin, "work.md"), "mine")
+      HermeticGit.commit_all(plugin)
+      git(plugin, "checkout", "-q", "-")
+    end
+
+    describe "which is a clone of their own" do
+      before do
+        FileUtils.mkdir_p(paths.plugins)
+        git(tmp, "clone", "-q", whole, plugin)
+        commit_elsewhere
+        sources.install
+      end
+
+      it("keeps the work") { expect(branches).to include("mine") }
+      it { expect(output).to include("whole already exists and was not put there by dota") }
+    end
+
+    { "intact" => [[], "already exists and was changed after dota installed it"],
+      "lost" => [["plugins/whole"], "already exists and was not put there by dota"] }.each do |record, (lost, reason)|
+      describe "which they made in dota's copy, with the record #{record}" do
+        before do
+          sources.install
+          git(plugin, "init", "-q")
+          HermeticGit.commit_all(plugin)
+          commit_elsewhere
+          forget(*lost)
+          sources.install
+        end
+
+        it("keeps the work") { expect(branches).to include("mine") }
+        it { expect(output).to include("whole #{reason}") }
       end
     end
   end
@@ -214,6 +276,18 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
       it { expect(installed_plugins).to eq(%w[one]) }
       it { expect(output).not_to match(/already exists|no longer installed/) }
     end
+  end
+
+  # Killed after the copy or the link was made, and before the record was written.
+  describe "when what was placed was never recorded" do
+    before do
+      sources.install
+      File.write(manifest_file, JSON.generate(JSON.parse(File.read(manifest_file)).slice("checkouts")))
+      sources.install
+    end
+
+    it { expect(output).not_to include("already exists") }
+    it("records it now") { expect(JSON.parse(File.read(manifest_file))["paths"].size).to eq(4) }
   end
 
   describe "when a clone failed, and somebody then put a directory where it would go" do

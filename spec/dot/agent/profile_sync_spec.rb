@@ -217,6 +217,6 @@ RSpec.describe Dot::Agent::ProfileSync do
     let(:yes) { true }
     let(:git_extra_config) { "[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /usr/bin/false\n" }
 
-    it { expect { sync }.to raise_error(Dot::Agent::ConfigError, /the install finished, but git could not commit your profile/) }
+    it { expect { sync }.to raise_error(Dot::Agent::ConfigError, /your files are installed, but git could not commit your profile/) }
   end
 end

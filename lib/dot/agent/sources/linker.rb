@@ -52,15 +52,21 @@ module Dot
         # @param source [String] the bundle to copy
         # @param dest [String]
         # @param owner [String]
-        # @yield writes the copy; not called under a dry run
+        # @yield writes the copy; not called under a dry run, or when it is there already
         # @return [String, nil] the destination when the claim held, nil when it did not
         def claim(source, dest, owner:)
           return refuse(dest) unless claimable?(dest) || copy_of?(dest, source)
           return taken(dest, owner) if installed?(dest)
 
           installed[dest] = owner
-          yield unless dry_run
-          manifest.record(dest, owner) unless dry_run
+          return dest if dry_run
+
+          wanted = SafePath.content_fingerprint(source)
+          unless SafePath.fingerprint(dest) == wanted
+            manifest.intend(dest, owner, wanted)
+            yield
+          end
+          manifest.record(dest, owner)
           dest
         end
 
@@ -73,7 +79,11 @@ module Dot
         #
         # @param dest [String]
         # @return [Boolean]
-        def wanted?(dest) = installed?(dest) || refused.include?(dest)
+        def wanted?(dest) = installed?(dest) || refused?(dest)
+
+        # @param dest [String]
+        # @return [Boolean] whether this run left alone what stands there
+        def refused?(dest) = refused.include?(dest)
 
         # Whether this run left alone a copy it once made for owner, because
         # somebody edited it since. It is still that owner's bundle.
@@ -81,7 +91,7 @@ module Dot
         # @param dest [String]
         # @param owner [String]
         # @return [Boolean]
-        def edited?(dest, owner) = refused.include?(dest) && manifest.owner(dest) == owner
+        def edited?(dest, owner) = refused?(dest) && manifest.owner(dest) == owner
 
         private
 
@@ -131,7 +141,10 @@ module Dot
         # @return [Boolean]
         def leads_to?(dest, source) = File.symlink?(dest) && File.readlink(dest) == source
 
-        # The same for a bundle: exactly the copy this run would make.
+        # The same for a bundle: exactly the copy this run would make, or the
+        # one an earlier version made, with its links as they were. A
+        # `.git` counts: with one, the same files may be somebody's own clone,
+        # with work in it that is nowhere else.
         #
         # @param dest [String]
         # @param source [String]
@@ -210,9 +223,12 @@ module Dot
           unless already_right
             # Only ever something {#claimable?} admitted: a link or a copy
             # this installer made and nobody has touched since.
-            FileUtils.rm_rf(dest) if File.exist?(dest) || File.symlink?(dest)
+            # The new link is renamed over the old one, so there is always one.
+            FileUtils.rm_rf(dest) if File.exist?(dest) && !File.symlink?(dest)
             FileUtils.mkdir_p(File.dirname(dest))
-            FileUtils.ln_s(source, dest)
+            scratch = SafePath.scratch_beside(dest)
+            File.symlink(source, scratch)
+            File.rename(scratch, dest)
           end
           manifest.record(dest, owner)
         end

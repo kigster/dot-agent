@@ -18,7 +18,11 @@ RSpec.describe Dot::Agent::Sources::Linker do
   let(:labels) { Dot::Agent::Sources::Labels.new(work: tmp, home: tmp) }
   let(:output) { err.string }
 
-  before { FileUtils.mkdir_p(plugins) }
+  before do
+    FileUtils.mkdir_p([plugins, File.join(tmp, "bundle")])
+    File.write(File.join(tmp, "bundle", "plugin.json"), "{}")
+  end
+
   after { FileUtils.rm_rf(tmp) }
 
   # @param owner [String]

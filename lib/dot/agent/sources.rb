@@ -58,6 +58,7 @@ module Dot
         @reporter = reporter
         @runner = runner
         @file = ConfigurationFile.new(paths:, reporter:, runner:)
+        @shortfall = Shortfall.new
       end
 
       # Installs the agents and executables that are missing, then clones or
@@ -72,8 +73,38 @@ module Dot
       #   says something the installer will not guess past
       def install(dry_run: false, refetch: false, executables: true)
         configuration = file.load
-        Installation.new(paths: resolved, reporter:, runner:, configuration:, dry_run:, refetch:, executables:).call
+        Installation.new(paths: resolved, reporter:, runner:, configuration:, dry_run:, refetch:, executables:, shortfall:).call
         :installed
+      end
+
+      # Runs the steps that follow, the copy and the links, and fails at the
+      # end when the run could not do all it was asked for. A step that raises
+      # does not hide that: the error then names both.
+      #
+      # @param run [String] "install" or "refresh", for the message
+      # @yield the steps that follow; none when no block is given
+      # @return [void]
+      # @raise [Incomplete] when an installer or a source failed
+      # @raise [Error] what a step raised, when nothing else had failed
+      def complete!(run)
+        yield if block_given?
+        raise Incomplete, incomplete(run) unless shortfall.empty?
+      rescue Incomplete
+        raise
+      rescue Error => e
+        raise if shortfall.empty?
+
+        raise Incomplete, "#{incomplete(run)}\n#{e.message}"
+      end
+
+      # What the last run still counts as installed and could not put in the
+      # work directory: its source failed while the copy was missing. The copy
+      # in ~/.agents is then the only one, and stays.
+      #
+      # @return [Array<String>] such as "plugins/tidy"
+      def held
+        missing = Manifest.load(File.join(resolved.staging, "manifest.json")).paths.keys.reject { File.exist?(it) || File.symlink?(it) }
+        missing.map { File.join(File.basename(File.dirname(it)), File.basename(it)) }
       end
 
       # `git pull` every source and relink, running no agent, executable or
@@ -152,6 +183,10 @@ module Dot
 
       private
 
+      # @param run [String]
+      # @return [String]
+      def incomplete(run) = "the #{run} is incomplete: #{shortfall}. See the ✗ lines above, then run it again"
+
       # @return [Paths]
       attr_reader :paths
 
@@ -163,6 +198,9 @@ module Dot
 
       # @return [ConfigurationFile]
       attr_reader :file
+
+      # @return [Shortfall] what this object's runs could not do
+      attr_reader :shortfall
 
       # The manifest records absolute paths, and the work directory is often
       # reachable by more than one of them (a symlinked home, macOS's /var).

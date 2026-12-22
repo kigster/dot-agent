@@ -46,6 +46,19 @@ module Dot
           stale.each { |dest, owner| drop(dest, owner) }
         end
 
+        # Names what is in dirs and nobody accounts for: dropped sources of a
+        # run that lost its record, or something put there by hand. It is
+        # copied to ~/.agents with the rest, so it should not go unsaid.
+        #
+        # @param dirs [Array<String>] skills/ and plugins/
+        # @return [void]
+        def mention_strays(dirs)
+          found = dirs.select { File.directory?(it) }.flat_map { |dir| Dir.children(dir).sort.reject { it.start_with?(".") }.map { File.join(dir, it) } }
+          found.reject { linker.manifest.owner(it) || linker.wanted?(it) }.each do |path|
+            reporter.warn("#{labels.short(path)} comes from no source, and dota has no record of making it; left alone. Delete #{path} if you do not want it")
+          end
+        end
+
         private
 
         # @return [Linker]
@@ -81,11 +94,22 @@ module Dot
             # installer made and no longer makes is removed rather than left to
             # sit there unexplained.
             reporter.note("#{short}: dropped by #{owner}")
-            FileUtils.rm_rf(dest) unless dry_run
+            erase(dest) unless dry_run
           elsif File.exist?(dest)
             reporter.warn("#{short} is no longer installed by #{owner} but is not a symlink; left alone")
           end
           linker.manifest.forget(dest) unless dry_run
+        end
+
+        # Renamed before it is deleted, so that a run killed in the middle
+        # leaves nothing that passes for a copy somebody edited.
+        #
+        # @param dest [String]
+        # @return [void]
+        def erase(dest)
+          doomed = SafePath.scratch_beside(dest)
+          File.rename(dest, doomed)
+          FileUtils.rm_rf(doomed)
         end
       end
     end

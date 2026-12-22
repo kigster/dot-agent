@@ -13,14 +13,18 @@ module Dot
 
         # @param dry_run [Boolean]
         # @return [void]
+        # @raise [Sources::Incomplete] at the end, when a source failed
         def call(dry_run:, profile: nil, **)
           paths = paths(profile:)
-          Sources.new(paths:, reporter:).refresh(dry_run:)
+          sources = Sources.new(paths:, reporter:)
+          sources.refresh(dry_run:)
 
           # The copy step updates every item it copied and nobody edited since,
           # so a pulled skill reaches ~/.agents; anything else there stays.
-          Copier.new(paths:, reporter:, dry_run:, selection: Selection.only(:skills, :plugins)).call
-          Linker.new(paths:, reporter:, dry_run:, selection: link_selection(paths)).call
+          sources.complete!("refresh") do
+            Copier.new(paths:, reporter:, dry_run:, selection: Selection.only(:skills, :plugins), held: sources.held).call
+            Linker.new(paths:, reporter:, dry_run:, selection: link_selection(paths)).call
+          end
         end
 
         private

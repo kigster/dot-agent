@@ -10,7 +10,11 @@ module Dot
       def initialize(err: $stderr, color: err.tty? && !ENV.key?("NO_COLOR"))
         @err = err
         @color = color
+        @failures = 0
       end
+
+      # @return [Integer] how many ✗ lines were printed. In an install or a refresh each one fails the run
+      attr_reader :failures
 
       # @param msg [String]
       # @return [void]
@@ -30,7 +34,10 @@ module Dot
 
       # @param msg [String] something that failed
       # @return [void]
-      def bad(msg) = say("  #{paint("✗", 31)} #{msg}")
+      def bad(msg)
+        @failures += 1
+        say("  #{paint("✗", 31)} #{msg}")
+      end
 
       # @param text [String]
       # @param code [Integer] the ANSI SGR code

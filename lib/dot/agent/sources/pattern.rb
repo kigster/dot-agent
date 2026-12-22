@@ -15,6 +15,9 @@ module Dot
         # @return [Hash{String => Integer}] the flags a slashed value may carry
         FLAGS = { "i" => Regexp::IGNORECASE, "m" => Regexp::MULTILINE, "x" => Regexp::EXTENDED }.freeze
 
+        # @return [Float] seconds one match may take: a pattern such as /\A(a+)+\1\z/ could otherwise run for years
+        TIMEOUT = 1.0
+
         module_function
 
         # @param value [String, nil] the raw YAML value
@@ -28,7 +31,7 @@ module Dot
 
           match = SLASHED.match(value)
           options = (match ? match[:flags] : "").chars.sum { FLAGS.fetch(it) }
-          Regexp.new(match ? match[:body] : value, options)
+          Regexp.new(match ? match[:body] : value, options, timeout: TIMEOUT)
         rescue RegexpError => e
           raise ConfigError, "#{name}: #{key} is not a valid regular expression: #{e.message}"
         end

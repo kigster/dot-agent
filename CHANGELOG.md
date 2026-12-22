@@ -16,6 +16,7 @@
 - `dota --help` groups the commands under headings.
 - Add an integration test (`just integration`, and a CI job on Linux and macOS): it takes the built gem through a user's whole life with `dota` in throwaway homes.
 - Add `dota hooks [AGENT...]` and the `hooks:` section of the configuration: declare hooks once, in the format Claude Code and Codex share, and merge them into each agent's own settings, with a backup and a record of what was added. `--typescript` generates plugins that run them in Amp, opencode 2 and Pi. Hook scripts live in the profile's `src/hooks/`.
+- Add the skill `unload-unused`: it switches off every Claude Code plugin and skill that no session transcript records as used, to shorten the context each session starts with. It deletes none of them, backs up `settings.json`, and `--restore-backup` undoes a run.
 - Add `dota concept`, the first command in the help. `dota concept explain` prints what dota is for as coloured text, or opens it in `less` (`--less`), as Markdown (`--markdown`) or as a PDF (`--pdf`). `dota concept show` draws how the commands fit together as boxes and arrows, coloured by what each box is, and `dota concept mermaid` opens the same flowcharts in your browser, drawn by Mermaid.
 - Add `dota local remove` (`r`): remove the files and links `dota` installed on this machine, then the local profile. It lists them and asks first (`-y` skips the question, `-n` only lists), keeps every file you edited or added, and refuses while the profile holds anything its remote does not.
 - Record every file `dota` installs, with its SHA-256, and every link, with its target, in `~/.agents/.dot-agent-installed.csv`. It replaces `~/.agents/.dot-agent-copies.json`, which can be deleted. Nothing is migrated: the next `dota install` records every copy that still matches its source, and reports any other as a conflict.
@@ -32,7 +33,11 @@
 - Fix every install after a `kill -9` refusing with "already there and dota has no record of making it": each checkout is recorded before it is moved into place, and each source as soon as it is placed.
 - Fix Ctrl-Z suspending `dota`, and Ctrl-\\ killing it, when pressed while a question was being drawn. Ctrl-Z now ends the question, and Ctrl-\\ does nothing. Keys pasted behind an answer no longer answer the yes-or-no question after it.
 - Fix `create-worktree` and `setup-worktree` ending with status 141 and no message, on a busy machine or with a long list of worktrees. A worktree could be left without its `.env` and keys.
-- Add the skill `unload-unused`: it switches off every Claude Code plugin and skill that no session transcript records as used, to shorten the context each session starts with. It deletes none of them, backs up `settings.json`, and `--restore-backup` undoes a run.
+- `dota install` and `dota refresh` exit 1 when an installer or a source failed, after installing everything else, and name what failed. They used to exit 0. Every `✗` line fails the run, with `-n` too.
+- Fix source fetching: a command source does not run when `git init` fails, a missing git fails each source instead of the whole run, a filter that takes over a second fails its source instead of hanging, and a plugin's symlinks are installed as the files they lead to. `.git` is no longer copied into `plugins/`.
+- A run killed at any step of placing a source leaves the old plugin or the new one, whole, and the next run finishes the work. That holds for `~/.agents` too.
+- What is in the work directory and comes from no source is named on every run, and a plugin that dota cannot replace no longer keeps its skills away.
+- Fix every agent and executable with `exists: command -v NAME` reading as missing on Linux, so each `dota install` ran its installer again: `exists:`, `installer:` and `update:` now always run through `/bin/sh`.
 
 ## [1.0.1] - 2026-12-20
 
