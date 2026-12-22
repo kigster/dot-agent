@@ -14,6 +14,9 @@ module Dot
       # @return [Array<String>] the keys that end the input: Ctrl-D and Ctrl-Z
       ENDINGS = ["\x04", "\x1A"].freeze
 
+      # @return [Integer] bytes dropped at a time
+      PASTE = 4096
+
       # @return [String] the character typed
       # @raise [EOFError] when the input ends
       def getc(...)
@@ -35,12 +38,27 @@ module Dot
       # @raise [EOFError] when the terminal is closed
       def noecho(...) = closing { __getobj__.noecho(...) }
 
-      # Drops the keys pressed and not read yet.
+      # Keeps the terminal in raw mode, where every key is a character for the
+      # question, for as long as the block runs. tty-prompt enters it for one
+      # key at a time, and a Ctrl-Z in between would suspend dota.
+      #
+      # @yield asks a question
+      # @return [Object] what the block returns
+      # @raise [EOFError] when the terminal is closed
+      def hold(&) = tty? ? raw(&) : yield
+
+      # Drops the keys pressed and not used yet: those the terminal holds, and
+      # those Ruby read along with an earlier answer, as it does with a paste.
       #
       # @return [void]
       # @raise [EOFError] when the terminal is closed
       def discard_typed
-        closing { __getobj__.iflush } if tty?
+        return unless tty?
+
+        closing do
+          __getobj__.iflush
+          __getobj__.readpartial(PASTE) while __getobj__.wait_readable(0)
+        end
       end
 
       private
