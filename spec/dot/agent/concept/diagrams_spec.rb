@@ -25,9 +25,15 @@ RSpec.describe Dot::Agent::Concept::Diagrams do
 
   # A box is only as readable as its label: each must survive whole, on one line.
   ["dota local generate", "dota configure", "dota install", "dota local clone", "dota hooks", "dota refresh",
-   "dota configure --edit", "dota local commit", "dota local push", "dota local remove", "work with your agents",
+   "dota configure --edit", "dota local commit", "dota local push", "dota local pull", "dota local remove",
+   "work with your agents",
    "dota local gather", "dota local purge", "--reset-my-environment", "you stop using dota"].each do |label|
     it("draws a box for #{label}") { expect(drawings).to match(/[│┤] [^│]*#{label}\s+[│├]/) }
+  end
+
+  it("draws a second machine pulling the profile, then installing it, straight down from the repository") do
+    column = diagrams.to_a[1].drawing.lines(chomp: true).map { it[0, 27].to_s.delete("│┌┐└┘├┤─┬▼").strip }.reject(&:empty?)
+    expect(column.last(7)).to eq(["updates", "private GitHub", "repository", "on another machine", "dota local pull", "dota install", "back to work"])
   end
 
   it("draws every box as wide as the others") { expect(drawings.scan(/┌[─┴]+┐/).map(&:length).uniq).to eq([27]) }
@@ -52,7 +58,7 @@ RSpec.describe Dot::Agent::Concept::Diagrams do
   describe "painted" do
     subject(:painted) { diagrams.map { |diagram| diagram.drawing { |text, kind| "<#{kind}>#{text}" } }.join("\n") }
 
-    it { is_expected.to include("<git>│    dota local commit    │", "<note>│  work with your agents  │", "<repository>│    GitHub repository    │") }
+    it { is_expected.to include("<git>│    dota local commit    │", "<git>│     dota local pull     │", "<note>│  work with your agents  │", "<repository>│    GitHub repository    │") }
     it { is_expected.to include("<dota>│    dota local gather    │", "<destructive>│    dota local remove    │", "<destructive>│    dota local purge     │") }
     it("paints the border as well") { is_expected.to start_with("<git>┌─────────────────────────┐") }
   end
