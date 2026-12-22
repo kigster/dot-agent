@@ -38,6 +38,7 @@ module Dot
         reporter.say
         reporter.note("your profile #{changes.any? ? "has changes that are not committed" : "has commits that are not pushed"}")
         show(changes)
+        reporter.note("origin is #{git.destination}") if steps.include?(:push)
         return print_commands(steps) if dry_run || !(yes || prompt)
         return print_commands(steps) unless yes || asked { prompt.yes?(question(steps), default: true) }
 
@@ -86,7 +87,7 @@ module Dot
         return unless steps.include?(:push)
 
         git.push
-        reporter.ok("pushed your profile to origin")
+        reporter.ok("pushed your profile to origin (#{git.destination})")
       rescue ConfigError => e
         raise ConfigError, "the install finished, but #{e.message}"
       end

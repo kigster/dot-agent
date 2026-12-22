@@ -45,7 +45,7 @@ RSpec.describe Dot::Agent::ProfileSync do
     before { sync }
 
     it { expect(log_of(bare)).to eq("Update my dot-agent profile\nStart my dot-agent profile\n") }
-    it { expect(err.string).to include("committed your profile as \"Update my dot-agent profile\"", "pushed your profile to origin") }
+    it { expect(err.string).to include("committed your profile as \"Update my dot-agent profile\"", "origin is #{bare}", "pushed your profile to origin (#{bare})") }
   end
 
   describe "with nobody at a terminal" do

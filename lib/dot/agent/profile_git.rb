@@ -65,6 +65,15 @@ module Dot
       # @return [Boolean] whether `origin` is set
       def origin? = git("remote", "get-url", "origin").last.success?
 
+      # Where a push goes, as git's whole configuration has it, `insteadOf`
+      # and `pushurl` included.
+      #
+      # @return [String] the addresses of `origin`, credentials masked
+      def destination
+        out, = git("remote", "get-url", "--push", "--all", "origin")
+        out.lines(chomp: true).map { Checkout.redact(it) }.join(" and ")
+      end
+
       # @return [Boolean] whether HEAD holds commits its upstream does not, as of the last push
       #   or pull; true when there is no upstream yet, false when there is no commit
       def unpushed?

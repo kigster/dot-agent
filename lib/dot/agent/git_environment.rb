@@ -11,8 +11,10 @@ module Dot
     # the others, but they carry settings: the identity to commit as,
     # `safe.directory`, a credential helper. Containers and CI depend on them,
     # and without them a commit would silently be made as somebody else. They
-    # cannot name another repository: git reads `core.worktree` from the
-    # repository's own configuration only.
+    # cannot move the working tree: git reads `core.worktree` from the
+    # repository's own configuration only. They can change a remote, as
+    # `~/.gitconfig` can: `remote.origin.pushurl` sends a push elsewhere, so
+    # a push says which address it went to.
     module GitEnvironment
       # Every other name `git rev-parse --local-env-vars` prints, in the
       # versions of git still in use; a spec compares the two.
