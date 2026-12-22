@@ -15,10 +15,12 @@ module Dot
 
         # @param directory [String]
         # @param home [String]
-        def initialize(directory:, home:)
+        # @param config_home [String] what $XDG_CONFIG_HOME stands for
+        def initialize(directory:, home:, config_home:)
           @home = home
+          @config_home = config_home
           names = [directory, (File.realpath(directory) if File.directory?(directory) && !File.symlink?(directory))].compact.uniq
-          @inside = /(?<![\w.-])#{Regexp.union(names.map { plain(it) })}(?![\w.-])/
+          @inside = /#{Regexp.union(names.map { plain(it) })}(?![\w.-])/
         end
 
         # @param path [String] a settings file or a plugin
@@ -36,6 +38,9 @@ module Dot
 
         # @return [String]
         attr_reader :home
+
+        # @return [String]
+        attr_reader :config_home
 
         # @return [Regexp] the directory, or something in it, in {#plain} text
         attr_reader :inside
@@ -70,12 +75,14 @@ module Dot
         def inside?(text) = plain(text).match?(inside)
 
         # A path the way a shell takes it, however it was written: quoted,
-        # escaped for the shell, for JSON or for both, or from the home directory.
+        # escaped for the shell, for JSON or for both, or from the home or the
+        # configuration directory. A name too many is better than one too few.
         #
         # @param text [String]
         # @return [String]
         def plain(text)
-          text.delete("\\\\\"'").gsub(%r{(?:\$HOME|\$\{HOME\}|(?<![\w./-])~)(?=/)}) { home }
+          text.gsub(/\\[nrt]/, " ").delete("\\\\\"'").gsub(%r{(?:\$HOME|\$\{HOME\}|~)(?=/)}) { home }
+              .gsub(/\$XDG_CONFIG_HOME\b|\$\{XDG_CONFIG_HOME(?::?-[^}]*)?\}/) { config_home }.squeeze("/")
         end
       end
     end

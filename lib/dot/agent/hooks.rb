@@ -74,7 +74,7 @@ module Dot
       # @raise [ConfigError] when the record cannot be read
       def left_running(directory)
         claims = Record.load(paths.hooks_record).files
-        leftovers = Leftovers.new(directory:, home: paths.home)
+        leftovers = Leftovers.new(directory:, home: paths.home, config_home: paths.config_home)
         (claims.keys | Target.all(paths).values.map(&:path)).flat_map { leftovers.call(it, claims[it]) }
       end
 

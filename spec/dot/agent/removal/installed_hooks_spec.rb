@@ -73,12 +73,13 @@ RSpec.describe Dot::Agent::Removal::InstalledHooks do
   end
 
   describe "what stays and runs something in the profile" do
-    # @param command [String] what the hook in Claude Code's settings becomes
+    # @param command [String] what the hook becomes, in Claude Code's settings and in Pi's plugin
     # @return [void]
     def change_command(command)
       data = json(settings)
       data["hooks"]["PreToolUse"].last["hooks"].first["command"] = command
       write(settings, JSON.generate(data))
+      write(pi_file, File.read(pi_file).sub(JSON.generate(script)) { JSON.generate(command) })
     end
 
     it "is named in an edited plugin, by its line", :aggregate_failures do
@@ -94,12 +95,16 @@ RSpec.describe Dot::Agent::Removal::InstalledHooks do
       expect(err.string).not_to include("kept")
     end
 
-    ["env DEBUG=1 %s", "sh -c 'exec \"%s\"'", "~/.config/dot-agent/profile/src/hooks/guard.sh", "${HOME}/.config/dot-agent/profile/x",
-     "cd $HOME/.config/dot-agent/profile && ./x"].each do |form|
-      it "is named when its command is #{form}" do
-        change_command(format(form.gsub("%s", "%<script>s"), script:))
+    ["env DEBUG=1 PROFILE/x", "sh -c 'exec \"PROFILE/x\"'", "ruby -IPROFILE/lib x", "set -e\nPROFILE/x", "set -e\n~/.config/dot-agent/profile/x",
+     "env\tPROFILE/x", "~/.config//dot-agent/profile/x", "cd $HOME/.config/dot-agent/profile && ./x", "${HOME}/.config/dot-agent/profile/x",
+     "$XDG_CONFIG_HOME/dot-agent/profile/x", "\"${XDG_CONFIG_HOME}\"/dot-agent/profile/x",
+     "${XDG_CONFIG_HOME:-${HOME}/.config}/dot-agent/profile/x"].each do |form|
+      it "is named in a settings file and in a plugin when its command is #{form.inspect}", :aggregate_failures do
+        command = form.sub("PROFILE", paths.profile)
+        change_command(command)
         removal
-        expect(err.string).to include("#{format(form.gsub("%s", "%<script>s"), script:)} kept, but it runs something in the profile")
+        expect(err.string).to match(/settings\.json: PreToolUse\(Bash\) #{Regexp.escape(command.lines.first.chomp)} kept, but it runs something/)
+        expect(err.string).to match(/dota-hooks\.ts: line \d+: "command": #{Regexp.escape(JSON.generate(command))}.* kept, but it runs something/)
       end
     end
 
