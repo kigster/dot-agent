@@ -156,8 +156,8 @@ module Integration
         ["lib/dot/agent/linker/backup.rb", "FileUtils.mv(target, saved)", 'target.include?("/laptop/") ? FileUtils.rm(target) : FileUtils.mv(target, saved)']
       ],
       "the file manifest already lists all of it, and the profile stays clean" => [
-        ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:path))",
-         "Table.generate(profile.include?('/laptop/') ? rows.reverse : rows.sort_by(&:path))"]
+        ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:to_a))",
+         "Table.generate(profile.include?('/laptop/') ? rows.reverse : rows.sort_by(&:to_a))"]
       ],
       "skills, plugins, context and AGENTS.md are the same on both machines" => [
         *%w[/bombe/ /hut-eight/ /context/].map do |part|
@@ -183,9 +183,9 @@ module Integration
         ["lib/dot/agent/cli/install.rb", "following: listing.following,", 'following: paths.home.end_with?("laptop") ? [] : listing.following,']
       ],
       "the profile stays clean" => [
-        ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:path))",
+        ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:to_a))",
          "Table.generate(profile.include?('/laptop/') && File.read(File.join(profile, 'src/skills/enigma/SKILL.md')).include?('Improved') ? " \
-         "rows.reverse : rows.sort_by(&:path))"]
+         "rows.reverse : rows.sort_by(&:to_a))"]
       ]
     },
     "refresh" => {
@@ -229,8 +229,8 @@ module Integration
         ["lib/dot/agent/cli/refresh.rb", "update: true,", "update: !paths.home.end_with?(\"laptop\"),"]
       ],
       "the file manifest already says so, and the profile stays clean" => [
-        ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:path))",
-         "Table.generate(profile.include?('/laptop/') && rows.any? { it.path.include?('/lorenz/') } ? rows.reverse : rows.sort_by(&:path))"]
+        ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:to_a))",
+         "Table.generate(profile.include?('/laptop/') && rows.any? { it.path.include?('/lorenz/') } ? rows.reverse : rows.sort_by(&:to_a))"]
       ]
     },
     "concept" => {

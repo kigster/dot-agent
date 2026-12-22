@@ -393,7 +393,7 @@ Every file it copies and every link it makes is recorded in `~/.agents/.dot-agen
 
 Machines may differ, in the version of the gem for one. So each changes only the rows of what it installed or updated in that run. Files the profile's git ignores are not listed.
 
-Two machines may both change it. The profile's `.gitattributes` gives it git's `union` merge, which keeps the lines of both, and the next `install` writes one row per file again.
+Two machines may both change it. The profile's `.gitattributes` gives it git's `union` merge, which keeps the lines of both, and the next `install` that reads the source writes one row per file again.
 
 Add `~/.agents/bin` to your `PATH`; `install` reminds you when it is missing. It holds:
 

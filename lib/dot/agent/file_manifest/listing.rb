@@ -50,7 +50,7 @@ module Dot
           covered = entries.map(&:label)
           @ignored = Ignored.new(paths:, assembly:).in(entries)
           others = manifest.rows.reject { covered.include?(it.label) }
-          rows = entries.flat_map { present(it, outcomes) + absent(it, outcomes) } + one_per_path(others)
+          rows = entries.flat_map { present(it, outcomes) + absent(it, outcomes) } + others
           Report.new(manifest:, paths:, assembly:, reporter:, ignored:).call(rows, outcomes)
           write(rows)
         end
@@ -108,11 +108,12 @@ module Dot
         # @return [Array<Row>]
         def rows_for(key, outcome)
           known = listed.fetch(key, [])
-          return one_per_path(known) if outcome == :gone
+          return known if outcome == :gone
 
-          # Two rows for a path are two machines' versions, merged by git: one of them has to be chosen, and whole.
+          # Two rows for a path are two machines' versions, merged by git. No row says which version it is of, so
+          # both stay until a run that read the source lists what that has.
           return known if known.any? && !WRITTEN.include?(outcome) && known.uniq(&:path).size == known.size
-          return one_per_path(known) unless known.any? ? readable?(key) : listable?(key)
+          return known unless known.any? ? readable?(key) : listable?(key)
 
           # Installed before the manifest listed it. A copy nobody edited is
           # what the profile installed; an edited one is this machine's affair.
@@ -153,7 +154,7 @@ module Dot
         def absent(entry, outcomes)
           here = entry.present? ? keys(entry) : {}
           gone = listed.reject { |key, rows| here.key?(key) || rows.first.label != entry.label || outcomes[key] == :retired }
-          one_per_path(gone.values.flatten.reject { settled?(it) })
+          gone.values.flatten.reject { settled?(it) }
         end
 
         # @param row [Row]
@@ -163,10 +164,6 @@ module Dot
 
           assembly.read?(row.source) && assembly.shared?(row.source)
         end
-
-        # @param rows [Array<Row>] perhaps with two machines' rows for one path
-        # @return [Array<Row>]
-        def one_per_path(rows) = rows.group_by(&:path).values.map { |same| same.min_by(&:to_a) }
 
         # @param rows [Array<Row>]
         # @return [void]

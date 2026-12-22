@@ -507,6 +507,43 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
     end
   end
 
+  # Nothing in a row says which version it belongs to, so only the source can tell the two apart.
+  describe "two versions of a skill, merged by git" do
+    before do
+      File.write(File.join(upstream, "skills/tidy/ref.md"), "first\n") && publish("tidy")
+      dota("install")
+      File.write(manifest, %w[SKILL.md ref.md].map { ".agents/skills/tidy/#{it},#{other[it]},up\n" }.join, mode: "a")
+    end
+
+    # The other version's digest sorts first for one file and last for the other.
+    let(:other) { { "SKILL.md" => "0" * 64, "ref.md" => "f" * 64 } }
+
+    # @return [Array<String>]
+    def tidy_rows = File.readlines(manifest).grep(/tidy/).sort
+
+    { "skips the sources" => "install --no-sources", "covers another part" => "install --agents-md" }.each do |what, command|
+      it "are both kept by a run that #{what}" do
+        expect { dota(command) }.not_to(change { tidy_rows })
+      end
+    end
+
+    it "are both kept by a run that cannot reach the source" do
+      HermeticGit.git(File.join(home, "work/.sources/up"), "remote", "set-url", "origin", "/nowhere")
+      expect { dota("install") }.not_to(change { tidy_rows })
+    end
+
+    it "do not make a copy of one of them differ from the manifest" do
+      expect(dota("install --no-sources")).not_to include("not what the file manifest lists")
+    end
+
+    it "become the one the source has, whole, once a run reads it", :aggregate_failures do
+      dota("install --no-sources")
+      dota("install")
+      expect(tidy_rows.size).to eq(2)
+      expect(tidy_rows.join).not_to match(/0{64}|f{64}/)
+    end
+  end
+
   describe "a skill that another source brings now" do
     let(:replacement) { expand_path("replacement") }
 
