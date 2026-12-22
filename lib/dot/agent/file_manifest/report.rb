@@ -98,7 +98,11 @@ module Dot
         def differs?(key, rows)
           place = File.join(paths.agents, key)
           here = SafePath.plain_tree?(place) ? Row.of(key, place, rows.first.source) : []
-          here.reject { ignored.include?(it.path) }.sort_by(&:path) != rows.sort_by(&:path)
+          here = here.reject { ignored.include?(it.path) }
+          # Two versions are listed until a run reads the source: a copy of either is listed.
+          return here.empty? || (here - rows).any? if rows.uniq(&:path).size < rows.size
+
+          here.sort_by(&:path) != rows.sort_by(&:path)
         end
       end
     end
