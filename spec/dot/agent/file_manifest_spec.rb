@@ -187,7 +187,7 @@ RSpec.describe Dot::Agent::FileManifest do
       expect(attributes).to eq("config/file-manifest.csv -merge\n")
     end
 
-    it("is in the template of a new profile") { expect(File.read(File.join(paths.profile_template, ".gitattributes"))).to eq(rule) }
+    it("is in the template of a new profile") { expect(File.read(File.join(paths.profile_template, ".gitattributes"))).to include(rule) }
 
     describe "when it is a link" do
       before { File.symlink(File.join(tmp, "theirs"), attributes_file) }

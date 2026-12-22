@@ -193,7 +193,7 @@ module Integration
     },
     "refresh" => {
       "the changed skill is updated, and the file dropped from it is gone" => [
-        ["lib/dot/agent/sources/fetcher.rb", '"pull", "--ff-only", "--quiet"', '"status"'],
+        ["lib/dot/agent/sources/clone.rb", "fetched? && checkout?(NEWEST)", "true"],
         ["lib/dot/agent/copier/tree.rb", "          File.rename(scratch, to)\n",
          "          FileUtils.cp(\"\#{replaced}/notes.md\", scratch) if to.end_with?(\"/bombe\") && File.exist?(\"\#{replaced}/notes.md\")\n          " \
          "File.rename(scratch, to)\n"]
@@ -205,7 +205,8 @@ module Integration
         ["lib/dot/agent/copier/placer.rb", "erase(path) unless dry_run", ""],
         ["lib/dot/agent/linker/pruner.rb", "FileUtils.rm_f(stale)", ""]
       ],
-      "no installer ran" => [["lib/dot/agent/sources.rb", "install(dry_run:, executables: false)", "install(dry_run:, refetch: true)"]]
+      "no installer ran" => [["lib/dot/agent/sources.rb", "assemble(dry_run:, executables: false, newest: true)",
+                              "assemble(dry_run:, executables: true, refetch: true, newest: true)"]]
     },
     "edited_skill" => {
       "refresh leaves it alone" => [
@@ -227,9 +228,9 @@ module Integration
       "install leaves a skill of another repository as it is" => [
         ["lib/dot/agent/copier/placer.rb", "unless overwrite || follows?(entry, name)", "if false"]
       ],
-      "and says that an update is waiting" => [["lib/dot/agent/file_manifest/report.rb", "waiting(outcomes.values.count(:outdated))", ""]],
-      "refresh gives both machines the same skills" => [
-        ["lib/dot/agent/cli/refresh.rb", "update: true,", "update: !paths.home.end_with?(\"laptop\"),"]
+      "and says that it is behind, and what brings it up to date" => [["lib/dot/agent/file_manifest/report.rb", "behind(recorded.size)", ""]],
+      "install --overwrite gives both machines the same skills" => [
+        ["lib/dot/agent/cli/install.rb", "overwrite:, selection:, held:", "overwrite: overwrite && !paths.home.end_with?(\"laptop\"), selection:, held:"]
       ],
       "the file manifest already says so, and the profile stays clean" => [
         ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:to_a))",
@@ -301,6 +302,23 @@ module Integration
       ],
       "the ones that did not are as they were" => [["lib/dot/agent/purge.rb", "found.select { confirmed?(it, backup:) }", "found.each { confirmed?(it, backup:) }"]],
       "RESTORE.txt puts it back" => [["lib/dot/agent/purge/backup.rb", "File.write(File.join(directory, RESTORE), script)", "File.write(File.join(directory, RESTORE), \"exit 0\\n\")"]]
+    },
+    "recorded_commits" => {
+      "install brings nothing that was published since" => [
+        ["lib/dot/agent/sources.rb", "= assemble(dry_run:, refetch:, executables:)", "= assemble(dry_run:, refetch:, executables:, newest: true)"]
+      ],
+      "refresh does" => [
+        ["lib/dot/agent/sources/clone.rb", "fetched? && checkout?(NEWEST)",
+         "fetched? && (here(\"cat-file\", \"-e\", \"\#{NEWEST}:skills/turing\").last.success? || checkout?(NEWEST))"]
+      ],
+      "the second machine installs what the first one has, not the newest" => [
+        ["lib/dot/agent/sources/clone.rb", "(found?(wanted) && checkout?(wanted))", "(found?(wanted) && fetched? && checkout?(checkout.dir.include?(\"/laptop/\") ? NEWEST : wanted))"]
+      ],
+      "and its profile stays clean, the recorded commit included" => [
+        ["lib/dot/agent/sources/commits.rb", "= Table.generate(kept(sources))",
+         "= Table.generate(kept(sources)) + (profile.include?('/laptop/') && " \
+         "File.read(File.join(profile, 'config/file-manifest.csv')).include?('/turing/') ? \"\\n\" : '')"]
+      ]
     },
     "concept" => {
       "explain prints the document" => [

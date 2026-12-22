@@ -17,7 +17,9 @@ module Dot
         # @param refetch [Boolean] fetch every source again, replacing each checkout only once its replacement is complete
         # @param executables [Boolean] false runs no installer of any kind
         # @param shortfall [Shortfall] told of everything that fails
-        def initialize(paths:, reporter:, runner:, configuration:, dry_run:, refetch:, executables:, shortfall: Shortfall.new)
+        # @param newest [Boolean] move every repository to its newest commit, and record that
+        def initialize(paths:, reporter:, runner:, configuration:, dry_run:, refetch:, executables:, shortfall: Shortfall.new, newest: false)
+          @newest = newest
           @paths = paths
           @reporter = reporter
           @runner = runner
@@ -40,6 +42,7 @@ module Dot
           reporter.say(reporter.paint("dry run — nothing will be written", 33)) if dry_run
           manifest = Manifest.load(manifest_file)
           preflight!(manifest)
+          @commits = Commits.load(paths.profile)
           # From here on, what this run makes is recorded even if the run
           # stops: a clone it made and did not record would read, next time,
           # as somebody else's. Nothing runs after a `kill -9`, so the record is
@@ -59,6 +62,7 @@ module Dot
           pruner.prune(previous, removed(previous) + reconciled)
           pruner.mention_strays([paths.skills, paths.plugins])
           retire_checkouts(manifest)
+          save_commits
           reporter.say
           reporter.say("#{bold(shortfall.empty? ? "Done." : "Done, except for #{shortfall}.")} `list` shows what is installed from where.")
           reconciled
@@ -91,6 +95,12 @@ module Dot
 
         # @return [Shortfall]
         attr_reader :shortfall
+
+        # @return [Boolean]
+        attr_reader :newest
+
+        # @return [Commits]
+        attr_reader :commits
 
         # @return [Labels]
         attr_reader :labels
@@ -187,7 +197,7 @@ module Dot
         def place_all(linker)
           FileUtils.mkdir_p([paths.skills, paths.plugins]) unless dry_run
           placement = Placement.new(linker:, reporter:, paths:, labels:, dry_run:)
-          fetcher = Fetcher.new(reporter:, runner:, labels:, dry_run:, executables:)
+          fetcher = Fetcher.new(reporter:, runner:, labels:, dry_run:, executables:, commits:, newest:)
 
           # Profile-local sources go first: the first claim on a name wins, and
           # the profile's own skills and plugins take precedence.
@@ -228,7 +238,29 @@ module Dot
           return placement.place(checkout) if checkout.origin
           return if left_out?(checkout)
 
-          placement.place(checkout) if fetcher.fetch(checkout, refetch:) { record(source, manifest) }
+          failures = reporter.failures
+          return unless fetcher.fetch(checkout, refetch:) { record(source, manifest) }
+
+          placement.place(checkout).tap { |name| record_commit(checkout) if name && source.repo && reporter.failures == failures }
+        end
+
+        # Only once its skills are placed: a commit that this machine could not
+        # install from is not one to give to the others.
+        #
+        # @param checkout [Checkout]
+        # @return [void]
+        def record_commit(checkout)
+          commit = Clone.new(checkout, runner:).commit unless dry_run
+          commits.record(checkout.source, commit) if commit
+        end
+
+        # @return [void]
+        def save_commits
+          return unless commits.change?(configuration.sources)
+          return reporter.note("#{Commits::PATH} would be updated") if dry_run
+
+          commits.save(configuration.sources)
+          reporter.note("#{Commits::PATH} is updated; `dota local commit` commits it")
         end
 
         # A command that has not run yet, under --no-executables. Its name is

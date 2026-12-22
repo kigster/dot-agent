@@ -10,7 +10,9 @@ module Dot
         # @param reporter [Reporter] for colour
         # @param runner [Runner] asks git which commit a clone is on
         # @param staging [String] the staging directory
-        def initialize(reporter:, runner:, staging:)
+        # @param behind [Behind]
+        def initialize(reporter:, runner:, staging:, behind:)
+          @behind = behind
           @reporter = reporter
           @runner = runner
           @staging = staging
@@ -18,9 +20,11 @@ module Dot
 
         # @param sources [Array<Source>]
         # @param manifest [Manifest]
+        # @param commits [Commits] what the profile records
         # @param config_label [String] where to add a source, said when there is none
         # @return [String]
-        def render(sources, manifest, config_label:)
+        def render(sources, manifest, commits:, config_label:)
+          @commits = commits
           lines = [bold("Configured sources")]
           lines.concat(sources.empty? ? [note("none — add one to #{config_label}")] : sources.flat_map { describe(it) })
           lines << "" << bold("Installed, by owner")
@@ -39,6 +43,12 @@ module Dot
 
         # @return [String]
         attr_reader :staging
+
+        # @return [Behind]
+        attr_reader :behind
+
+        # @return [Commits]
+        attr_reader :commits
 
         # @param source [Source]
         # @return [Array<String>]
@@ -68,19 +78,28 @@ module Dot
           checkout = Checkout.new(source:, staging:)
           return checkout.ran? ? "installed" : "not run" if source.runs?
 
-          revision(checkout)&.slice(0, 8) || "not cloned"
+          clone = Clone.new(checkout, runner:)
+          commit = clone.commit
+          [commit ? commit[0, 8] : "not cloned", next_step(source, clone, commit)].compact.join(", ")
         end
 
-        # @param checkout [Checkout]
-        # @return [String, nil] the commit checked out; nil when the checkout is not a repository of its own
-        def revision(checkout)
-          return nil unless checkout.repo?
+        # From the clone, the profile and what is installed: nothing here asks
+        # the network, so what is newer is what the last fetch saw.
+        #
+        # @param source [Source]
+        # @param clone [Clone]
+        # @param commit [String, nil] the one checked out
+        # @return [String, nil] what differs, and the command for it
+        def next_step(source, clone, commit)
+          recorded = commits.of(source)
+          return "recorded #{recorded[0, 8]}: run `dota install#{" --overwrite" if commit}`" if recorded && recorded != commit
+          return unless commit
 
-          OwnRepository.verify!(checkout.dir, runner:, remedy: "`dota install --refetch` clones it again")
-          head, _err, status = runner.capture("git", "-C", checkout.dir, "rev-parse", "HEAD")
-          status.success? ? head.strip : nil
-        rescue ConfigError
-          nil
+          count = behind.count(source)
+          return "#{count} installed #{count == 1 ? "item" : "items"} behind it: run `dota install --overwrite`" if count.positive?
+
+          waiting = clone.waiting
+          "#{waiting} newer #{waiting == 1 ? "commit" : "commits"} at the last fetch: run `dota refresh`" if waiting.positive?
         end
 
         # @param text [String]

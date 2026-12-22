@@ -59,7 +59,7 @@ It then symlinks every agent's instructions file to `~/.agents/AGENTS.md`, and l
 
 === Refresh
 
-`dota refresh` pulls every source and updates the skills and plugins in `~/.agents`. It runs no installers.
+`dota refresh` moves every source to its newest commit and updates the skills and plugins in `~/.agents`. It runs no installers.
 
 == If you already have skills
 

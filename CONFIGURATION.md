@@ -51,7 +51,7 @@ flowchart LR
 1. Clones or updates every source into `~/.local/share/dot-agent/.sources/<name>`, or runs its command there, and builds `skills/` and `plugins/` beside it. A `bundled` or `local` source is read in place.
 1. Copies the result into `~/.agents` as real files, with `AGENTS.md` (the gem's generic text, then the profile's `config/AGENTS.md`) at `~/.agents/AGENTS.md` and the profile's `context/` at `~/.agents/context`, then links `~/.agents` into `~/.claude` and every agent's instructions file (`~/AGENTS.md`, `~/.claude/CLAUDE.md`, Codex, Amp, opencode, Antigravity) to that `AGENTS.md`.
 
-`dota install --no-executables` skips step 1 and every source command. `--skills`, `--plugins` and `--agents-md` narrow a run to those parts, and `--no-skills` and the like leave a part out; `install --agents-md` alone fetches no source and runs no installer, but still needs a valid profile. The README's "Choosing what to install" has the table. `dota refresh` pulls every source, updates the installed skills and plugins nobody edited, and relinks, without running any installer; `install` leaves the ones that are there as they are, except those of a `local:` source, which follow the profile. `dota install --refetch` fetches every source again, each into a scratch directory that replaces the old checkout only when the fetch succeeds, which is the answer to "these skills went stale and I cannot tell where they came from."
+`dota install --no-executables` skips step 1 and every source command. `--skills`, `--plugins` and `--agents-md` narrow a run to those parts, and `--no-skills` and the like leave a part out; `install --agents-md` alone fetches no source and runs no installer, but still needs a valid profile. The README's "Choosing what to install" has the table. `dota refresh` moves every source to its newest commit, updates the installed skills and plugins nobody edited, and relinks, without running any installer; `install` leaves the ones that are there as they are, except those of a `local:` source, which follow the profile. `dota install --refetch` fetches every source again, at its recorded commit, each into a scratch directory that replaces the old checkout only when the fetch succeeds, which is the answer to "these skills went stale and I cannot tell where they came from."
 
 ## Top-level keys
 
@@ -144,7 +144,9 @@ Skills and plugin bundles you keep in the profile itself. The path must be under
 
 - `repo` is any URL `git clone` accepts, HTTPS or SSH.
 - `path` is the directory inside the repository to install from.
-- The clone stays in `.sources/<name>`, so the next run is a `git pull` and you can see exactly which commit is installed.
+- The clone stays in `.sources/<name>`. `dota install` keeps it at the commit in the profile's `config/source-commits.csv`, and `dota refresh` moves it to the newest one of the default branch and records that. `dota list` shows it. Command sources have no recorded commit.
+- What is installed already moves with `dota refresh`, or to the recorded commit with `dota install --overwrite`.
+- Another `repo` drops the recorded commit and clones again.
 
 ### Command sources
 

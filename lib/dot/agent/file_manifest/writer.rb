@@ -8,9 +8,6 @@ module Dot
       # Writes the CSV into a profile, and with the first one
       # the `.gitattributes` rule that lets git merge two machines' versions.
       class Writer
-        # @return [String] the rule, which the profile template has too
-        RULE = "#{PATH} merge=union".freeze
-
         # @param profile [String] the profile directory
         def initialize(profile)
           @profile = File.realpath(profile)
@@ -24,7 +21,7 @@ module Dot
         # @return [void]
         def call(rows)
           FileUtils.mkdir_p(File.dirname(file))
-          add_rule unless File.exist?(file)
+          UnionMerge.add(profile, PATH) unless File.exist?(file)
           SafePath.write_atomically(file, text(rows))
         end
 
@@ -40,18 +37,6 @@ module Dot
         # @param rows [Array<Row>]
         # @return [String]
         def text(rows) = Table.generate(rows.sort_by(&:to_a))
-
-        # A rule somebody wrote for the manifest is theirs, whatever it says.
-        #
-        # @return [void]
-        def add_rule
-          attributes = SafePath.child!(profile, ".gitattributes")
-          rules = File.exist?(attributes) ? File.read(attributes) : ""
-          return if rules.lines.any? { it.split.first == PATH }
-
-          rules += "\n" unless rules.empty? || rules.end_with?("\n")
-          SafePath.write_atomically(attributes, "#{rules}#{RULE}\n")
-        end
       end
     end
   end
