@@ -27,7 +27,7 @@ Every coding agent keeps its own copy of the same things. Claude Code, Codex, Am
 
 `dot-agent` builds the whole agentic environment of a machine from one personal profile: a private git repository holding a single YAML configuration, your own instructions and context, and any skills you write yourself. `dota install` installs the coding agents and the executables they rely on, fetches every source the configuration names, keeps only the skills and plugins you selected, and copies them into `~/.agents` as real files with a record of where each came from. It then links every agent's instructions file to one `~/.agents/AGENTS.md`. Clone the profile on another machine, run `dota install`, and that machine matches. Anything you added to `~/.agents` by hand is left alone; only `--overwrite` replaces it, after saving a copy.
 
-A source rarely needs to be installed whole. This extract from a profile's `config/configuration.yml` takes three families of skills and two single skills from Google's repository, two skills from a Ruby marketplace for Claude only, and every skill the gem ships except one:
+A source rarely needs to be installed whole. This extract from a profile's `config/configuration.yml` takes three families of skills and one single skill from Google's repository, two skills from a Ruby marketplace for Claude only, and every skill the gem ships except one:
 
 ```yaml
 sources:
@@ -65,12 +65,12 @@ It belongs to a set of three gems:
 ```bash
 gem install dot-agent   # Ruby 4.0 or newer
 
-dota local generate     # creates the profile repository in the profile folder 
+dota local generate     # creates the profile repository in the profile folder
                         # and publishes it to your GitHub account as the private
                         # repository dot-agent-$USER
 
-dota configure          # asks about each block of the shipped configuration, 
-												# then writes yours
+dota configure          # asks about each block of the shipped configuration,
+                        # then writes yours
 
 dota install --dry-run  # see what it would do
 dota install            # do it, then offer to commit and push the profile
@@ -83,7 +83,7 @@ On another machine, clone your profile instead of generating one:
 
 ```bash
 # clones it into ${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile
-dota local clone git@github.com:you/my-agent-profile   
+dota local clone git@github.com:you/my-agent-profile
 dota install
 ```
 
