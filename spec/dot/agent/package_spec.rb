@@ -61,7 +61,7 @@ RSpec.describe "the packaged gem" do
     last = "sync"
     Regexp.new("#{first}(?:[-_ ]|::)?#{last}|n#{last}", Regexp::IGNORECASE)
   end
-  let(:home_path) { %r{/(?:Users|home)/(?!(?i:you|alan)\b)[a-zA-Z][\w.-]*|C:\\Users\\} }
+  let(:home_path) { %r{/(?:Users|home)/(?!(?i:you|alan)(?![\w-]|\.\w))[a-zA-Z][\w.-]*|C:\\Users\\} }
   let(:secret) do
     /-----BEGIN [A-Z ]*PRIVATE KEY|sk-ant-[\w-]{8,}|\bAKIA[0-9A-Z]{16}\b|\bghp_[A-Za-z0-9]{20,}/
   end
@@ -76,10 +76,18 @@ RSpec.describe "the packaged gem" do
   def path(name) = File.join(PackagedGem.extracted, name)
 
   # @param markdown [String] a forbidden-identities file
-  # @return [Array<String>] every bullet under a heading that starts with Names or Email
+  # @return [Array<String>] every bullet under a heading that starts with Names or Email,
+  #   one a formatter wrapped over several lines joined into one
   def listed_in(markdown)
     markdown.split(/^## /).grep(/\A(Names|Email)/i)
-            .flat_map { it.scan(/^- (.+)$/).flatten }.map { it.delete("`").strip }.reject(&:empty?)
+            .flat_map { it.scan(/^- (.+(?:\n(?!\s*[-*+#] |\s*$).+)*)/).flatten }
+            .map { it.delete("`").split.join(" ") }.reject(&:empty?)
+  end
+
+  # @param name [String] a name or an email
+  # @return [Regexp] a mention of it, also one wrapped over two lines, or two lines of a comment or a quotation
+  def mention_of(name)
+    Regexp.new("(?<![\\w.])#{name.split.map { Regexp.escape(it) }.join('[\s#*>]+')}(?!\\w)", Regexp::IGNORECASE)
   end
 
   # @param name [String] a path inside the artifact
@@ -146,6 +154,27 @@ RSpec.describe "the packaged gem" do
     expect(bullets).to all(start_with("("))
   end
 
+  # The checks themselves, against text that has slipped past them.
+  describe "the reading of a forbidden-identities file" do
+    subject { listed_in("# Forbidden\n\n## Names\n\n- Alan Mathison\n  Turing\n- `Ada Lovelace`\n\nA note.\n\n## Notes\n\n- Bombe\n") }
+
+    it("joins an entry a formatter wrapped") { is_expected.to eq(["Alan Mathison Turing", "Ada Lovelace"]) }
+  end
+
+  describe "the pattern of a listed name" do
+    subject { mention_of("Alan Turing") }
+
+    it { is_expected.to match("by Alan Turing.").and match("by ALAN\n  turing").and match("# by Alan\n# Turing") }
+    it { is_expected.not_to match("Alan Turingson") }
+  end
+
+  describe "the home directory pattern" do
+    subject { home_path }
+
+    %w[/home/alan.smith /Users/alan-smith/x /home/alan_s /home/youssef /Users/ada].each { |text| it { is_expected.to match(text) } }
+    ["/home/alan/.agents", "/Users/you", "in /home/alan.", "`/Users/Alan`"].each { |text| it { is_expected.not_to match(text) } }
+  end
+
   it "holds no home directory paths" do
     expect(lines.select { it.last.match?(home_path) }).to be_empty
   end
@@ -161,8 +190,9 @@ RSpec.describe "the packaged gem" do
     skip "no forbidden-identities file at #{forbidden_file}; set DOT_AGENT_FORBIDDEN to check" unless File.file?(forbidden_file)
 
     expect(forbidden).not_to be_empty, "#{forbidden_file} lists no name or email: fill it in, or remove the file"
-    patterns = forbidden.map { Regexp.new("(?<![\\w.])#{Regexp.escape(it).gsub('\ ', '\s+')}(?!\\w)", Regexp::IGNORECASE) }
-    expect(lines.select { |_, line| patterns.any? { line.match?(it) } }).to be_empty
+    patterns = forbidden.map { mention_of(it) }
+    whole = lines.group_by(&:first).transform_values { |pairs| pairs.map(&:last).join }
+    expect(whole.flat_map { |name, text| patterns.filter_map { [name, text[it]] if text.match?(it) } }).to be_empty
   end
 
   it "holds no private key or access token" do
