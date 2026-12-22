@@ -38,6 +38,13 @@ module Dot
         # @return [Answer] of an agent there is nothing to say about
         Answer::EMPTY = Answer.new(plugins: [], notes: [], known: true)
 
+        # @return [Integer] how long an agent may take to list its plugins; removing one has no limit, since
+        #   stopping it half way is worse than waiting
+        LIST_SECONDS = 30
+
+        # @return [Array<String>] what the agent writes when it removes a plugin, relative to its folder
+        WRITES = [].freeze
+
         # @param home [AgentHomes::Home]
         # @param paths [Paths]
         # @param runner [Sources::Runner]
@@ -66,8 +73,20 @@ module Dot
           read
         rescue JSON::ParserError, KeyError, TypeError, NoMethodError
           unread("its list of plugins could not be understood, so none is touched")
+        rescue Errno::ETIMEDOUT
+          unread("`#{program}` did not list its plugins within #{LIST_SECONDS} seconds, so none is touched")
         rescue SystemCallError => e
           unread("its plugins could not be listed, so none is touched: #{e.message}")
+        end
+
+        # What is behind a link is likely somebody's dotfiles, and the agent
+        # would write there.
+        #
+        # @param record [InstallRecord] whose own links do not count
+        # @return [String, nil] a link on the way to anything the agent writes when it removes a plugin
+        def link(record)
+          [home.root, *self.class::WRITES.map { File.join(home.root, it) }]
+            .filter_map { AgentHomes::Way.link(it, root: home.root, home: File.expand_path(user_home)) }.find { !record.installed?(it) }
         end
 
         # @param plugin [Plugin]
@@ -102,11 +121,12 @@ module Dot
           runner.path.split(File::PATH_SEPARATOR).map { File.join(it, program) }.find { File.file?(it) && File.executable?(it) }
         end
 
-        # @overload run(*arguments)
-        #   @param arguments [Array<String>]
+        # @param arguments [Array<String>]
+        # @param seconds [Numeric, nil]
         # @return [Array(String, String, Process::Status)]
-        def run(*)
-          runner.capture(executable, *, chdir: user_home, env: { "HOME" => user_home, **environment })
+        # @raise [SystemCallError]
+        def run(*, seconds: nil)
+          runner.capture(executable, *, chdir: user_home, env: { "HOME" => user_home, **environment }, seconds:)
         end
 
         # @overload json(*arguments)
@@ -114,7 +134,7 @@ module Dot
         # @return [Object]
         # @raise [JSON::ParserError] when it failed, or printed something else
         def json(*)
-          out, _err, status = run(*)
+          out, _err, status = run(*, seconds: LIST_SECONDS)
           raise JSON::ParserError, "failed" unless status.success?
 
           JSON.parse(out)

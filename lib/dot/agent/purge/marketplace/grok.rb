@@ -6,6 +6,9 @@ module Dot
       class Marketplace
         # `grok plugin`, see the user guide Grok installs in ~/.grok/docs
         class Grok < Marketplace
+          # @return [Array<String>] see {Marketplace::WRITES}
+          WRITES = %w[installed-plugins config.toml].freeze
+
           private
 
           # @return [Hash{String => String}]

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "shellwords"
+
 module Dot
   module Agent
     # Takes the skills and plugins dota did NOT install off this machine, for
@@ -127,8 +129,8 @@ module Dot
       # @raise [Incomplete]
       def finish(failed, saved)
         if saved
-          reporter.note("to put it back, run what is in #{label.tilde(File.join(saved.directory, Backup::RESTORE))}:")
-          saved.commands.each { reporter.say("    #{it}") }
+          reporter.note("to put it back, run this; it writes over nothing, so move a skill of the same name away first:")
+          reporter.say("    sh #{File.join(saved.directory, Backup::RESTORE).shellescape}")
         end
         reporter.note("`dota install` puts back what your configuration lists")
         raise Incomplete, failed if failed.any?

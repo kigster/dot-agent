@@ -15,6 +15,21 @@ module Dot
         # @return [String] the file in a backup that says how to restore it
         RESTORE = "RESTORE.txt"
 
+        # @return [String] how the script begins
+        HEAD = <<~SH.freeze
+          # Puts back what `dota local purge` removed. Run it with: sh #{RESTORE}
+          # Nothing is written over: move a skill of the same name away first, and run it again.
+          failed=0
+          put() {
+            if [ -e "$2" ] || [ -L "$2" ]; then
+              echo "not restored: $2 is there already. Move it away and run this again" >&2
+              failed=1
+            else
+              mkdir -p "$(dirname "$2")" && cp -RPp "$1" "$2" || failed=1
+            fi
+          }
+        SH
+
         # @param paths [Paths]
         # @param plans [Array<Plan>]
         # @param now [Time]
@@ -53,7 +68,7 @@ module Dot
           Dir.mkdir(directory, 0o700)
           complete = false
           plans.each { |plan| plan.entries.each { copy(it, File.join(directory, plan.home.label, it.relative)) } }
-          File.write(File.join(directory, RESTORE), "#{commands.join("\n")}\n")
+          File.write(File.join(directory, RESTORE), script)
           complete = true
         rescue SystemCallError, ArgumentError => e
           raise Error, "the backup failed, so nothing was removed: #{e.message}"
@@ -61,15 +76,14 @@ module Dot
           FileUtils.rm_rf(directory) if complete == false
         end
 
-        # `-n` keeps anything that is there again by then.
+        # What is there again by the time it runs is kept and named, since
+        # `dota install` may have put its own in the same place.
         #
-        # @return [Array<String>] shell commands that put everything back
-        def commands
-          plans.flat_map do |plan|
-            places = plan.entries.map { it.item.place }.uniq
-            places.map { "mkdir -p #{it.directory.shellescape} && cp -Rpn #{File.join(directory, plan.home.label, it.label).shellescape}/. #{it.directory.shellescape}/" } +
-              plan.plugins.map { it.reinstall.shelljoin }
-          end
+        # @return [String] a shell script that puts everything back
+        def script
+          copies = plans.flat_map { |plan| plan.entries.map { ["put", File.join(directory, plan.home.label, it.relative), it.path].shelljoin } }
+          commands = plans.flat_map(&:plugins).map { "#{it.reinstall.shelljoin} || failed=1" }
+          [HEAD, *copies, *commands, "exit $failed"].join("\n") << "\n"
         end
 
         private

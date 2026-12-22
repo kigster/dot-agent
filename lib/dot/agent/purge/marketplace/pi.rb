@@ -7,6 +7,9 @@ module Dot
         # `pi remove`. `pi list` prints text for people, so the packages are read
         # where Pi's documentation says they are declared, `packages` in its settings.json.
         class Pi < Marketplace
+          # @return [Array<String>] see {Marketplace::WRITES}
+          WRITES = %w[settings.json npm git].freeze
+
           private
 
           # @return [Hash{String => String}]

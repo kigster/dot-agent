@@ -14,7 +14,7 @@ module Dot
           option :backup, type: :boolean, default: false,
                           desc: "Move everything to ~/.local/share/dot-agent/purge-backup instead of deleting it, and say how to restore it"
           option :dry_run, type: :boolean, default: false, aliases: ["-n"],
-                           desc: "List what would be removed; needs no other flag, asks nothing, removes nothing"
+                           desc: "List what would be removed, asking each agent for its plugins; needs no other flag, removes nothing"
 
           example ["--dry-run", "--reset-my-environment --backup", "--reset-my-environment"]
 

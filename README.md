@@ -323,10 +323,11 @@ dota local purge --reset-my-environment             # delete it
 ```
 
 - It removes the skills and plugins `dota` did **not** install, for the agents your configuration names and in `~/.agents`. `--reset-my-environment` is the only thing that makes `dota` remove or move what it did not install; without it, or without a terminal, it changes nothing and exits 64. Run `dota local gather` first to keep what you want.
+- `-n` removes nothing and needs no flag. It asks each agent for its list of plugins (`claude plugin list`, and so on; at most 30 seconds each), and the agents may write files of their own while they answer, such as a log or a cache.
 - It lists everything for one agent, asks, and goes on to the next. The default is No and there is no `-y`. Nothing is removed until every question is answered.
-- `--backup` copies everything to `~/.local/share/dot-agent/purge-backup/<time>/` and compares the copy before it deletes anything; when that fails, nothing is deleted. It prints the commands that put everything back, and keeps them there in `RESTORE.txt`.
+- `--backup` copies everything to `~/.local/share/dot-agent/purge-backup/<time>/` and compares the copy before it deletes anything; when that fails, nothing is deleted. To put everything back, run `sh RESTORE.txt` in that folder. It writes over nothing: when `dota install` has put a skill of the same name there since, it names it, and you move that away first.
 - Marketplace plugins are removed by the agent's own command (`claude plugin uninstall`, `codex plugin remove`, `grok plugin uninstall`, `pi remove`), and a backup holds the commands to install them again. The data they saved is kept where the agent can keep it (Claude Code and Grok). Packages Amp and opencode installed themselves are left to you.
-- A link is removed as a link. Folders the agents keep for themselves, anything that is not recognisably a skill or a plugin, and anything reached through a linked folder stay, and are named.
+- A link is removed as a link. Folders the agents keep for themselves, anything that is not recognisably a skill or a plugin, and anything reached through a linked folder stay, and are named. So do an agent's marketplace plugins when its folder, or its settings file, is a link: removing them would write there.
 
 ### Leaving
 

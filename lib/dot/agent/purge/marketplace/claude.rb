@@ -6,6 +6,9 @@ module Dot
       class Marketplace
         # `claude plugin`: https://code.claude.com/docs/en/plugins/cli-reference
         class Claude < Marketplace
+          # @return [Array<String>] see {Marketplace::WRITES}
+          WRITES = %w[plugins settings.json].freeze
+
           # @return [Array<String>] where plugins come from that are no marketplace: Claude Code's own, those
           #   synced from claude.ai, and folders
           OWN = %w[builtin synced inline skills-dir].freeze

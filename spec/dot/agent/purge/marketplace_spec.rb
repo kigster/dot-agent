@@ -63,7 +63,7 @@ RSpec.describe Dot::Agent::Purge::Marketplace do
 
     it "leaves a list for reinstalling in the backup" do
       Dot::Agent::Purge.new(paths:, reporter:, prompt:, runner:).call(reset: true, backup: true)
-      expect(File.read(File.join(backup, "RESTORE.txt"))).to eq("claude plugin install demo@market --scope user\n")
+      expect(File.read(File.join(backup, "RESTORE.txt"))).to include("\nclaude plugin install demo@market --scope user || failed=1\n")
     end
 
     it "is not asked to remove anything when the backup fails" do
@@ -71,6 +71,54 @@ RSpec.describe Dot::Agent::Purge::Marketplace do
       expect { Dot::Agent::Purge.new(paths:, reporter:, prompt:, runner:).call(reset: true, backup: true) }.to raise_error(Dot::Agent::Error)
       expect(removals).to be_empty
     end
+  end
+
+  describe "folders behind a link" do
+    let(:configuration) { "agents: [{name: claude}]\nsources: []\n" }
+
+    before { FakeAgents.install(bin, "claude", listing: JSON.generate(claude), after: "[]") }
+
+    %w[.claude .claude/plugins .claude/settings.json].each do |linked|
+      it "leaves the plugins when #{linked} is a link, and names them" do
+        FileUtils.mkdir_p([at("dotfiles"), at(".claude/plugins")]) && file(".claude/settings.json", "{}")
+        File.rename(at(linked), at("dotfiles/it")) && File.symlink(at("dotfiles/it"), at(linked))
+        purge
+        expect([removals, output]).to match([[], /demo@market stays: removing it would write through the link #{Regexp.escape(at(linked))},/])
+      end
+    end
+
+    it "removes them when the link is dota's own" do
+      FileUtils.rm_rf(at(".claude"))
+      bundle(".local/share/dot-agent/plugins/dotas")
+      install_with_dota("tidy")
+      purge
+      expect([File.symlink?(at(".claude/plugins")), removals.size]).to eq([true, 1])
+    end
+
+    it "leaves them when the folder became a link while the question waited" do
+      allow(prompt).to receive(:yes?) { File.rename(at(".claude"), at("dotfiles")) && File.symlink("dotfiles", at(".claude")).zero? }
+      expect([attempt, removals, output]).to match([an_instance_of(Dot::Agent::Purge::Incomplete), [], %r{~/.claude became a link since it was listed}])
+    end
+  end
+
+  describe "an agent that does not answer" do
+    before do
+      stub_const("#{described_class}::LIST_SECONDS", 1)
+      FakeAgents.install(bin, "claude", listing: "[]")
+      File.write(File.join(bin, "claude"), "#!/bin/sh\n/bin/sleep 60\n")
+      skill(".claude/skills/mine")
+    end
+
+    it "is named and passed over" do
+      Dot::Agent::Purge.new(paths:, reporter:, prompt: nil, runner:).call(dry_run: true)
+      expect(output).to include("claude: `claude` did not list its plugins within 1 seconds, so none is touched", "~/.claude/skills/mine\n")
+    end
+  end
+
+  describe "an uninstall that fails, after which the list cannot be read" do
+    before { FakeAgents.install(bin, "claude", listing: JSON.generate(claude), after: "not json", remove: "exit 1") }
+
+    it("does not pass for a success") { expect([attempt, output]).to match([have_attributes(message: /demo@market/), /uninstalled 0 of 1/]) }
   end
 
   describe "an uninstall that fails" do

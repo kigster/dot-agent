@@ -52,13 +52,9 @@ module Dot
         # @return [Array<Item>] the skills in it
         def search(path, name) = within(path, name, depth, []).grep(Item)
 
-        # @return [String, nil] the symbolic link on the way here, the folder itself included: below the
-        #   home directory, or from the agent's folder down when that is outside it
-        def link_on_the_way
-          top = directory.start_with?("#{home}/") ? home : File.dirname(root)
-          steps = directory.delete_prefix("#{top}/").split("/")
-          steps.each_index.map { File.join(top, *steps[0..it]) }.find { File.symlink?(it) }
-        end
+        # @param path [String] this folder, or one in it
+        # @return [String, nil] the first symbolic link on the way there, see {Way.link}
+        def link_on_the_way(path = directory) = Way.link(path, root:, home:)
 
         # @param path [String] a folder
         # @return [Boolean] whether its names can be listed and followed

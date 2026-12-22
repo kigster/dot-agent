@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "open3"
 require_relative "purging_home"
 
 RSpec::Matchers.define_negated_matcher(:not_be_empty, :be_empty)
@@ -27,21 +28,21 @@ RSpec.describe Dot::Agent::Purge::Backup do
 
   it("is made before anything goes") do
     ready = []
-    allow(FileUtils).to receive(:remove_entry) { ready << File.exist?(File.join(backup, "RESTORE.txt")) }
+    allow(FileUtils).to(receive(:remove_entry).and_wrap_original { |remove, path| path == root ? remove.call(path) : ready << File.exist?(File.join(backup, "RESTORE.txt")) })
     attempt
     expect(ready).to all(be(true)).and(not_be_empty)
   end
 
   it "says where it is before anything goes" do
     said = []
-    allow(FileUtils).to receive(:remove_entry) { said << output.include?("is copied to ~/.local/share/dot-agent/purge-backup/") }
+    allow(FileUtils).to(receive(:remove_entry).and_wrap_original { |remove, path| path == root ? remove.call(path) : said << output.include?("is copied to ~/.local/share/dot-agent/purge-backup/") })
     attempt
     expect(said).to all(be(true)).and(not_be_empty)
   end
 
   it "says where it is and how to restore it" do
     purge
-    expect(output).to include("~/.local/share/dot-agent/purge-backup/", File.read(File.join(backup, "RESTORE.txt")).lines.first.chomp)
+    expect(output).to include("~/.local/share/dot-agent/purge-backup/", "    sh #{File.join(backup, "RESTORE.txt")}\n")
   end
 
   it "is restored by the commands it holds" do
@@ -54,8 +55,16 @@ RSpec.describe Dot::Agent::Purge::Backup do
   it "is not restored over something that is there again" do
     purge
     skill(".claude/skills/mine", "newer")
-    system("/bin/sh", File.join(backup, "RESTORE.txt"))
-    expect(File.read(at(".claude/skills/mine/SKILL.md"))).to include("newer")
+    out, status = Open3.capture2e("/bin/sh", File.join(backup, "RESTORE.txt"))
+    expect([File.read(at(".claude/skills/mine/SKILL.md")), out, status.exitstatus]).to match([/newer/, /not restored: .*mine is there already. Move it away/, 1])
+    expect(File).to exist(at(".codex/skills/category/deep/SKILL.md"))
+  end
+
+  it "is not restored over what dota put there, and says so" do
+    purge
+    skill("dota/mine")
+    link(".claude/skills/mine", at("dota/mine"))
+    expect(Open3.capture2e("/bin/sh", File.join(backup, "RESTORE.txt")).first).to eq("not restored: #{at(".claude/skills/mine")} is there already. Move it away and run this again\n")
   end
 
   it "keeps the permissions" do

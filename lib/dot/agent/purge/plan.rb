@@ -20,7 +20,7 @@ module Dot
           unread.each { left[it] = "it cannot be read, so nobody knows what is in it" }
           @entries = home.places.flat_map { entries_in(it) }
           home.places.each { |place| place.strays.each { left[it] = "not a skill or plugin dota recognises" } }
-          @answer = marketplace&.list || Marketplace::Answer::EMPTY
+          @answer = marketplace ? answer_of(marketplace) : Marketplace::Answer::EMPTY
         end
 
         # @return [AgentHomes::Home]
@@ -69,6 +69,16 @@ module Dot
 
         # @return [Boolean]
         def shared? = home.name == "shared"
+
+        # @param marketplace [Marketplace]
+        # @return [Marketplace::Answer] with the plugins as notes when removing them would write behind a link
+        def answer_of(marketplace)
+          answer = marketplace.list
+          link = marketplace.link(record) if answer.plugins.any?
+          return answer unless link
+
+          answer.with(plugins: [], notes: answer.notes + answer.plugins.map { "#{it.id} stays: removing it would write through the link #{link}, which purge does not follow" })
+        end
 
         # @param place [AgentHomes::Place]
         # @return [Array<Entry>]

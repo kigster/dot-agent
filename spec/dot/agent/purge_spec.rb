@@ -244,6 +244,14 @@ RSpec.describe Dot::Agent::Purge do
       expect(File).to exist(at("dotfiles/skills/mine/SKILL.md"))
     end
 
+    it "is anything in a category folder that became a link while the question waited" do
+      skill(".codex/skills/category/deep")
+      moved = -> { FileUtils.mkdir_p(at("dotfiles")) && File.rename(at(".codex/skills/category"), at("dotfiles/category")) && link(".codex/skills/category", at("dotfiles/category")) }
+      allow(prompt).to receive(:yes?) { File.exist?(at("dotfiles")) || moved.call.is_a?(String) }
+      expect(attempt).to be_a(described_class::Incomplete)
+      expect(File).to exist(at("dotfiles/category/deep/SKILL.md"))
+    end
+
     it "is what an agent keeps for itself, whichever agent's folder it is reached from" do
       skill(".grok/bundled/skills/theirs")
       described_class.new(paths: paths.with(codex: at(".grok/bundled")), reporter:, prompt:, runner:).call(reset: true)
@@ -287,6 +295,56 @@ RSpec.describe Dot::Agent::Purge do
     link(".claude/skills/bad\e[2J", skill("src/mine"))
     purge
     expect(output).to include('bad\e[2J').and(satisfy { !it.include?("\e[2J") })
+  end
+
+  describe "an interrupted deletion" do
+    # @param steps [Integer] how many files and folders go before the interruption
+    # @return [void]
+    def interrupt_after(steps)
+      allow(FileUtils).to receive(:remove_entry).and_wrap_original do |remove, path|
+        path != root && (steps -= 1).negative? ? raise(Interrupt) : remove.call(path)
+      end
+    end
+
+    # @param kind [String]
+    # @return [Array<String>] the names of the folders that still hold a file
+    def remaining(kind) = Dir.children(at(".agents/#{kind}")).select { |name| snapshot(at(".agents/#{kind}/#{name}")).any? }
+
+    let(:found) { Dot::Agent::AgentHomes.new(paths).shared.places.flat_map(&:items).map(&:name) }
+
+    before do
+      file(".agents/skills/mine/SKILL.md")
+      file(".agents/skills/mine/a.md")
+      file(".agents/skills/mine/zz/b.md")
+      %w[.claude-plugin/a.json .claude-plugin/plugin.json .claude-plugin/z.json aa zz].each { file(".agents/plugins/with/#{it}") }
+      %w[hooks/a.sh hooks/hooks.json hooks/z.sh aa zz].each { file(".agents/plugins/without/#{it}") }
+      %w[skills/x/SKILL.md zz].each { file(".agents/plugins/parts/#{it}") }
+    end
+
+    (0..12).each do |steps|
+      it "is found again by the next purge, when #{steps} things were gone" do
+        interrupt_after(steps)
+        expect(attempt).to be_a(Interrupt)
+        expect(%w[skills plugins].flat_map { remaining(it) } - found).to be_empty
+      end
+    end
+  end
+
+  describe "a plugin whose hooks are a link" do
+    it "loses the link, and not what it leads to" do
+      file("dotfiles/hooks/hooks.json", "{}")
+      file("dotfiles/hooks/run.sh")
+      link(".agents/plugins/tools/hooks", at("dotfiles/hooks"))
+      purge
+      expect(people.keys).to eq(%w[dotfiles/hooks/hooks.json dotfiles/hooks/run.sh])
+    end
+  end
+
+  it "removes a skill whose file is called skill.md, where the disk ignores case" do
+    skill(".claude/skills/mine")
+    File.rename(at(".claude/skills/mine/SKILL.md"), at(".claude/skills/mine/skill.md"))
+    skip "this disk minds the case" unless File.exist?(at(".claude/skills/mine/SKILL.md"))
+    expect([attempt, people]).to eq([nil, {}])
   end
 
   describe "agents" do

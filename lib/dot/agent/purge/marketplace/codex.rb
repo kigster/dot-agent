@@ -6,6 +6,9 @@ module Dot
       class Marketplace
         # `codex plugin`, see codex-rs/cli/src/plugin_cmd.rs in https://github.com/openai/codex
         class Codex < Marketplace
+          # @return [Array<String>] see {Marketplace::WRITES}
+          WRITES = %w[plugins config.toml].freeze
+
           private
 
           # @return [Hash{String => String}]

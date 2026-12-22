@@ -8,11 +8,12 @@ module Dot
       # Deletes what was listed and confirmed. Each item is compared with the
       # list again right before it goes, since the question may have waited for hours.
       class Eraser
-        # What makes a folder a skill or a plugin goes last, so the rest of a
-        # folder whose deletion was interrupted is found by the next purge.
+        # What makes a folder a skill or a plugin, relative to it. It goes
+        # last, so the rest of a folder whose deletion was interrupted is found
+        # by the next purge.
         #
         # @return [Array<String>]
-        LAST = [AgentHomes::Shape::SKILL_FILE, *AgentHomes::Shape::MANIFESTS.map { it.split("/").first }, *AgentHomes::Shape::MODULES].freeze
+        LAST = [AgentHomes::Shape::SKILL_FILE, *AgentHomes::Shape::MANIFESTS, *AgentHomes::Shape::PARTS, *AgentHomes::Shape::MODULES].freeze
 
         # @param record [InstallRecord] as it is now
         # @param reporter [Reporter]
@@ -59,9 +60,14 @@ module Dot
           false
         end
 
+        # Every folder down to the item is checked: one that became a link
+        # since would take the deletion somewhere else.
+        #
         # @param entry [Entry]
         # @return [Boolean] whether it is what was listed, in the place it was, and still not dota's
-        def still?(entry) = entry.item.place.link_on_the_way.nil? && !record.installed?(entry.path) && entry.same_as?(entry.path)
+        def still?(entry)
+          entry.item.place.link_on_the_way(File.dirname(entry.path)).nil? && !record.installed?(entry.path) && entry.same_as?(entry.path)
+        end
 
         # @param entry [Entry]
         # @param reason [String]
@@ -74,8 +80,34 @@ module Dot
         def delete(path)
           return File.delete(path) if File.symlink?(path) || !File.directory?(path)
 
-          Dir.children(path).partition { !LAST.include?(it) }.flatten.each { FileUtils.remove_entry(File.join(path, it)) }
+          last = LAST.select { really_in?(path, it) }
+          empty(path, last)
+          last.each { FileUtils.remove_entry(File.join(path, it)) }
+          (last.map { File.dirname(it) }.uniq - ["."]).each { Dir.rmdir(File.join(path, it)) }
           Dir.rmdir(path)
+        end
+
+        # By the names the folder itself lists, since a disk may ignore case,
+        # and never through a link, which may lead out of the item.
+        #
+        # @param path [String]
+        # @param relative [String]
+        # @return [Boolean]
+        def really_in?(path, relative)
+          folder = File.expand_path(File.dirname(relative), path)
+          !File.symlink?(folder) && File.directory?(folder) && Dir.children(folder).include?(File.basename(relative))
+        end
+
+        # @param folder [String]
+        # @param kept [Array<String>] what to leave, relative to the folder
+        # @return [void]
+        # @raise [SystemCallError]
+        def empty(folder, kept)
+          (Dir.children(folder) - kept).each do |name|
+            inside = kept.filter_map { it.delete_prefix("#{name}/") if it.start_with?("#{name}/") }
+            child = File.join(folder, name)
+            inside.any? ? empty(child, inside) : FileUtils.remove_entry(child)
+          end
         end
 
         # What the agent says afterwards counts, not each command's status: one
@@ -86,12 +118,20 @@ module Dot
         def uninstall(plan)
           return [] if plan.plugins.empty?
 
-          problems = plan.plugins.to_h { [it.id, plan.marketplace.remove(it)] }
+          problems = plan.plugins.to_h { [it.id, removal(plan.marketplace, it)] }
           now = plan.marketplace.list
           left = now.known? ? problems.keys & now.plugins.map(&:id) : problems.compact.keys
           left.each { reporter.bad("#{plan.name}: #{it} is still installed#{": #{problems[it]}" if problems[it]}") }
           reporter.ok("#{plan.name}: uninstalled #{problems.size - left.size} of #{problems.size} marketplace plugins")
           left
+        end
+
+        # @param marketplace [Marketplace]
+        # @param plugin [Marketplace::Plugin]
+        # @return [String, nil] what went wrong
+        def removal(marketplace, plugin)
+          link = marketplace.link(record)
+          link ? "#{label.tilde(link)} became a link since it was listed" : marketplace.remove(plugin)
         end
       end
     end
