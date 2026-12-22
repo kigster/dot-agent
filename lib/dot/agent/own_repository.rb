@@ -19,7 +19,7 @@ module Dot
         raise ConfigError, "git could not find the repository of #{directory}: #{Checkout.redact(err.strip)}. #{remedy}" unless status.success?
 
         root, git_directory = out.lines(chomp: true)
-        root = borrowed_from(git_directory, directory) || root
+        root = borrowed_from(git_directory, directory, runner:) || root
         return if File.identical?(root, directory)
 
         raise ConfigError, "#{directory} is not a git repository of its own: git would use the one at #{root}. Nothing was changed; #{remedy}"
@@ -30,15 +30,28 @@ module Dot
       # A `.git` that is a link, or a `gitdir:` file, may name the `.git` of
       # another directory, whose repository a commit would then change. A
       # linked worktree, a submodule and a separate git directory name one
-      # that is not the `.git` of any directory, and pass.
+      # that is not the `.git` of any directory, and pass. So does one that
+      # says, in its core.worktree, that it is this directory's.
       #
       # @param git_directory [String] where git keeps the repository
       # @param directory [String]
+      # @param runner [Sources::Runner]
       # @return [String, nil] the directory whose `.git` it is; nil when it is this one's, or nobody's
-      def borrowed_from(git_directory, directory)
+      def borrowed_from(git_directory, directory, runner:)
         real = File.realpath(git_directory)
         owner = File.dirname(real)
-        owner if File.basename(real) == ".git" && !File.identical?(owner, directory)
+        return if File.basename(real) != ".git" || File.identical?(owner, directory)
+
+        owner unless claims?(real, directory, runner:)
+      end
+
+      # @param git_directory [String] an absolute path without links
+      # @param directory [String]
+      # @param runner [Sources::Runner]
+      # @return [Boolean] whether the repository's own configuration names the directory as its working tree
+      def claims?(git_directory, directory, runner:)
+        out, _err, status = runner.capture("git", "-C", directory, "config", "--local", "core.worktree")
+        status.success? && File.identical?(File.absolute_path(out.chomp, git_directory), directory)
       end
     end
   end

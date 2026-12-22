@@ -133,12 +133,18 @@ git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
 # The first entry of `git worktree list` is the primary checkout, whichever
 # worktree this runs from. Deriving it from --git-common-dir would need a
 # parent-of guess that is wrong for a relocated repository.
-PRIMARY_RECORD="$(git worktree list --porcelain | awk 'BEGIN { RS = "" } { print; exit }')"
-PRIMARY="$(printf '%s\n' "$PRIMARY_RECORD" | awk '/^worktree /{print substr($0, 10); exit}')"
+#
+# No pipe into a reader that stops early, such as `awk '{ print; exit }'` or
+# `grep -q`: under pipefail the writer's SIGPIPE would end this script with
+# 141 and no message, now and then on a busy machine.
+PRIMARY_RECORD="$(git worktree list --porcelain)"
+PRIMARY_RECORD="${PRIMARY_RECORD%%$'\n\n'*}"
+PRIMARY="${PRIMARY_RECORD%%$'\n'*}"
+PRIMARY="${PRIMARY#worktree }"
 [[ -n "$PRIMARY" && -d "$PRIMARY" ]] || die "could not find the primary checkout"
 # A bare repository has no working tree, so .worktrees/ and .gitignore would
 # land inside the git directory. Refuse instead of guessing another checkout.
-if printf '%s\n' "$PRIMARY_RECORD" | grep -qx 'bare'; then
+if [[ "$PRIMARY_RECORD"$'\n' == *$'\nbare\n'* ]]; then
   die "the primary checkout is a bare repository ($PRIMARY) with no working tree; run create-worktree from a normal clone"
 fi
 PRIMARY="$(cd "$PRIMARY" && pwd -P)"

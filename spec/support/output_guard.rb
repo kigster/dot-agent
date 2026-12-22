@@ -6,7 +6,7 @@ require "prism"
 # `MaskedStream`, which masks the passwords in URLs. During a run `$stdout`,
 # `$stderr` and the streams a command is given are all masked, so what is left
 # is code that takes the real ones: the constants, another stream put in the
-# globals, the object behind the mask, or a call that writes to the
+# globals, the object behind the mask, or a call that reaches the
 # descriptor. It parses with Prism, so a comment or a string is no offence.
 module OutputGuard
   # @return [Array<Symbol>] constants that name the process's real streams
@@ -15,8 +15,8 @@ module OutputGuard
   # @return [Array<Symbol>] globals only the launcher may point elsewhere
   GLOBALS = %i[$stdout $stderr $>].freeze
 
-  # @return [Array<Symbol>] calls that write to a stream's descriptor, or a character at a time
-  CALLS = %i[putc pwrite copy_stream sysopen for_fd].freeze
+  # @return [Array<Symbol>] calls that hand out, replace or write to a stream's descriptor, or write a character at a time
+  CALLS = %i[to_io reopen putc pwrite copy_stream sysopen for_fd].freeze
 
   # Finds them in one file.
   class Visitor < Prism::Visitor
