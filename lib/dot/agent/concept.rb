@@ -37,18 +37,27 @@ module Dot
         # @param columns [Integer] the width of the terminal
         # @param programs [Programs] opens files and pages text
         # @param scratch [String] the directory the generated files go below
+        # @param output [String, nil] a file to write instead of printing or opening the document; `-` is out
+        # @param overwrite [Boolean] whether output may replace a file
         # @return [void]
-        # @raise [UsageError] when more than one format is asked for
-        # @raise [Error] when the viewer or the pager cannot be run
+        # @raise [UsageError] when more than one format is asked for, or output does not go with the rest
+        # @raise [Error] when the viewer or the pager cannot be run, or output cannot be written
         #
-        # @example
+        # @example Open a PDF
         #   Dot::Agent::Concept.explain(paths:, out: $stdout, reporter:, formats: [:pdf])
+        # @example Save it
+        #   Dot::Agent::Concept.explain(paths:, out: $stdout, reporter:, formats: [:pdf], output: "dota.pdf")
         def explain(paths:, out:, reporter:, formats: [], env: ENV, columns: Screen.columns(out), programs: Programs.new,
-                    scratch: Dir.tmpdir)
+                    scratch: Dir.tmpdir, output: nil, overwrite: false)
+          format = chosen(formats)
+          raise UsageError, "--overwrite goes with -o FILE" if overwrite && !output
+
           explanation = Explanation.new(paths.explanation)
+          return save(explanation, format, Destination.new(output, out:, reporter:, overwrite:), columns:, scratch:) if output
+
           text = -> { explanation.text(width: text_width(columns), color: color?(out, env)) }
 
-          case chosen(formats)
+          case format
           when :text then out.puts(text.call)
           when :less then programs.page(text.call)
           when :markdown then hand_over("dota-explanation.md", scratch:, programs:, reporter:) { File.write(it, explanation.markdown) }
@@ -105,6 +114,26 @@ module Dot
           return formats.first || FORMATS.first if formats.size < 2
 
           raise UsageError, "#{formats.map { "--#{it}" }.join(" and ")} exclude each other; pass one of them"
+        end
+
+        # @param explanation [Explanation]
+        # @param format [Symbol] one of {FORMATS}
+        # @param destination [Destination]
+        # @param columns [Integer] the width of the terminal, which a file does not follow
+        # @param scratch [String]
+        # @return [void]
+        # @raise [UsageError] for less, which writes no file
+        def save(explanation, format, destination, columns:, scratch:)
+          raise UsageError, "--less shows the text and -o writes it; pass one of them" if format == :less
+
+          destination.check!(binary: format == :pdf)
+          destination.write(
+            case format
+            when :markdown then explanation.markdown
+            when :pdf then explanation.pdf(scratch:)
+            else "#{explanation.text(width: destination.stdout? ? text_width(columns) : MAXIMUM_WIDTH, color: false).chomp}\n"
+            end
+          )
         end
 
         # @param out [IO]

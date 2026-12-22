@@ -86,6 +86,60 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
     it { expect(opened).to be_nil }
   end
 
+  { "--markdown -o saved.md" => ["saved.md", "# "], "-p --output saved.pdf" => ["saved.pdf", "%PDF-"], "-o saved.txt" => ["saved.txt", ""] }
+    .each do |flags, (name, start)|
+    describe "concept explain #{flags}" do
+      let(:argv) { "concept explain #{flags}" }
+
+      it { is_expected.to have_exit_status(0) }
+      it { expect(File.binread(expand_path(name))).to start_with(start) }
+      it("opens nothing") { expect(opened).to be_nil }
+      it { expect(command.stdout).to be_empty }
+      it { expect(command.stderr).to include("wrote saved.") }
+    end
+  end
+
+  describe "concept explain --pdf -o -" do
+    let(:argv) { "concept explain --pdf -o -" }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(command.stdout).to start_with("%PDF-") }
+    it { expect(command.stderr).to be_empty }
+  end
+
+  describe "an existing file" do
+    let(:argv) { "concept explain -m -o programs/less" }
+
+    it { is_expected.to have_exit_status(1) }
+    it { expect(command.stderr).to include("--overwrite") }
+
+    describe "with --overwrite" do
+      let(:argv) { "concept explain -m -o programs/less --overwrite" }
+
+      it { is_expected.to have_exit_status(0) }
+      it { expect(File.read(expand_path("programs/less"))).to start_with("# ") }
+    end
+  end
+
+  # dry-cli itself refuses an option without its value, with status 1.
+  { "--less -o saved.txt" => 64, "-o --pdf" => 64, "--overwrite" => 64, "--pdf -o" => 1 }.each do |flags, status|
+    describe "concept explain #{flags}" do
+      let(:argv) { "concept explain #{flags}" }
+
+      it { is_expected.to have_exit_status(status) }
+      it { expect(command.stderr).not_to be_empty }
+      it { expect(opened).to be_nil }
+      it { expect(Dir.children(expand_path("."))).to contain_exactly("home", "programs", "scratch") }
+    end
+  end
+
+  describe "concept explain --help" do
+    let(:argv) { "concept explain --help" }
+
+    it { is_expected.to have_output(/-o, --output=VALUE/) }
+    it { is_expected.to have_output(/--\[no-\]overwrite/) }
+  end
+
   describe "concept show" do
     let(:argv) { "concept show" }
 

@@ -15,8 +15,8 @@ module OutputGuard
   # @return [Array<Symbol>] globals only the launcher may point elsewhere
   GLOBALS = %i[$stdout $stderr $>].freeze
 
-  # @return [Array<Symbol>] calls that hand out, replace or write to a stream's descriptor, or write a character at a time
-  CALLS = %i[to_io reopen putc pwrite copy_stream sysopen for_fd].freeze
+  # @return [Array<Symbol>] calls that hand out, replace or write to a stream's descriptor, or write a character at a time or unmasked
+  CALLS = %i[to_io reopen putc pwrite copy_stream sysopen for_fd write_verbatim].freeze
 
   # Finds them in one file.
   class Visitor < Prism::Visitor

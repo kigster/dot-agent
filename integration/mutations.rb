@@ -209,7 +209,7 @@ module Integration
     },
     "concept" => {
       "explain prints the document" => [
-        ["lib/dot/agent/cli/concept/explain.rb", "Dot::Agent::Concept.explain(paths:, out:, reporter:, formats:)", 'out.puts("How dota works")']
+        ["lib/dot/agent/cli/concept/explain.rb", "Dot::Agent::Concept.explain(paths:, out:, reporter:, formats:, output:, overwrite:)", 'out.puts("How dota works")']
       ],
       "show draws the flowcharts" => [
         ["lib/dot/agent/cli/concept/show.rb", "Dot::Agent::Concept.show(paths:, out:, reporter:)", 'out.puts("dota install")']
@@ -217,6 +217,9 @@ module Integration
       "neither writes anything" => [
         ["lib/dot/agent/cli/concept/show.rb", "Dot::Agent::Concept.show(paths:, out:, reporter:)",
          'Dot::Agent::Concept.show(paths:, out:, reporter:).then { File.write(File.join(paths.home, "drawn"), "") }']
+      ],
+      "explain -o saves the document as Markdown" => [
+        ["lib/dot/agent/concept/destination.rb", "SafePath.write_atomically(target, content,", 'SafePath.write_atomically(target, "",']
       ]
     },
     "hooks" => {
