@@ -66,6 +66,31 @@ RSpec.describe Dot::Agent::OwnRepository do
     it_behaves_like "a repository of its own"
   end
 
+  # Only its core.worktree tells it from the `.git` of another directory.
+  describe "a separate git directory named .git" do
+    let(:store) { File.join(root, "store") }
+
+    before do
+      FileUtils.mkdir_p(store)
+      HermeticGit.git(root, "init", "--quiet", "--separate-git-dir", File.join(store, ".git"), directory)
+    end
+
+    it("is refused") { expect { verify }.to raise_error(Dot::Agent::ConfigError, /git would use the one at #{Regexp.escape(store)}\./) }
+
+    ["../../home/profile", "%<root>s/home/profile"].each do |worktree|
+      describe "with this directory as its core.worktree, #{worktree}" do
+        before { HermeticGit.git(directory, "config", "core.worktree", format(worktree, root:)) }
+
+        it_behaves_like "a repository of its own"
+      end
+    end
+
+    it "is refused with another directory as its core.worktree" do
+      HermeticGit.git(directory, "config", "core.worktree", home)
+      expect { verify }.to raise_error(Dot::Agent::ConfigError, /git would use the one at #{Regexp.escape(store)}\./)
+    end
+  end
+
   describe "a .git that links to the home directory's" do
     before do
       FileUtils.mkdir_p(directory)
