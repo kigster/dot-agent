@@ -16,21 +16,28 @@ module Dot
       # @param reporter [Reporter]
       # @param prompt [#yes?, nil] asks at a terminal; nil when there is none
       # @param runner [Sources::Runner] runs git
-      def initialize(paths:, reporter:, prompt:, runner: Sources.runner)
+      # @param finished [String] what is done before this, said when the commit or the push fails
+      def initialize(paths:, reporter:, prompt:, runner: Sources.runner, finished: "your files are installed")
         @git = ProfileGit.new(directory: paths.profile, runner:)
         @reporter = reporter
         @prompt = prompt
+        @finished = finished
+        @only = []
       end
 
       # @param yes [Boolean] commit and push without asking
       # @param dry_run [Boolean] print the commands only
+      # @param only [Array<String>, nil] offer to commit no more than these paths, relative to the profile,
+      #   and nothing when none of them changed; nil for everything
       # @return [void]
       # @raise [ConfigError] when the commit or the push that was accepted fails
-      def call(yes: false, dry_run: false)
-        return unless git.repository?
+      def call(yes: false, dry_run: false, only: nil)
+        # An empty list is nothing, and to git no path is every path.
+        return if only&.empty? || !git.repository?
 
+        @only = only.to_a
         changes = read_changes
-        return if changes.nil?
+        return if changes.nil? || (only && changes.empty?)
 
         steps = [(:commit if changes.any?), (:push if git.origin? && (changes.any? || git.unpushed?))].compact
         return if steps.empty?
@@ -56,12 +63,18 @@ module Dot
       # @return [#yes?, nil]
       attr_reader :prompt
 
-      # The install has succeeded by now, so a profile git cannot read is
+      # @return [String] what is done by now, for an error
+      attr_reader :finished
+
+      # @return [Array<String>] the paths a commit is limited to; none for everything
+      attr_reader :only
+
+      # The run before this has succeeded by now, so a profile git cannot read is
       # said and does not turn that into a failure.
       #
       # @return [Array<String>, nil] a status line per path that is not committed; nil when git cannot tell
       def read_changes
-        git.changes
+        git.changes(*only)
       rescue ConfigError => e
         reporter.warn(e.message)
         nil
@@ -81,7 +94,7 @@ module Dot
       # @raise [ConfigError] naming the command to run instead
       def run(steps)
         if steps.include?(:commit)
-          git.commit
+          git.commit(only:)
           reporter.ok("committed your profile as #{ProfileGit::MESSAGE.inspect}")
         end
         return unless steps.include?(:push)
@@ -89,7 +102,7 @@ module Dot
         git.push
         reporter.ok("pushed your profile to origin (#{git.destination})")
       rescue ConfigError => e
-        raise ConfigError, "your files are installed, but #{e.message}"
+        raise ConfigError, "#{finished}, but #{e.message}"
       end
 
       # @param steps [Array<Symbol>]
@@ -102,7 +115,7 @@ module Dot
       # @return [void]
       def print_commands(steps)
         reporter.note("to keep it, run:")
-        steps.each { reporter.say("    #{git.command(it)}") }
+        steps.each { reporter.say("    #{git.command(it, only:)}") }
       end
 
       # @yield the question

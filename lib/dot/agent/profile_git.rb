@@ -27,6 +27,9 @@ module Dot
       # @return [Hash{String => String}] the ref git keeps while something is unfinished => what it is
       UNFINISHED = { "MERGE_HEAD" => "merge", "CHERRY_PICK_HEAD" => "cherry-pick" }.freeze
 
+      # @return [Array<String>] the option that takes `[` and `*` in a path for what they are
+      LITERAL = %w[--literal-pathspecs].freeze
+
       # @return [String] how `git ls-files --stage` starts the line of a link to another repository
       GITLINK = "160000 "
 
@@ -50,7 +53,7 @@ module Dot
       # @return [Array<String>] one `XY path` line per path a commit would take
       # @raise [ConfigError] when git cannot tell
       def changes(*paths)
-        out, = expect!(git("--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--", *paths), "read the status of")
+        out, = expect!(git("--no-optional-locks", *LITERAL, "status", "--porcelain", "--untracked-files=all", "--", *paths), "read the status of")
         out.lines(chomp: true)
       end
 
@@ -60,7 +63,7 @@ module Dot
 
       # @param path [String] relative to the profile
       # @return [Boolean] whether `.gitignore` keeps it out of git
-      def ignored?(path) = git("check-ignore", "--quiet", "--", path).last.success?
+      def ignored?(path) = git(*LITERAL, "check-ignore", "--quiet", "--", path).last.success?
 
       # @return [Boolean] whether `origin` is set
       def origin? = git("remote", "get-url", "origin").last.success?
@@ -105,7 +108,7 @@ module Dot
       # whatever else is changed or staged stays as it is.
       #
       # @param message [String]
-      # @param only [Array<String>] files relative to the profile; everything when empty
+      # @param only [Array<String>] files and folders relative to the profile; everything when empty
       # @return [void]
       # @raise [ConfigError] when the profile is not {#committable!}, when `only` is given during an
       #   unfinished merge or cherry-pick, or when git cannot stage or commit
@@ -113,8 +116,8 @@ module Dot
         retry_with = command(:commit, message:, only:)
         only.empty? ? committable! : narrowable!(retry_with)
         add, narrowed = pathspecs(only)
-        expect!(git("add", *add), "commit", retry_with:)
-        expect!(git("-c", "user.useConfigOnly=true", "commit", "--quiet", "-m", message, *narrowed), "commit", retry_with:)
+        expect!(git(*LITERAL, "add", *add), "commit", retry_with:)
+        expect!(git(*LITERAL, "-c", "user.useConfigOnly=true", "commit", "--quiet", "-m", message, *narrowed), "commit", retry_with:)
       end
 
       # @return [void]

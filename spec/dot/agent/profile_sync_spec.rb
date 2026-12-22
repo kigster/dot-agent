@@ -57,6 +57,26 @@ RSpec.describe Dot::Agent::ProfileSync do
     it("lists what a commit would take") { expect(err.string).to include("     M config/configuration.yml") }
   end
 
+  describe "limited to some paths" do
+    let(:sync) { described_class.new(paths:, reporter:, prompt:).call(yes: true, only:) }
+    let(:only) { ["context/new.md"] }
+
+    before do
+      FileUtils.mkdir_p(File.join(profile, "context"))
+      File.write(File.join(profile, "context", "new.md"), "new\n")
+      sync
+    end
+
+    it("commits those") { expect(HermeticGit.git(profile, "show", "--name-only", "--format=")).to eq("context/new.md\n") }
+    it("leaves the rest") { expect(HermeticGit.git(profile, "status", "--porcelain")).to eq(" M config/configuration.yml\n") }
+
+    context "when the list is empty" do
+      let(:only) { [] }
+
+      it("commits nothing, rather than everything") { expect(log_of(profile)).to eq("Start my dot-agent profile\n") }
+    end
+  end
+
   describe "with more changed files than it lists" do
     before do
       FileUtils.mkdir_p(File.join(profile, "context"))
