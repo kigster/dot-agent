@@ -3,6 +3,9 @@
 // Needs `baseUrl` in the Cypress configuration, and the site served there: http://localhost:8000,
 // or http://localhost:8000/app for a site that lives below a path.
 //
+// The dropdowns are <details>, as in the starter. A nav that opens them with a <button> needs the
+// phone test changed to click it.
+//
 // List every page of the site, by its address below `baseUrl`:
 //   long: true   a reference page or an article, which may scroll
 //   nav: false   reached from another page and not from the nav: an article, the 404 page
@@ -93,13 +96,13 @@ describe("pages", () => {
       cy.viewport(...phone);
       cy.visit(path);
       cy.window().then((page) => {
-        const menus = [...page.document.querySelectorAll("nav details")];
-        const items = [...page.document.querySelectorAll("nav a, nav summary, nav button")];
+        const menus = [...bar(page).querySelectorAll("details")];
+        const items = [...bar(page).querySelectorAll("nav a, nav summary, nav button")];
         const seen = new Set();
 
         [null, ...menus].forEach((open) => {
           menus.forEach((menu) => (menu.open = menu === open));
-          const shown = items.filter((item) => item.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+          const shown = items.filter((item) => item.checkVisibility({ visibilityProperty: true }));
           shown.forEach((item) => seen.add(item));
           const outside = shown.filter((item) => {
             const { left, right, top, bottom } = item.getBoundingClientRect();
