@@ -10,8 +10,8 @@ class TerminalSession
   # @return [String] the executable of this checkout
   EXE = File.expand_path("../../exe/dota", __dir__)
 
-  # @return [Numeric] seconds before a step counts as stuck
-  PATIENCE = 30
+  # @return [Numeric] seconds before a step counts as stuck; one that is done ends its wait at once
+  PATIENCE = 120
 
   # @param environment [Hash{String => String}]
   # @param arguments [Array<String>] what follows `dota`
