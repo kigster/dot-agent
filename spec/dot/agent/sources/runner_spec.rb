@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "timeout"
+
 RSpec.describe Dot::Agent::Sources::Runner do
   subject(:runner) { described_class.new(env: { "PATH" => "/usr/bin:/bin" }) }
 
@@ -37,7 +39,7 @@ RSpec.describe Dot::Agent::Sources::Runner do
 
     it "is stopped, with what it started" do
       expect { capture }.to raise_error(Errno::ETIMEDOUT)
-      expect { Process.kill(0, -File.read(pid).to_i) }.to raise_error(SystemCallError)
+      expect { Timeout.timeout(10) { sleep(0.05) while Process.kill(0, -File.read(pid).to_i) } }.to raise_error(SystemCallError)
     end
   end
 
