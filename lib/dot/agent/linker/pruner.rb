@@ -24,7 +24,7 @@ module Dot
           target = File.readlink(stale)
           return foreign(label, target) unless inside_agents?(stale, target)
 
-          FileUtils.rm_f(stale) unless context.dry_run
+          remove(stale) unless context.dry_run
           context.tally.bump(:pruned)
           context.reporter.ok("#{label} removed, #{target} is gone from #{context.paths.agents}")
         end
@@ -33,6 +33,13 @@ module Dot
 
         # @return [Context]
         attr_reader :context
+
+        # @param stale [String]
+        # @return [void]
+        def remove(stale)
+          FileUtils.rm_f(stale)
+          context.record.forget_link(stale)
+        end
 
         # The target's parent is resolved rather than the target itself, since
         # the target is exactly what no longer exists, so a link left over from

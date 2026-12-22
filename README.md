@@ -89,6 +89,7 @@ dota install
 | `dota local push`                        | Push the profile's commits to `origin`. Alias `p`                                                              |
 | `dota local pull`                        | Fast-forward the profile to `origin`; stops when it has local changes                                          |
 | `dota local clone REPO`                  | Clone your private profile repository into the profile directory. Alias `l`                                    |
+| `dota local remove`                      | Remove what `dota` installed on this machine, its links and the local profile. Alias `r`                       |
 | `dota install`                           | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude`  |
 | `dota refresh`                           | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                    |
 | `dota list`                              | Show every source, how it is narrowed, and what it installed                                                   |
@@ -237,6 +238,19 @@ dota local pull                    # on another machine: fast-forward the profil
 - Each works on the profile's own repository only: it refuses when git would use another one, and ignores `GIT_DIR` and the like.
 - Each takes `-n`, which reaches no network and changes nothing. A refusal, or a git failure, exits 78 and names the command to run.
 
+### Leaving
+
+```bash
+dota local remove -n   # list what would be removed; change nothing
+dota local remove      # list it, ask, then remove it
+dota local remove -y   # without asking
+```
+
+- It removes the files `dota` copied into `~/.agents` and the links it made, then the local profile. A file you edited or added is kept and reported.
+- It needs git 2.29 or newer.
+- It refuses, with exit status 78, unless your remote can give back everything in the profile. It contacts `origin` for the commits, and compares every file with a fresh checkout, so a file git ignores, a token a git filter redacts, a git hook or a git-lfs file stops it too. `-n` does not use the network. Old configurations `dota configure` moved aside are the exception: the list names them, and they go with the profile.
+- It never touches the repository on GitHub, the coding agents, the executables, or the backups in `~/.agents/.backups`. It leaves the fetched sources in `~/.local/share/dot-agent` and says so.
+
 A profile holds:
 
 | Path                               | What it is                                                                              |
@@ -322,6 +336,8 @@ A source is narrowed with `include_skills`, `exclude_skills`, `include_plugins` 
 1. **Assembles** every source into `~/.local/share/dot-agent`: clones or pulls it into `.sources/<name>` (or runs its command there), then builds `skills/` and `plugins/`, applying each source's filters. A `bundled` or `local` source is read in place, from the gem or the profile. A fetch runs in a scratch directory and replaces the previous checkout only once it succeeds.
 1. **Copies** that into `~/.agents`, with `AGENTS.md` (the gem's generic text, then the profile's), the profile's context files, and helper scripts in `~/.agents/bin`. Every symlink is resolved, so `~/.agents` holds real files and depends on nothing else. An item `dota` copied and nobody edited since is brought up to date with its source. Anything else, a skill you made by hand or a copy you edited, is left alone and reported; `--overwrite` saves it under `~/.agents/.backups/` (as `skills/<name>.backup.on.<YYYY-MM-DD>`, say) and installs the source's copy. The exception is an edited `AGENTS.md`, which is saved beside itself as `~/.agents/AGENTS.md.backup.on.<YYYY-MM-DD>`.
 1. **Links** every agent's global instructions file to `~/.agents/AGENTS.md` (see [Instructions](#instructions)), and each folder of `~/.agents` (`bin`, `context`, `plugins`, `skills`) into `~/.claude`. A real file where a folder link would go is never replaced; it is reported as a conflict and skipped. A real `skills`, `commands`, `agents` or `plugins` directory in `~/.claude` gets one link per entry instead, and any other real directory is skipped. A link that already points elsewhere is repointed only under `--overwrite`. Instruction files are handled differently: a real one is moved aside first, as the next section describes.
+
+Every file it copies and every link it makes is recorded in `~/.agents/.dot-agent-installed.csv`, on this machine only. That record is how `dota` tells its own copies from yours: a file whose SHA-256 no longer matches, or that has no row, is yours.
 
 Add `~/.agents/bin` to your `PATH`; `install` reminds you when it is missing. It holds:
 

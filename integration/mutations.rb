@@ -178,16 +178,16 @@ module Integration
     "refresh" => {
       "the changed skill is updated, and the file dropped from it is gone" => [
         ["lib/dot/agent/sources/fetcher.rb", '"pull", "--ff-only", "--quiet"', '"status"'],
-        ["lib/dot/agent/copier/tree.rb", "          FileUtils.rm_rf(to)\n          File.rename(scratch, to)\n",
-         "          FileUtils.cp_r(\"\#{to}/.\", scratch) if to.end_with?(\"/bombe\") && File.directory?(to) && !File.exist?(\"\#{scratch}/notes.md\")\n          " \
-         "FileUtils.rm_rf(to)\n          File.rename(scratch, to)\n"]
+        ["lib/dot/agent/copier/tree.rb", "          File.rename(scratch, to)\n",
+         "          FileUtils.cp(\"\#{replaced}/notes.md\", scratch) if to.end_with?(\"/bombe\") && File.exist?(\"\#{replaced}/notes.md\")\n          " \
+         "File.rename(scratch, to)\n"]
       ],
       "the new skill is there, for Claude too" => [
         ["lib/dot/agent/cli/refresh.rb", "Linker.new(paths:, reporter:, dry_run:, selection: link_selection(paths)).call", ""]
       ],
       "the withdrawn skill is gone, and so is its link" => [
-        ["lib/dot/agent/copier/placer.rb", "FileUtils.rm_rf(path) unless dry_run", ""],
-        ["lib/dot/agent/linker/pruner.rb", "FileUtils.rm_f(stale) unless context.dry_run", ""]
+        ["lib/dot/agent/copier/placer.rb", "erase(path) unless dry_run", ""],
+        ["lib/dot/agent/linker/pruner.rb", "FileUtils.rm_f(stale)", ""]
       ],
       "no installer ran" => [["lib/dot/agent/sources.rb", "install(dry_run:, executables: false)", "install(dry_run:, refetch: true)"]]
     },
@@ -217,6 +217,21 @@ module Integration
       "neither writes anything" => [
         ["lib/dot/agent/cli/concept/show.rb", "Dot::Agent::Concept.show(paths:, out:, reporter:)",
          'Dot::Agent::Concept.show(paths:, out:, reporter:).then { File.write(File.join(paths.home, "drawn"), "") }']
+      ]
+    },
+    "remove" => {
+      INVARIANT => [
+        ["lib/dot/agent/removal.rb", "Eraser.new(plan:, paths:, reporter:).call", "Eraser.new(plan:, paths:, reporter:).call; FileUtils.rm_rf(paths.agents)"]
+      ],
+      "dota local remove --yes exits 78" => [["lib/dot/agent/removal/saved_work.rb", "return backups if precious.empty?", "return backups"]],
+      "a profile that is not all on the remote stays, and so does the rest" => [
+        ["lib/dot/agent/removal.rb", "seen = profile.check!(offline: dry_run)", "FileUtils.rm_f(paths.agents_md); seen = profile.check!(offline: dry_run)"]
+      ],
+      "every file and link dota installed is gone" => [
+        ["lib/dot/agent/removal.rb", "Eraser.new(plan:, paths:, reporter:).call", ""]
+      ],
+      "the profile is gone" => [
+        ["lib/dot/agent/removal/profile.rb", "          erase\n          reporter.ok(\"removed the profile", "          File.rename(doomed, path)\n          reporter.ok(\"removed the profile"]
       ]
     }
   }.flat_map do |step, checks|

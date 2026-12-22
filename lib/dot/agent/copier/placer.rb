@@ -18,7 +18,7 @@ module Dot
         # @param reporter [Reporter]
         # @param dry_run [Boolean]
         # @param overwrite [Boolean]
-        # @param provenance [Provenance] what earlier runs copied into skills/ and plugins/
+        # @param provenance [Provenance] what earlier runs copied
         def initialize(agents:, reporter:, dry_run:, overwrite:, provenance:)
           @provenance = provenance
           @agents = agents
@@ -119,14 +119,28 @@ module Dot
           name = File.basename(path)
           summary = Summary.zero
           if provenance.unchanged?(label, path)
-            FileUtils.rm_rf(path) unless dry_run
+            erase(path) unless dry_run
             reporter.ok("#{label}/#{name} #{dim("removed: the profile no longer installs it")}")
             summary = summary.with(removed: 1)
           elsif File.exist?(path) || File.symlink?(path)
             reporter.warn("#{label}/#{name} is no longer installed but was edited after dot-agent copied it, left alone")
+          else
+            # Perhaps a run was killed while it erased this: take what is left.
+            SafePath.scratch_beside(path) unless dry_run
           end
           provenance.forget(label, name)
           summary
+        end
+
+        # Renamed before it is deleted, so that a run killed in the middle
+        # leaves nothing that passes for a copy somebody edited.
+        #
+        # @param path [String]
+        # @return [void]
+        def erase(path)
+          doomed = SafePath.scratch_beside(path)
+          File.rename(path, doomed)
+          FileUtils.rm_rf(doomed)
         end
 
         # Missing generated output means the build installs none, which is
@@ -342,7 +356,9 @@ module Dot
         # @return [void]
         def copy_item(entry, item, dest)
           Tree.copy(item, dest)
-          provenance.record(entry.label, dest)
+          return if provenance.record(entry.label, dest)
+
+          reporter.warn("#{entry.label}/#{File.basename(dest)} holds a name the install record cannot keep; dota will not update or remove it")
         end
 
         # @param text [String]

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "fileutils"
 
 RSpec.describe Dot::Agent::CLI::Refresh, type: :aruba do
@@ -30,6 +31,26 @@ RSpec.describe Dot::Agent::CLI::Refresh, type: :aruba do
     it { expect(Dir).to exist(File.join(agents, "skills")) }
     it { expect(File).to be_symlink(File.join(home, ".claude", "CLAUDE.md")) }
     it { expect(File).to be_symlink(File.join(home, ".config", "agents", "AGENTS.md")) }
+  end
+
+  # A local skill changes in the profile, and refresh brings the copy and its
+  # row in the record up to date; the row of AGENTS.md, which it does not copy, stays.
+  describe "the install record, when a skill changed since the install" do
+    subject(:record) { File.read(File.join(agents, ".dot-agent-installed.csv")) }
+
+    let(:configuration) { "sources:\n  - name: mine\n    type: skills\n    local: src/skills\n" }
+    let(:source) { File.join(home, ".config/dot-agent/profile/src/skills/tidy/SKILL.md") }
+
+    before do
+      FileUtils.mkdir_p(File.dirname(source))
+      File.write(source, "---\nname: tidy\ndescription: tidies\n---\nold\n")
+      run_command_and_stop("dota install --overwrite --no-executables")
+      File.write(source, "---\nname: tidy\ndescription: tidies\n---\nnew\n")
+      run_command_and_stop("dota refresh")
+    end
+
+    it { is_expected.to include(".agents/skills/tidy/SKILL.md,file,#{Digest::SHA256.file(source).hexdigest}") }
+    it { is_expected.to match(%r{^\.agents/AGENTS\.md,file,\h{64},$}) }
   end
 
   # A refresh before the first install made AGENTS.md: the skills still

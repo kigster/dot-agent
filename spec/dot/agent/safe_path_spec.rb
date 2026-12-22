@@ -202,7 +202,7 @@ RSpec.describe Dot::Agent::SafePath do
 
     describe "with scratch left by an earlier, killed run" do
       before do
-        File.write(File.join(root, "t", ".out.txt.dot-agent-1"), "partial")
+        File.write(File.join(root, "t", ".out.txt.dot-agent-999999999"), "partial")
         described_class.write_atomically(target, "again\n")
       end
 

@@ -17,7 +17,7 @@ module Dot
       #   @return [String] the profile's config/AGENTS.md, which may be absent
       Instructions = Data.define(:generic, :additions) do
         # @return [String] the name under ~/.agents
-        def label = "AGENTS.md"
+        def label = INSTRUCTIONS
 
         # @return [Symbol] the {Selection} part it belongs to
         def part = :agents_md

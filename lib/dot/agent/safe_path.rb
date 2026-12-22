@@ -153,18 +153,44 @@ module Dot
       end
 
       # A hidden name beside path for a copy or write to land under before it
-      # is renamed into place. Any scratch an earlier, killed run left for the
-      # same path is removed first: its pid is not this one, so nothing else
-      # would ever match it.
+      # is renamed into place, or for a folder to be deleted under. It carries
+      # this process's pid, so {.sweep} can tell a scratch a killed run left
+      # from one in use. What is there for the same path is swept first.
       #
       # @param path [String]
       # @return [String]
       def scratch_beside(path)
-        dir = File.dirname(path)
         prefix = ".#{File.basename(path)}.dot-agent-"
-        stale = File.directory?(dir) ? Dir.children(dir).select { it.start_with?(prefix) } : []
+        sweep(File.dirname(path)) { it.start_with?(prefix) }
+        File.join(File.dirname(path), "#{prefix}#{Process.pid}")
+      end
+
+      # Removes the scratch files and folders directly in dir whose run is over.
+      #
+      # @param dir [String]
+      # @yieldparam name [String] narrows it to some names; all of them without a block
+      # @return [void]
+      def sweep(dir)
+        return if File.symlink?(dir) || !File.directory?(dir)
+
+        stale = Dir.children(dir).select do |name|
+          pid = name[/\A\..+\.dot-agent-(\d+)(?:-replaced)?\z/, 1]
+          pid && (!block_given? || yield(name)) && !running?(pid.to_i)
+        end
         FileUtils.rm_rf(stale.map { File.join(dir, it) })
-        File.join(dir, "#{prefix}#{Process.pid}")
+      end
+
+      # @param pid [Integer]
+      # @return [Boolean] whether another process has that pid; this one's own scratch is never in use twice
+      def running?(pid)
+        return false if pid == Process.pid
+
+        Process.kill(0, pid)
+        true
+      rescue Errno::EPERM
+        true
+      rescue Errno::ESRCH, RangeError
+        false
       end
 
       # Writes text beside path under a hidden name and renames it into place,

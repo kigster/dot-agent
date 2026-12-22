@@ -54,4 +54,8 @@ On the other machine, `dota local pull` brings the profile up to date, and `dota
 
 NOTE: `dota install` never replaces a file you edited unless you pass `--overwrite`, and then it saves the old one first.
 
+== Leaving
+
+`dota local remove` removes what dota installed, its links and the local profile. It lists everything and asks first, and keeps every file you edited.
+
 Read more at https://github.com/kigster/dot-agent[the project page].

@@ -152,6 +152,55 @@ module Dot
         expect!(git("merge", "--quiet", *FAST_FORWARD), "pull", retry_with: diverged ? reconcile : command(:pull))
       end
 
+      # Asks git something about the profile, for a question no method here
+      # answers.
+      #
+      # @param arguments [Array<String>] a command that changes nothing in the profile
+      # @param what [String] what git is asked to do to the profile, for the message when it cannot
+      # @param env [Hash{String => String}] variables to set for it
+      # @return [String] what git printed
+      # @raise [ConfigError] when git cannot tell
+      def read(*, what: "read the state of", env: {}) = expect!(git(*, env:), what).first
+
+      # Brings what git knows of `origin`'s branches up to date, and nothing
+      # else: branches origin no longer has are forgotten, local ones and tags
+      # stay. Afterwards `--remotes=origin` is what origin has now.
+      #
+      # @return [void]
+      # @raise [ConfigError] when origin cannot be reached
+      def fetch
+        expect!(git("-c", "fetch.pruneTags=false", "-c", "remote.origin.pruneTags=false", "fetch", "--quiet", "--prune", "--no-tags", "--no-write-fetch-head",
+                    "--no-recurse-submodules", "origin", "+refs/heads/*:refs/remotes/origin/*"),
+                "reach the origin of", retry_with: "git -C #{directory.shellescape} fetch origin")
+      end
+
+      # Asks `origin` itself which tags it has.
+      #
+      # @return [Array<String>] the tags here that origin does not have, or has with another commit or message
+      # @raise [ConfigError] when origin cannot be reached
+      def unpushed_tags
+        return [] if tags.empty?
+
+        (tags - read("ls-remote", "--tags", "origin", what: "reach the origin of").lines(chomp: true)).map { it.split("\trefs/tags/", 2).last }
+      end
+
+      # @return [Array<String>] a line per tag: the object it names, a tab, its full name
+      # @raise [ConfigError] when git cannot tell
+      def tags = read("for-each-ref", "--format=%(objectname)%09%(refname)", "refs/tags").lines(chomp: true)
+
+      # @param minimum [String] such as `2.29`
+      # @return [void]
+      # @raise [ConfigError] when git is older, or does not say what it is
+      def require_version!(minimum)
+        out, = runner.capture("git", "version")
+        version = out[/\d+(\.\d+)+/]
+        return if version && Gem::Version.new(version) >= Gem::Version.new(minimum)
+
+        raise ConfigError, "git #{minimum} or newer is needed, and this is #{version ? "git #{version}" : "one that does not say its version"}"
+      rescue Errno::ENOENT
+        raise ConfigError, "git #{minimum} or newer is needed, and git is not on PATH"
+      end
+
       # @param step [Symbol] :commit, :push or :pull
       # @param message [String] for :commit
       # @param only [Array<String>] for :commit, as in {#commit}
@@ -179,13 +228,14 @@ module Dot
       # @return [Array(Array<String>, Array<String>)] what `git add` and `git commit` take to commit those files, or everything
       def pathspecs(only) = only.empty? ? [["--all"], []] : [["--", *only], ["--only", "--", *only]]
 
-      # @overload git(*arguments)
+      # @overload git(*arguments, **options)
       #   @param arguments [Array<String>] everything after `git -C <profile>`
+      #   @param options [Hash] as {Sources::Runner#capture} takes them
       # @return [Array(String, String, Process::Status)]
       # @raise [ConfigError] when git is not installed, or would use another repository
-      def git(*)
+      def git(*, **)
         own_repository!
-        runner.capture("git", "-C", directory, *)
+        runner.capture("git", "-C", directory, *, **)
       end
 
       # @return [void]
