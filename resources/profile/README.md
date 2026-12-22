@@ -12,7 +12,7 @@ This repository decides what `dota install` puts on a machine. Keep it private: 
 | `src/plugins/`             | Private plugin bundles, installed by a `local: src/plugins` source       |
 
 ```bash
-dota configure           # edit config/configuration.yml, validated on save
+dota configure           # write config/configuration.yml; --edit opens it in your editor
 dota install --dry-run   # see what would change
 dota install             # install from this working tree
 ```

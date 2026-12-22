@@ -80,7 +80,7 @@
 - A clone that is not a profile (no `.dot-agent.yml`, or no `config/configuration.yml`) leaves nothing behind and exits 78.
 - It never touches credentials, and it redacts passwords in URLs it prints.
 - STDOUT stays empty.
-- `configure --edit` opens the profile's `config/configuration.yml`; `configure` without it writes the file from the shipped configuration, and offers the editor at the end.
+- `configure --edit` opens the profile's `config/configuration.yml`; `configure` without it writes the file from one of the shipped configurations, and offers the editor at the end.
 - Without `--with` it uses `$VISUAL`, then `$EDITOR`.
 - `--with` takes `vscode` (`code --wait`), `cursor` (`cursor --wait`), `vim`, `emacs` or `jetbrains`. `jetbrains` is the first of `rubymine`, `idea`, `webstorm` and `pycharm` found on `PATH`, run with `--wait`.
 - After the editor exits it validates the file with both validators (the JSON schema and the Ruby parser). An invalid file stays as edited, and the command exits 78.
