@@ -131,7 +131,8 @@ module Dot
         # @return [Boolean]
         def leads_to?(dest, source) = File.symlink?(dest) && File.readlink(dest) == source
 
-        # The same for a bundle: exactly the copy this run would make.
+        # The same for a bundle: exactly the copy this run would make, or the
+        # one an earlier version made, with its links as they were.
         #
         # @param dest [String]
         # @param source [String]

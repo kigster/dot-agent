@@ -216,6 +216,18 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
     end
   end
 
+  # Killed after the copy or the link was made, and before the record was written.
+  describe "when what was placed was never recorded" do
+    before do
+      sources.install
+      File.write(manifest_file, JSON.generate(JSON.parse(File.read(manifest_file)).slice("checkouts")))
+      sources.install
+    end
+
+    it { expect(output).not_to include("already exists") }
+    it("records it now") { expect(JSON.parse(File.read(manifest_file))["paths"].size).to eq(4) }
+  end
+
   describe "when a clone failed, and somebody then put a directory where it would go" do
     let(:source) { super().merge("repo" => File.join(tmp, "nowhere")) }
 

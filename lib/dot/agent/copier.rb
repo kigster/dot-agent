@@ -31,6 +31,15 @@ module Dot
       # @return [Array<String>] the folders and files the copy puts in ~/.agents
       def self.labels(paths) = Table.for(paths).map(&:label)
 
+      # The copy every step uses: links resolved, `.git` left out, and nothing
+      # at the destination until it is complete.
+      #
+      # @param from [String] a file, a directory, or a link to either
+      # @param to [String] replaced with what from holds
+      # @return [void]
+      # @raise [Error] when something cannot be read
+      def self.copy(from, to) = Tree.copy(from, to)
+
       # @param paths [Paths]
       # @param reporter [Reporter]
       # @param dry_run [Boolean] say what would be copied, write nothing

@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "fileutils"
-
 module Dot
   module Agent
     class Sources
@@ -62,7 +60,7 @@ module Dot
 
           dest = File.join(plugins, name)
           reporter.note("#{source.name}: installing plugin -> plugins/#{name}")
-          claimed = linker.claim(bundle_dir, dest, owner: source.name) { write(bundle_dir, dest) }
+          claimed = linker.claim(bundle_dir, dest, owner: source.name) { Copier.copy(bundle_dir, dest) }
           reporter.ok("plugins/#{name}") if claimed
 
           # An edited copy stays as it is, and so do the skills in it that the filters admit.
@@ -89,15 +87,6 @@ module Dot
 
         # @return [Boolean]
         attr_reader :dry_run
-
-        # @param bundle_dir [String]
-        # @param dest [String]
-        # @return [void]
-        def write(bundle_dir, dest)
-          FileUtils.rm_rf(dest)
-          FileUtils.mkdir_p(File.dirname(dest))
-          FileUtils.cp_r(bundle_dir, dest)
-        end
       end
     end
   end
