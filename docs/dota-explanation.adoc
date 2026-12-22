@@ -72,7 +72,7 @@ At the end `dota install` offers to commit and push what changed in the profile.
 
 `dota refresh` moves every source to its newest commit and updates the skills and plugins in `~/.agents`. It runs no installers.
 
-It records the commit of each repository in `config/source-commits.csv`, and `dota install` uses the recorded commits. Commit and push the profile after a refresh, and a new machine gets the same versions. What an installer or a command fetches has no recorded commit.
+It records the commit of each repository in `config/source-commits.csv`, and `dota install` uses the recorded commits. After a refresh, run `dota local commit` and `dota local push`, and a new machine gets the same versions. What an installer or a command fetches has no recorded commit.
 
 == Hooks
 
@@ -114,7 +114,7 @@ dota install
 
 `dota local pull` stops when you have changes of your own that are not committed. `config/file-manifest.csv` and `config/source-commits.csv`, which `dota` keeps up to date itself, do not stop it.
 
-If machine #1 ran `dota refresh`, a plain `dota install` on machine #2 leaves the older skills in place and says how many are behind. To get the same versions, run `dota local pull` and then `dota install --overwrite`.
+If machine #1 ran `dota refresh` and pushed the profile, run `dota local pull` and then `dota install --overwrite` on machine #2 to get the same versions. A plain `dota install` leaves the older skills in place and says how many are behind.
 
 == The skills you already have
 
