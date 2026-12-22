@@ -1,0 +1,18 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Proves that every check of the integration test can fail: breaks the gem in
+# one way at a time, each in a temporary copy of the checkout, and requires the
+# check named for it to go red. Fails too when a check has no such edit.
+#
+#   bin/integration-mutations
+#
+# It takes a few minutes and all but two of the processors. The edits are in
+# integration/mutations.rb. Standard library only.
+
+require_relative "../integration/mutation_test"
+
+if $PROGRAM_NAME == __FILE__
+  $stdout.sync = true
+  exit(Integration::MutationTest.new.call ? 0 : 1)
+end

@@ -96,6 +96,10 @@ smoke-gem *gem:
 integration *gem:
     {{ bundle }} bin/integration-test {{ gem }}
 
+# Prove that every check of the integration test can fail: break the gem one way at a time, in copies of the checkout. Takes minutes
+integration-mutations:
+    {{ bundle }} bin/integration-mutations
+
 # Every check a release needs, then the gem build, and the smoke and integration tests of that very file. The second
 # guard run catches a tree that `just ci` left dirty (a refreshed coverage badge, say).
 _release-checks:
