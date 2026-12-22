@@ -27,4 +27,8 @@ Integration::Journey.step "local remove takes everything off again, and nothing 
   %w[src/skills/enigma/SKILL.md src/plugins/hut-eight/commands/decode.md context/about-me.md].each do |file|
     desk.moved(desk.profile(file), "profile-again/#{file}")
   end
+  # `install` recorded this one after `local gather`, but dota never wrote it.
+  saved = Dir.glob(".agents/.backups/skills/older-than-dota*/SKILL.md", base: desk.root)
+  expect "a skill dota recorded but did not write is in ~/.agents/.backups, once", saved.size == 1
+  desk.moved(".agents/skills/older-than-dota/SKILL.md", saved.first)
 end
