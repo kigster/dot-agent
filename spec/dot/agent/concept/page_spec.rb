@@ -1,0 +1,51 @@
+# frozen_string_literal: true
+
+RSpec.describe Dot::Agent::Concept::Page do
+  subject(:html) { described_class.new(template: paths.concept_page, flowcharts:).html }
+
+  let(:paths) { Dot::Agent::Paths.default(env: {}, home: "/home/alan") }
+  let(:flowcharts) { [flowchart("First", "flowchart TD\n  a --> b\n"), flowchart("Second", "flowchart TD\n  c --> d\n")] }
+
+  # @param title [String]
+  # @param source [String]
+  # @return [Dot::Agent::Concept::Flowchart]
+  def flowchart(title, source) = Dot::Agent::Concept::Flowchart.new(title:, source:)
+
+  it { is_expected.to start_with("<!DOCTYPE html>") }
+  it { is_expected.not_to include("<%") }
+  it("titles each chart, in order") { expect(html.scan(%r{<h2[^>]*>(.*?)</h2>}).flatten).to eq(%w[First Second]) }
+  it("holds each source as text") { is_expected.to include("<pre>flowchart TD\n  a --&gt; b\n</pre>") }
+  it("gives every element its own id") { expect(html.scan(/ id="([^"]+)"/).flatten.tally.values).to all(eq(1)) }
+
+  describe "with a flowchart that holds HTML" do
+    let(:hostile) { %(</pre><script>alert("1")</script>&amp;) }
+    let(:flowcharts) { [flowchart(hostile, hostile)] }
+
+    it { is_expected.not_to include("<script>alert") }
+
+    it "escapes the title and the source" do
+      expect(html.scan("&lt;/pre&gt;&lt;script&gt;alert(&quot;1&quot;)&lt;/script&gt;&amp;amp;").size).to eq(2)
+    end
+  end
+
+  describe "what it loads" do
+    let(:addresses) { html.scan(/(?:src|href)="([^"]+)"|url\(([^)]{1,40})/).flatten.compact }
+    let(:script) { html[/<script\s[^>]*src=[^>]*>/m] }
+
+    it("is one exact version of Mermaid, and a font of its own") do
+      expect(addresses).to match([start_with("data:font/woff2;base64,"),
+                                  match(%r{\Ahttps://cdn\.jsdelivr\.net/npm/mermaid@\d+\.\d+\.\d+/dist/mermaid\.min\.js\z})])
+    end
+
+    it("is refused when the file is not the one that was read") { expect(script).to match(%r{integrity="sha384-[A-Za-z0-9+/]{64}"}) }
+    it("can be checked across origins") { expect(script).to include('crossorigin="anonymous"') }
+    it("is reported when it does not load") { expect(script).to include("onerror=") }
+  end
+
+  describe "its font" do
+    let(:font) { html[%r{data:font/woff2;base64,([A-Za-z0-9+/=]+)}, 1].unpack1("m") }
+
+    it { expect(font).to start_with("wOF2") }
+    it("comes with its licence") { is_expected.to include("SIL OPEN FONT LICENSE Version 1.1", "The Barlow Project Authors") }
+  end
+end

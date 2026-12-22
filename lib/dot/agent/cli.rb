@@ -30,6 +30,7 @@ module Dot
       register "concept", Concept do |concept|
         concept.register "explain", Concept::Explain
         concept.register "show", Concept::Show
+        concept.register "mermaid", Concept::Mermaid
       end
       register "generate", Generate
       register "install", Install

@@ -97,8 +97,11 @@ module Dot
       # @return [String] the document `concept explain` prints, the only copy of it
       def explanation = File.join(gem_root, "docs", "dota-explanation.adoc")
 
-      # @return [String] the flowcharts `concept show` draws
+      # @return [String] the flowcharts `concept show` and `concept mermaid` draw
       def concept_diagrams = File.join(resources, "concept")
+
+      # @return [String] the template of the page `concept mermaid` puts them in
+      def concept_page = File.join(concept_diagrams, "mermaid.html.erb")
 
       # @return [String] the vendored library that draws them
       def merbmaid = File.join(gem_root, "vendor", "merbmaid", "lib", "merbmaid.rb")

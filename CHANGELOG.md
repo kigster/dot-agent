@@ -1,6 +1,6 @@
 ## [Unreleased]
 
-- Add `dota concept`, the first command in the help. `dota concept explain` prints what dota is for as coloured text, or opens it in `less` (`--less`), as Markdown (`--markdown`) or as a PDF (`--pdf`). `dota concept show` draws how the commands fit together as boxes and arrows.
+- Add `dota concept`, the first command in the help. `dota concept explain` prints what dota is for as coloured text, or opens it in `less` (`--less`), as Markdown (`--markdown`) or as a PDF (`--pdf`). `dota concept show` draws how the commands fit together as boxes and arrows, and `dota concept mermaid` opens the same flowcharts in your browser, drawn by Mermaid.
 - New runtime dependencies: `asciidoctor-pdf`, `asciidown` and `tty-markdown`, loaded only by `dota concept explain`. The gem also carries a copy of [merbmaid](https://github.com/peterc/merbmaid), which draws the diagrams.
 
 ## [1.0.1] - 2026-12-20

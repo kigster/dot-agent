@@ -83,6 +83,7 @@ dota install
 | :---------------------------------- | :------------------------------------------------------------------------------------------------------------ |
 | `dota concept explain [OPTIONS]`    | Explain in words what `dota` does: on the terminal, or as Markdown or PDF in your own viewer                  |
 | `dota concept show`                 | Draw how you use `dota`, from a new machine to leaving, as boxes and arrows                                   |
+| `dota concept mermaid`              | Open the same flowcharts in your browser, drawn by Mermaid                                                    |
 | `dota generate REPO [DIRECTORY]`    | Create your profile, a private git repository, and publish it to REPO                                         |
 | `dota install`                      | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
 | `dota refresh`                      | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                   |
@@ -96,7 +97,7 @@ dota install
 | `dota checkout REPO`                | Clone your private profile repository into the profile directory                                              |
 | `dota configure [--edit] [OPTIONS]` | Write the profile's configuration from the shipped one, block by block; `--edit` opens it in your editor      |
 
-Every command that writes takes `-n` / `--dry-run`. Every command takes `--help`, and every command but `completion` takes `--profile DIR` and `-v` (full backtrace on failure).
+Every command that changes your profile, your configuration or what is installed takes `-n` / `--dry-run`. `dota concept explain --markdown`, `--pdf` and `dota concept mermaid` have no such flag: each writes one file to a new temporary directory and opens it. Every command takes `--help`, and every command but `completion` takes `--profile DIR` and `-v` (full backtrace on failure).
 
 For shell completion, add one line to your shell's startup file:
 
@@ -109,13 +110,16 @@ eval "$(dota completion bash)"   # ~/.bashrc
 
 ```bash
 dota concept show                # the whole flow, as boxes and arrows
-dota concept explain             # the same in words, coloured, at most 95 columns wide
+dota concept mermaid             # the same flowcharts, in your browser
+dota concept explain             # what a profile is and what each step does, in words, at most 95 columns wide
 dota concept explain --less      # in less
 dota concept explain --markdown  # in your default Markdown application
 dota concept explain --pdf       # in your default PDF viewer
 ```
 
-`--text` (the default), `--less`, `--markdown` and `--pdf` exclude each other: two of them exit 64. Text and drawings go to STDOUT, without colour when it is not a terminal or `NO_COLOR` is set. The Markdown and the PDF are written to a temporary directory and stay there, since your viewer reads them after `dota` has exited.
+`--text` (the default), `--less`, `--markdown` and `--pdf` exclude each other: two of them exit 64. Text and drawings go to STDOUT, without colour when it is not a terminal or `NO_COLOR` is set. The Markdown, the PDF and the Mermaid page are written to a temporary directory and stay there, since your viewer reads them after `dota` has exited.
+
+The page loads one exact version of [Mermaid](https://mermaid.js.org) from cdn.jsdelivr.net, and the browser refuses it if its hash differs. Without a network the page shows the source of each flowchart and says why.
 
 ### Generating a profile
 

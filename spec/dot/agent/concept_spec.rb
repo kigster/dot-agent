@@ -123,6 +123,53 @@ RSpec.describe Dot::Agent::Concept do
     end
   end
 
+  describe ".mermaid" do
+    subject(:mermaid) { described_class.mermaid(paths:, reporter:, programs:, scratch:) }
+
+    let(:runner) { RecordingRunner.new }
+    let(:programs) { described_class::Programs.new(runner:, host_os: "darwin25") }
+    let(:scratch) { Dir.mktmpdir("concept-") }
+    let(:opened) { runner.commands.first.last }
+
+    after { FileUtils.remove_entry(scratch) }
+
+    describe "when the browser opens" do
+      before { mermaid }
+
+      it { expect(runner.commands).to match([["open", String]]) }
+      it { expect(File.basename(opened)).to eq("dota-concept.html") }
+      it("writes it below the scratch directory") { expect(opened).to start_with(scratch) }
+      it("keeps the file for the browser") { expect(File.read(opened)).to start_with("<!DOCTYPE html>") }
+      it("holds every flowchart") { expect(File.read(opened)).to include("Set up a machine", "Keep it in step, or leave") }
+      it("says where the file is") { expect(err.string).to include(opened) }
+    end
+
+    describe "when the browser fails" do
+      let(:runner) { RecordingRunner.new(error: Dot::Agent::Error.new("open exited with status 1")) }
+
+      it "keeps the file, which the error names" do
+        expect { mermaid }.to raise_error(Dot::Agent::Error, /status 1/)
+        expect(File).to exist(opened)
+      end
+    end
+
+    describe "when the template is missing" do
+      let(:paths) do
+        Dot::Agent::Paths.default(env: { "DOT_AGENT_RESOURCES" => scratch }, home: "/home/alan")
+      end
+
+      before do
+        FileUtils.mkdir_p(paths.concept_diagrams)
+        File.write(File.join(paths.concept_diagrams, "a.mmd"), "%% title: A\nflowchart TD\n  a --> b\n")
+      end
+
+      it "leaves nothing behind" do
+        expect { mermaid }.to raise_error(SystemCallError)
+        expect(Dir.children(scratch)).to eq(["concept"])
+      end
+    end
+  end
+
   describe ".show" do
     before { described_class.show(paths:, out:, reporter:, env:, columns:) }
 

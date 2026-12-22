@@ -284,6 +284,8 @@ class SmokeGem
       run("dota", "concept", "explain", flag)
       expect("concept explain #{flag} opens a file that starts with #{start.inspect}", File.binread(File.read(path("opened"))).start_with?(start))
     end
+    run("dota", "concept", "mermaid")
+    expect("concept mermaid opens a page holding the flowcharts", File.read(File.read(path("opened"))).match?(/\A<!DOCTYPE html>.*dota install/m))
   end
 
   # @return [void]

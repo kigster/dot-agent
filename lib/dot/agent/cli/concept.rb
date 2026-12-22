@@ -11,7 +11,7 @@ module Dot
         # @return [void]
         # @raise [UsageError] when there are any
         def call(args: [], **)
-          raise UsageError, "no subcommand #{args.first.inspect} in `dota concept`; use explain or show" if args.any?
+          raise UsageError, "no subcommand #{args.first.inspect} in `dota concept`; use explain, show or mermaid" if args.any?
 
           Dry::CLI.new(CLI).call(arguments: %w[concept --help], out:, err:)
         end
