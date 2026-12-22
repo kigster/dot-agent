@@ -129,7 +129,7 @@ RSpec.describe "the packaged gem" do
   it { expect(PackagedGem.specification.executables).to eq(%w[dota pr-review-labels]) }
 
   it { is_expected.to include("docs/dota-explanation.adoc", "vendor/merbmaid/lib/merbmaid.rb", "vendor/merbmaid/LICENSE") }
-  it { is_expected.to include("resources/concept/1-set-up.mmd", "resources/concept/2-keep-in-step.mmd") }
+  it { is_expected.to include("resources/concept/1-set-up.mmd", "resources/concept/2-keep-in-step.mmd", "resources/concept/3-bring-your-skills.mmd") }
   it("ships the page the flowcharts go into") { is_expected.to include("resources/concept/mermaid.html.erb") }
 
   it { is_expected.to include("resources/profile/.dot-agent.yml", "resources/profile/config/AGENTS.md") }

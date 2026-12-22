@@ -22,6 +22,9 @@ module Dot
       # @return [Integer] below this a line holds no sentence, however narrow the terminal
       MINIMUM_WIDTH = 20
 
+      # @return [String] the ANSI SGR code of a diagram's heading: bold yellow
+      HEADING = "1;33"
+
       # @return [Integer] columns left free at the right of the text
       MARGIN = 5
 
@@ -53,6 +56,9 @@ module Dot
           end
         end
 
+        # Prints every diagram under its heading, then what the colours mean.
+        # Without colour there is nothing to explain, so no legend.
+        #
         # @param paths [Paths] where the diagrams are
         # @param out [IO] where the drawings go
         # @param reporter [Reporter] told when the terminal is too narrow
@@ -65,7 +71,11 @@ module Dot
         def show(paths:, out:, reporter:, env: ENV, columns: Screen.columns(out))
           diagrams = Diagrams.new(directory: paths.concept_diagrams, renderer: paths.merbmaid)
           painter = Reporter.new(err: out, color: color?(out, env))
-          out.puts(diagrams.map { "#{painter.paint(it.title, "1;36")}\n\n#{it.drawing}" }.join("\n\n"))
+          diagrams.each do |diagram|
+            out.puts("", painter.paint(diagram.title.upcase, HEADING), "")
+            out.puts(diagram.drawing { |text, kind| painter.paint(text, Kinds.fetch(kind).code) })
+          end
+          out.puts("", Kinds.all.map { painter.paint(" #{it.label} ", it.code) }.join("  ")) if painter.color
           return unless out.tty? && columns < diagrams.width
 
           reporter.warn("this terminal is #{columns} columns wide and the drawing needs #{diagrams.width}; widen it to see the boxes whole")

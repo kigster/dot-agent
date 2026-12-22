@@ -4,16 +4,10 @@ module Dot
   module Agent
     module Concept
       # Draws the Mermaid flowcharts of a directory, in file name order. A
-      # flowchart names itself in a `%% title: ...` comment.
+      # flowchart names itself in a `%% title: ...` comment. Blank lines separate
+      # its branches, which share no box, so that the page can stack them.
       class Diagrams
         include Enumerable
-
-        # Boxes one line tall and close together. The labels in the flowcharts
-        # carry a space at each end, which merbmaid's own padding would add
-        # above and below the text as well.
-        #
-        # @return [Hash{Symbol => Integer}]
-        LAYOUT = { padding_x: 4, padding_y: 2, box_border_padding: 0 }.freeze
 
         # @return [Regexp]
         TITLE = /^%% title: (.+)$/
@@ -64,10 +58,10 @@ module Dot
 
         # @param flowchart [Flowchart]
         # @return [Diagram]
-        # @raise [Error] when merbmaid is missing
+        # @raise [Error] when merbmaid is missing, or a box cannot be drawn
         def draw(flowchart)
           Library.load(renderer)
-          Diagram.new(title: flowchart.title, drawing: ::Merbmaid.render(flowchart.source, **LAYOUT).gsub(/ +$/, ""))
+          Diagram.new(title: flowchart.title, lines: Drawing.new(flowchart.source).lines)
         end
       end
     end

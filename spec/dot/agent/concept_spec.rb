@@ -140,7 +140,7 @@ RSpec.describe Dot::Agent::Concept do
       it { expect(File.basename(opened)).to eq("dota-concept.html") }
       it("writes it below the scratch directory") { expect(opened).to start_with(scratch) }
       it("keeps the file for the browser") { expect(File.read(opened)).to start_with("<!DOCTYPE html>") }
-      it("holds every flowchart") { expect(File.read(opened)).to include("Set up a machine", "Keep it in step, or leave") }
+      it("holds every flowchart") { expect(File.read(opened)).to include("Set up a machine", "Everyday use: change, update or remove") }
       it("says where the file is") { expect(err.string).to include(opened) }
     end
 
@@ -173,7 +173,27 @@ RSpec.describe Dot::Agent::Concept do
   describe ".show" do
     before { described_class.show(paths:, out:, reporter:, env:, columns:) }
 
-    it("colours the titles") { expect(out.string).to include("\e[1;36mSet up a machine\e[0m") }
+    it("prints headings in bold yellow capitals, between blank lines") do
+      expect(out.string).to start_with("\n\e[1;33mSET UP A MACHINE\e[0m\n\n")
+      expect(out.string).to include("\n\n\e[1;33mEVERYDAY USE: CHANGE, UPDATE OR REMOVE\e[0m\n\n")
+    end
+
+    { "dota install" => :dota, "dota local commit" => :git, "dota local remove" => :destructive,
+      "back to work" => :note, "GitHub repository" => :repository }.each do |label, kind|
+      it("paints #{label} as #{kind}") do
+        expect(out.string).to match(/\e\[#{described_class::Kinds.fetch(kind).code}m│ +#{label} +│\e\[0m/)
+      end
+    end
+
+    it("explains the colours on the last line, each label on its own") do
+      legend = described_class::Kinds.all.map { "\e[#{it.code}m #{it.label} \e[0m" }.join("  ")
+      expect(out.string).to end_with("\n\n#{legend}\n")
+    end
+
+    it("prints nothing wider than 95 columns") do
+      expect(out.string.gsub(/\e\[[\d;]*m/, "").lines(chomp: true).map(&:length).max).to be <= 95
+    end
+
     it { expect(out.string).to include("dota local generate", "dota local remove") }
     it { expect(err.string).to be_empty }
 
@@ -188,7 +208,9 @@ RSpec.describe Dot::Agent::Concept do
       let(:out) { StringIO.new }
       let(:columns) { 60 }
 
-      it { expect(out.string).not_to include("\e[") }
+      it { expect(out.string).not_to include("\e") }
+      it("keeps the capitals and the blank lines") { expect(out.string).to start_with("\nSET UP A MACHINE\n\n┌").and include("\n\nEVERYDAY USE: ") }
+      it("has no colours to explain") { expect(out.string.rstrip).to end_with("┘") }
       it("has no terminal to warn about") { expect(err.string).to be_empty }
     end
 

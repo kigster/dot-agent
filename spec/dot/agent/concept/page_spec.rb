@@ -48,4 +48,17 @@ RSpec.describe Dot::Agent::Concept::Page do
     it { expect(font).to start_with("wOF2") }
     it("comes with its licence") { is_expected.to include("SIL OPEN FONT LICENSE Version 1.1", "The Barlow Project Authors") }
   end
+
+  describe "the kinds of boxes" do
+    let(:kinds) { Dot::Agent::Concept::Kinds.all }
+
+    it("have the names of the terminal's legend") do
+      expect(html.scan(%r{<li class="(\w+)">([^<]+)</li>})).to eq(kinds.map { [it.name.to_s, it.label] })
+    end
+
+    it("have the terminal's colours, in one rule for both themes") do
+      expect(html.scan(/^\.(\w+) \{ --box: (\S+); --text: (\S+); \}$/))
+        .to eq(kinds.map { [it.name.to_s, it.background.hex, it.foreground.hex] })
+    end
+  end
 end

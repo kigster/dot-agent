@@ -1,9 +1,10 @@
 %% title: Set up a machine
 flowchart TD
-  generate[ dota local generate ] --> configure[ dota configure ]
-  generate -->|publishes| repo[ your profile: a private GitHub repository ]
-  configure --> install[ dota install ]
-  repo -->|on another machine| clone[ dota local clone ]
+
+  generate[ dota local generate ]:::git --> configure[ dota configure ]:::dota
+  generate -->|publishes| repo[ your profile: a private GitHub repository ]:::repository
+  configure --> install[ dota install ]:::dota
+  repo -->|on another machine| clone[ dota local clone ]:::git
   clone --> install
-  install --> hooks[ dota hooks ]
-  hooks --> work[ work with your agents ]
+  install --> hooks[ dota hooks ]:::dota
+  hooks --> work[ work with your agents ]:::note
