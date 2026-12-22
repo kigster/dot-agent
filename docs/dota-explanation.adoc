@@ -85,7 +85,7 @@ dota install
 
 == Leaving
 
-`dota local remove` removes what dota installed, its links, its hooks and the local profile. It lists everything and asks first, and keeps every file you edited.
+`dota local remove` removes what dota installed, its links and the local profile. It lists everything and asks first, and keeps every file you edited.
 
 ## Further Reading
 
