@@ -219,6 +219,18 @@ RSpec.describe Dot::Agent::Gather do
     end
   end
 
+  describe "a ~/.claude kept with the dotfiles, with dota's skills in it" do
+    { "before the install" => %i[move install], "after it" => %i[install move] }.each do |time, steps|
+      it "gives its own skill and none of dota's, when it was moved #{time}" do
+        skill(".claude/skills/mine")
+        move = -> { File.rename(at(".claude"), at("dotfiles")) && link(".claude", "dotfiles") }
+        steps.each { it == :move ? move.call : install_with_dota("tidy") }
+        gather
+        expect(vendored).to eq(%w[skills/claude/mine/SKILL.md])
+      end
+    end
+  end
+
   describe "links to what is not somebody's own" do
     it "passes over the profile's" do
       skill(".config/dot-agent/profile/src/skills/mine")

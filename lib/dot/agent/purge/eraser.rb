@@ -8,13 +8,6 @@ module Dot
       # Deletes what was listed and confirmed. Each item is compared with the
       # list again right before it goes, since the question may have waited for hours.
       class Eraser
-        # What makes a folder a skill or a plugin, relative to it. It goes
-        # last, so the rest of a folder whose deletion was interrupted is found
-        # by the next purge.
-        #
-        # @return [Array<String>]
-        LAST = [AgentHomes::Shape::SKILL_FILE, *AgentHomes::Shape::MANIFESTS, *AgentHomes::Shape::PARTS, *AgentHomes::Shape::MODULES].freeze
-
         # @param record [InstallRecord] as it is now
         # @param reporter [Reporter]
         # @param label [Sources::Labels]
@@ -53,7 +46,7 @@ module Dot
         def erased?(entry)
           return true unless File.exist?(entry.path) || File.symlink?(entry.path)
 
-          still?(entry) ? delete(entry.path) : report(entry, "it changed since it was listed")
+          still?(entry) ? delete(entry.path, AgentHomes::Shape.marks(entry.item.place.shape)) : report(entry, "it changed since it was listed")
           !File.exist?(entry.path) && !File.symlink?(entry.path)
         rescue SystemCallError => e
           report(entry, e.message)
@@ -74,16 +67,23 @@ module Dot
         # @return [void]
         def report(entry, reason) = reporter.bad("#{label.tilde(entry.path)} is still there: #{reason}")
 
+        # What makes the folder a skill or a plugin goes last, so the rest of
+        # one whose deletion was interrupted is found by the next purge.
+        #
         # @param path [String]
+        # @param marks [Array<String>] relative to it, the last to go last
         # @return [void]
         # @raise [SystemCallError]
-        def delete(path)
+        def delete(path, marks)
           return File.delete(path) if File.symlink?(path) || !File.directory?(path)
 
-          last = LAST.select { really_in?(path, it) }
+          last = marks.select { really_in?(path, it) }
           empty(path, last)
-          last.each { FileUtils.remove_entry(File.join(path, it)) }
-          (last.map { File.dirname(it) }.uniq - ["."]).each { Dir.rmdir(File.join(path, it)) }
+          last.each do |mark|
+            FileUtils.remove_entry(File.join(path, mark))
+            folder = File.expand_path(File.dirname(mark), path)
+            Dir.rmdir(folder) if folder != path && Dir.empty?(folder)
+          end
           Dir.rmdir(path)
         end
 

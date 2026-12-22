@@ -85,7 +85,7 @@ module Dot
         def entries_in(place)
           items = place.items.reject { record.installed?(it.path) }
           if items.any? && (link = place.link_on_the_way)
-            left[place.directory] = "reached through the link #{link}, which purge does not follow" unless link == place.directory && record.installed?(link)
+            left[place.directory] = "reached through the link #{link}, which purge does not follow" unless link == place.directory && record.own_link?(link)
             return []
           end
 

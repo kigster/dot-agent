@@ -181,18 +181,21 @@ RSpec.describe Dot::Agent::Purge do
     end
 
     %w[.claude .claude/skills].each do |folder|
-      it "does not reach through #{folder} when it is a link" do
+      it "does not reach through #{folder}, linked before dota installed anything, and says so" do
         skill("dotfiles/#{folder}/#{"skills/" if folder == ".claude"}kept")
         link(folder, folder == ".claude" ? "dotfiles/.claude" : "../dotfiles/.claude/skills")
+        install_with_dota("tidy")
         expect { purge }.not_to(change { people })
+        expect(output).to include("~/.claude/skills stays: reached through the link #{at(folder)}")
       end
-    end
 
-    it "says so" do
-      skill("dotfiles/kept")
-      link(".claude/skills", "../dotfiles")
-      purge
-      expect(output).to include("~/.claude/skills stays: reached through the link")
+      it "does not reach through #{folder}, moved to the dotfiles afterwards, and says so" do
+        skill(".claude/skills/kept")
+        install_with_dota("tidy")
+        FileUtils.mkdir_p(at("dotfiles")) && File.rename(at(folder), at("dotfiles/it")) && link(folder, at("dotfiles/it"))
+        expect { purge }.not_to(change { people })
+        expect(output).to include("~/.claude/skills stays: reached through the link #{at(folder)}")
+      end
     end
 
     it "leaves a link that leads nowhere" do
@@ -298,35 +301,50 @@ RSpec.describe Dot::Agent::Purge do
   end
 
   describe "an interrupted deletion" do
-    # @param steps [Integer] how many files and folders go before the interruption
+    let(:configuration) { "agents: [{name: claude}, {name: pi}]\nsources: []\n" }
+    let(:clock) { { left: nil } }
+
     # @return [void]
-    def interrupt_after(steps)
-      allow(FileUtils).to receive(:remove_entry).and_wrap_original do |remove, path|
-        path != root && (steps -= 1).negative? ? raise(Interrupt) : remove.call(path)
-      end
+    def arrange
+      %w[skills/mine/SKILL.md skills/mine/a.md skills/mine/agents/openai.yaml skills/mine/package.json skills/mine/plugin.json skills/mine/zz/b.md
+         plugins/with/.claude-plugin/a.json plugins/with/.claude-plugin/plugin.json plugins/with/.claude-plugin/z.json plugins/with/aa plugins/with/skills/x/SKILL.md
+         plugins/without/hooks/a.sh plugins/without/hooks/hooks.json plugins/without/hooks/z.sh plugins/without/aa plugins/without/zz
+         plugins/parts/skills/x/SKILL.md plugins/parts/package.json].each { file(".agents/#{it}") }
+      %w[SKILL.md index.ts package.json plugin.json lib/x.ts a.md m.md y.md zz/z.md README.md].each { file(".pi/agent/extensions/pack/#{it}") }
+      %w[SKILL.md commands/a.md .mcp.json].each { file(".claude/skills/other/#{it}") }
     end
 
-    # @param kind [String]
-    # @return [Array<String>] the names of the folders that still hold a file
-    def remaining(kind) = Dir.children(at(".agents/#{kind}")).select { |name| snapshot(at(".agents/#{kind}/#{name}")).any? }
+    # @return [Array<String>] folders that still hold a file, and that no purge would find again
+    def lost
+      folders = Dir.glob(%w[.agents/skills/* .agents/plugins/* .pi/agent/extensions/* .claude/skills/*].map { at(it) })
+      folders.select { snapshot(it).any? } - Dot::Agent::AgentHomes.new(paths).all.flat_map(&:places).flat_map(&:items).map(&:path)
+    end
 
-    let(:found) { Dot::Agent::AgentHomes.new(paths).shared.places.flat_map(&:items).map(&:name) }
+    # @param steps [Integer] how many files and folders go before the interruption
+    # @return [Boolean] whether there was one
+    def interrupted_after?(steps)
+      arrange
+      clock[:left] = steps
+      described_class.new(paths:, reporter:, prompt:, runner:).call(reset: true)
+      false
+    rescue Interrupt
+      true
+    ensure
+      clock[:left] = nil
+    end
 
     before do
-      file(".agents/skills/mine/SKILL.md")
-      file(".agents/skills/mine/a.md")
-      file(".agents/skills/mine/zz/b.md")
-      %w[.claude-plugin/a.json .claude-plugin/plugin.json .claude-plugin/z.json aa zz].each { file(".agents/plugins/with/#{it}") }
-      %w[hooks/a.sh hooks/hooks.json hooks/z.sh aa zz].each { file(".agents/plugins/without/#{it}") }
-      %w[skills/x/SKILL.md zz].each { file(".agents/plugins/parts/#{it}") }
+      [[File, :unlink], [Dir, :rmdir]].each do |owner, name|
+        allow(owner).to receive(name).and_wrap_original do |remove, *paths|
+          clock[:left] && (clock[:left] -= 1).negative? ? raise(Interrupt) : remove.call(*paths)
+        end
+      end
     end
 
-    (0..12).each do |steps|
-      it "is found again by the next purge, when #{steps} things were gone" do
-        interrupt_after(steps)
-        expect(attempt).to be_a(Interrupt)
-        expect(%w[skills plugins].flat_map { remaining(it) } - found).to be_empty
-      end
+    it "is found again by the next purge, wherever it was interrupted" do
+      steps = (0..).lazy.take_while { interrupted_after?(it) }.map { [it, lost] }.to_a
+      expect(steps.reject { it.last.empty? }).to be_empty
+      expect(steps.size).to be > 30
     end
   end
 

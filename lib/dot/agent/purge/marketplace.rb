@@ -86,7 +86,7 @@ module Dot
         # @return [String, nil] a link on the way to anything the agent writes when it removes a plugin
         def link(record)
           [home.root, *self.class::WRITES.map { File.join(home.root, it) }]
-            .filter_map { AgentHomes::Way.link(it, root: home.root, home: File.expand_path(user_home)) }.find { !record.installed?(it) }
+            .filter_map { AgentHomes::Way.link(it, root: home.root, home: File.expand_path(user_home)) }.find { !record.own_link?(it) }
         end
 
         # @param plugin [Plugin]

@@ -76,14 +76,31 @@ RSpec.describe Dot::Agent::Purge::Marketplace do
   describe "folders behind a link" do
     let(:configuration) { "agents: [{name: claude}]\nsources: []\n" }
 
-    before { FakeAgents.install(bin, "claude", listing: JSON.generate(claude), after: "[]") }
+    before {
+      FakeAgents.install(bin, "claude", listing: JSON.generate(claude), after: "[]")
+      %w[skills plugins].each { FileUtils.mkdir_p(at(".claude/#{it}")) }
+      file(".claude/settings.json", "{}")
+    }
+
+    # What dota installs: a skill, and a plugin that ~/.claude/plugins gets a link to.
+    #
+    # @return [void]
+    def install
+      bundle(".local/share/dot-agent/plugins/dotas")
+      install_with_dota("tidy")
+    end
+
+    # @param linked [String] moved to the dotfiles, with a link in its place
+    # @return [void]
+    def move(linked) = FileUtils.mkdir_p(at("dotfiles")) && File.rename(at(linked), at("dotfiles/it")) && link(linked, at("dotfiles/it"))
 
     %w[.claude .claude/plugins .claude/settings.json].each do |linked|
-      it "leaves the plugins when #{linked} is a link, and names them" do
-        FileUtils.mkdir_p([at("dotfiles"), at(".claude/plugins")]) && file(".claude/settings.json", "{}")
-        File.rename(at(linked), at("dotfiles/it")) && File.symlink(at("dotfiles/it"), at(linked))
-        purge
-        expect([removals, output]).to match([[], /demo@market stays: removing it would write through the link #{Regexp.escape(at(linked))},/])
+      { "before dota installed anything" => %i[move install], "after dota installed something" => %i[install move], "with no install" => %i[move] }.each do |time, steps|
+        it "leaves the plugins when #{linked} became a link #{time}, and names them" do
+          steps.each { it == :move ? move(linked) : install }
+          purge
+          expect([removals, output]).to match([[], /demo@market stays: removing it would write through the link #{Regexp.escape(at(linked))},/])
+        end
       end
     end
 

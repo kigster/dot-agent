@@ -67,6 +67,13 @@ RSpec.describe Dot::Agent::Purge::Backup do
     expect(Open3.capture2e("/bin/sh", File.join(backup, "RESTORE.txt")).first).to eq("not restored: #{at(".claude/skills/mine")} is there already. Move it away and run this again\n")
   end
 
+  it "is not restored through a link that leads nowhere" do
+    purge
+    link(".claude/skills/mine", at("nowhere"))
+    expect(Open3.capture2e("/bin/sh", File.join(backup, "RESTORE.txt")).first).to include("not restored: #{at(".claude/skills/mine")} is there already")
+    expect(File).not_to exist(at("nowhere"))
+  end
+
   it "keeps the permissions" do
     purge
     expect([backup, File.join(backup, ".claude/skills/mine/run.sh")].map { File.stat(it).mode & 0o777 }).to eq([0o700, 0o755])

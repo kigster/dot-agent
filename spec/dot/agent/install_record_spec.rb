@@ -181,6 +181,30 @@ RSpec.describe Dot::Agent::InstallRecord do
     end
   end
 
+  describe "#own_link?" do
+    before do
+      link("../../.agents/skills/tidy", at(".claude/skills/tidy"))
+      record.add(at(".claude/skills/tidy"))
+      record.add(skill)
+    end
+
+    it("is true for a link dota made") { expect(record.own_link?(at(".claude/skills/tidy"))).to be(true) }
+    it("is false for a folder that holds one") { expect(record.own_link?(at(".claude/skills"))).to be(false) }
+    it("is false for a file dota wrote") { expect(record.own_link?(File.join(skill, "SKILL.md"))).to be(false) }
+
+    it "is false for somebody's link to a folder that holds one" do
+      File.rename(at(".claude"), at("dotfiles"))
+      link("dotfiles", at(".claude"))
+      expect([record.installed?(at(".claude")), record.own_link?(at(".claude"))]).to eq([true, false])
+    end
+
+    it "is false once it leads somewhere else" do
+      File.delete(at(".claude/skills/tidy"))
+      link("../../elsewhere", at(".claude/skills/tidy"))
+      expect(record.own_link?(at(".claude/skills/tidy"))).to be(false)
+    end
+  end
+
   describe "#unchanged?" do
     before { record.add(skill) }
 
