@@ -12,7 +12,7 @@ Most people who start with `dota` already have skills and plugins in `~/.claude`
 
 ## Gathering
 
-- It is opt-in. It copies into the private profile, to `src/vendor/skills/<vendor>/<name>` and `src/vendor/plugins/<vendor>/<name>`, because nobody can tell where an old copy came from. The originals stay. After the next `install` one in `~/.agents` is an identical copy, which the `InstallRecord` takes as `dota`'s; the profile then has the original.
+- It is opt-in. It copies into the private profile, to `src/vendor/skills/<vendor>/<name>` and `src/vendor/plugins/<vendor>/<name>`, because nobody can tell where an old copy came from. The originals stay. After the next `install` one in `~/.agents` is recorded, marked as not written by `dota`, so it is saved aside and never deleted: the copy in the profile may have been taken out again without a commit.
 - `<vendor>` is the owner of the git repository the folder is a checkout of, else the owner in the lock file of `npx skills`, else the repository or author its metadata names, else the agent's folder it was in. A repository that holds the agent's folder or the home directory is somebody's dotfiles and does not count.
 - Links are resolved and `.git` is left out. One folder reached by several links is one skill. A skill with a link that leads out of it is refused, since the copy would bring in whatever is there.
 - Plugins for one agent only (Amp, opencode, Pi) are named and not taken: `install` has no way to put them back.

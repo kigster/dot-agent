@@ -42,6 +42,46 @@ RSpec.describe "dota local gather", type: :aruba do
     end
   end
 
+  # The person changes their mind before anything is committed, so the original
+  # in ~/.agents is the only copy left, and dota has it in its record.
+  describe "with a skill in ~/.agents, when the gather is undone after an install" do
+    let(:body) { "---\nname: mine\n---\n\nThe only copy.\n" }
+    let(:mine) { File.join(home, ".agents/skills/mine/SKILL.md") }
+    let(:copies) { Dir.glob("**/mine*/SKILL.md", File::FNM_DOTMATCH, base: File.join(home, ".agents")).map { File.read(File.join(home, ".agents", it)) } }
+
+    before do
+      FileUtils.mkdir_p(File.dirname(mine))
+      File.write(mine, body)
+      publish
+      dota("local gather")
+      dota("install --no-executables")
+      HermeticGit.git(profile, "checkout", "--quiet", "--", ".")
+      FileUtils.rm_rf(File.join(profile, "src/vendor"))
+      HermeticGit.commit_all(profile) # the file manifest, without which `local remove` refuses
+      HermeticGit.git(profile, "push", "--quiet")
+    end
+
+    # @return [void]
+    def publish
+      HermeticGit.git(profile, "init", "--quiet", "--initial-branch", "main")
+      File.write(File.join(profile, ".gitignore"), "config/configuration.schema.json\n*.backup.on.*\n")
+      HermeticGit.commit_all(profile)
+      HermeticGit.git(home, "init", "--quiet", "--bare", File.join(home, "profile.git"))
+      HermeticGit.git(profile, "remote", "add", "origin", File.join(home, "profile.git"))
+      HermeticGit.git(profile, "push", "--quiet", "-u", "origin", "HEAD")
+    end
+
+    ["install --no-executables", "refresh", "local remove --yes"].each do |words|
+      it "`dota #{words}` keeps the original, in the backups", :aggregate_failures do
+        dota(words)
+        expect(command).to have_exit_status(0)
+        expect(copies).to eq([body])
+        expect(File).not_to exist(mine)
+        expect(command.stderr).to match(/mine: .*dota did not write this copy, so it is saved as/)
+      end
+    end
+  end
+
   describe "with lists" do
     before { dota("local gather --except ~/.grok,#{home}/.codex/skills") }
 
