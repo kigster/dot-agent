@@ -23,10 +23,11 @@ module Dot
 
         # @param argv [Array<String>] the command, not through a shell; a Hash in front of it sets or unsets variables
         # @param chdir [String, nil] where to run it
+        # @param env [Hash{String => String}] variables to set for it
         # @return [Array(String, String, Process::Status)] stdout, stderr, status
         # @raise [Errno::ENOENT] when the command is not on PATH
-        def capture(*argv, chdir: nil)
-          chdir ? Open3.capture3(GitEnvironment::UNSET, *argv, chdir:) : Open3.capture3(GitEnvironment::UNSET, *argv)
+        def capture(*argv, chdir: nil, env: {})
+          Open3.capture3(GitEnvironment::UNSET.merge(env), *argv, **{ chdir: }.compact)
         end
 
         # A vendor's command line, run through a shell because it is usually a

@@ -19,6 +19,7 @@ module Dot
         # @param reporter [Reporter]
         def initialize(record:, backups:, paths:, reporter:)
           @record = record
+          @recorded = record.rows.dup
           @backups = backups
           @home = File.expand_path(paths.home)
           @agents = File.expand_path(paths.agents)
@@ -28,6 +29,9 @@ module Dot
 
         # @return [InstallRecord]
         attr_reader :record
+
+        # @return [Array<InstallRecord::Row>] the record as it was when the plan was made
+        attr_reader :recorded
 
         # @return [Array<String>]
         attr_reader :backups

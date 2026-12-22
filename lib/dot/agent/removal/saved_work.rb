@@ -60,13 +60,12 @@ module Dot
           git.require_version!(GIT)
           committed!
           alone!
+          hookless!
           elsewhere!
           git.fetch unless offline
           pushed!
           tagged! unless offline
           Found.new(backups: given_back!, tags: git.tags)
-        rescue ConfigError => e
-          raise ConfigError, "nothing was removed: #{e.message}"
         end
 
         private
@@ -97,6 +96,15 @@ module Dot
           end
         end
 
+        # A hook is a file of the person's own that no commit and no clone has.
+        #
+        # @return [void]
+        def hookless!
+          place = File.join(directory, ".git", "hooks")
+          hooks = File.directory?(place) ? Dir.children(place).reject { it.end_with?(".sample") }.sort : []
+          refuse("has git hooks, which no clone has: #{list(hooks.map { ".git/hooks/#{it}" })}. Move them out, or delete them") if hooks.any?
+        end
+
         # @return [void]
         def elsewhere!
           refuse("has no origin, so nothing else holds a copy of it. Add one, then run `dota local push`") unless git.origin?
@@ -113,7 +121,7 @@ module Dot
           refuse("has commits that origin does not. Run `dota local push`") unless pushed?("HEAD")
           return if pushed?("--all")
 
-          refuse("has another branch, a tag or a stash that origin does not. " \
+          refuse("has another branch, a tag, a note or a stash that origin does not. " \
                  "`git -C #{directory.shellescape} log --all --not --remotes=origin` shows it")
         end
 

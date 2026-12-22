@@ -14,6 +14,10 @@ module Dot
       # deletion, so a run stopped while deleting never leaves half a profile
       # where every command looks; the next removal finishes that one.
       class Profile
+        # @param path [String] a profile
+        # @return [String] what it is called while it is compared for the last time
+        def self.aside(path) = File.join(File.dirname(path), ".#{File.basename(path)}.dot-agent-checking")
+
         # @param paths [Paths]
         # @param reporter [Reporter]
         # @param runner [Sources::Runner]
@@ -87,6 +91,8 @@ module Dot
           while_aside do
             unchanged!(seen, inspect_at(aside, offline: true))
             yield
+            # Whatever was running in the profile could still write there.
+            inspect_at(aside, offline: true, done: "everything but the profile was removed, and it is kept")
           end
           erase
           reporter.ok("removed the profile #{path}")
@@ -115,26 +121,35 @@ module Dot
         attr_reader :runner
 
         # @return [String] what the profile is called while it is compared for the last time
-        def aside = File.join(File.dirname(path), ".#{File.basename(path)}.dot-agent-checking")
+        def aside = self.class.aside(path)
 
         # @param directory [String] the profile, or where it is set aside
         # @param offline [Boolean]
+        # @param done [String] what has happened so far, for the refusal
         # @return [SavedWork::Found]
         # @raise [ConfigError] naming the profile by its usual path
-        def inspect_at(directory, offline:)
+        def inspect_at(directory, offline:, done: "nothing was removed")
           SavedWork.new(directory:, scratch: SafePath.scratch_beside(path), runner:).check!(offline:)
         rescue ConfigError => e
-          raise ConfigError, e.message.gsub(directory, path)
+          raise ConfigError, "#{done}: #{e.message.gsub(directory, path)}"
         end
 
-        # @yield with the profile set aside; it is named for deletion after that, and put back on anything raised
+        # @yield with the profile set aside; it is named for deletion after that, and put back on anything raised,
+        #   or, when something else has taken its place, left where it is, which is said
         # @return [void]
         def while_aside
           File.rename(path, aside)
           yield
           File.rename(aside, doomed)
         ensure
-          File.rename(aside, path) if File.directory?(aside) && !File.exist?(path)
+          return_from_aside if File.directory?(aside)
+        end
+
+        # @return [void]
+        def return_from_aside
+          return File.rename(aside, path) unless File.exist?(path) || File.symlink?(path)
+
+          reporter.warn("your profile is now at #{aside}: something else was made at #{path} meanwhile. Move that away, and rename it back")
         end
 
         # @return [String] what the profile is called while it is being deleted

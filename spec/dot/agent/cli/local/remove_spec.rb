@@ -98,6 +98,42 @@ RSpec.describe "dota local remove", type: :aruba do
     it { expect(command.stderr).to include("dota local push") }
   end
 
+  # What LC_ALL=C makes of the default encoding. The launcher sets it right.
+  describe "in a locale without accents, with names that have some" do
+    around do |example|
+      saved = Encoding.default_external
+      silently { Encoding.default_external = Encoding::US_ASCII }
+      example.run
+    ensure
+      silently { Encoding.default_external = saved }
+    end
+
+    before do
+      write(File.join(profile, "context/caf\u00e9.md"), "coffee\n")
+      write(File.join(profile, "src/skills/tidy/\u00e9t\u00e9.md"), "summer\n")
+      dota("install")
+      HermeticGit.commit_all(profile)
+      HermeticGit.git(profile, "push", "--quiet")
+      write(File.join(home, ".agents/skills/tidy/\u00e0-moi.md"), "mine\n")
+      dota("local remove -y")
+    end
+
+    # @return [void]
+    def silently
+      verbose = $VERBOSE
+      $VERBOSE = nil
+      yield
+    ensure
+      $VERBOSE = verbose
+    end
+
+    it { is_expected.to have_exit_status(0) }
+
+    it "removes what dota installed, and keeps the rest" do
+      expect(tree.map { it.dup.force_encoding(Encoding::UTF_8) }).to eq(%W[.agents/skills/tidy/\u00e0-moi.md .claude/settings.json])
+    end
+  end
+
   describe "with no profile" do
     before do
       FileUtils.rm_rf(profile)

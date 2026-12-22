@@ -289,6 +289,25 @@ RSpec.describe Dot::Agent::Removal do
         HermeticGit.git(dir, "push", "--quiet", "origin", "v1")
         HermeticGit.git(dir, "tag", "-f", "-a", "v1", "-m", "second")
       }, /tags that origin does not: v1/],
+      "a submodule's commits its remote does not have" => [lambda { |dir|
+        embed(File.join(root, "upstream"))
+        HermeticGit.git(dir, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", File.join(root, "upstream"), "src/cloned")
+        publish
+        HermeticGit.commit_all(File.join(dir, "src/cloned"), "Only here")
+        HermeticGit.commit_all(dir, "Follow it")
+        HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
+      }, %r{\.git/modules}],
+      "a note" => [->(dir) { HermeticGit.git(dir, "notes", "add", "-m", "only here") }, /a note or a stash that origin does not/],
+      "a git hook" => [->(dir) { write(File.join(dir, ".git/hooks/pre-commit"), "#!/bin/sh\n") }, %r{git hooks, which no clone has: \.git/hooks/pre-commit}],
+      "a git hook that is a link" => [lambda { |dir|
+        FileUtils.mkdir_p(File.join(dir, ".git/hooks"))
+        File.symlink("/nowhere", File.join(dir, ".git/hooks/post-merge"))
+      }, %r{\.git/hooks/post-merge}],
+      "a folder called .DS_Store" => [->(dir) { write(File.join(dir, ".DS_Store/diary.md"), "only here\n") }, %r{\.DS_Store/diary\.md}],
+      "commits on the detached HEAD of another worktree" => [lambda { |dir|
+        HermeticGit.git(dir, "worktree", "add", "--quiet", "--detach", File.join(root, "tree"))
+        HermeticGit.commit_all(File.join(root, "tree"), "Only here")
+      }, /git worktree list/],
       "another worktree" => [->(dir) { HermeticGit.git(dir, "worktree", "add", "--quiet", "--detach", File.join(root, "tree")) }, /git worktree list/],
       "text a clean filter keeps out of the commit" => [lambda { |dir|
         HermeticGit.git(dir, "config", "filter.strip.clean", "sed s/token=.*/token=REDACTED/")
@@ -453,6 +472,7 @@ RSpec.describe Dot::Agent::Removal do
         HermeticGit.git(dir, "commit", "--quiet", "-m", "Link")
         HermeticGit.git(dir, "push", "--quiet", "origin", "HEAD")
       },
+      "the hooks git ships as samples" => ->(dir) { write(File.join(dir, ".git/hooks/pre-commit.sample"), "#!/bin/sh\n") },
       "a tag origin has" => lambda { |dir|
         HermeticGit.git(dir, "tag", "-a", "v1", "-m", "first")
         HermeticGit.git(dir, "push", "--quiet", "origin", "v1")
@@ -664,10 +684,98 @@ RSpec.describe Dot::Agent::Removal do
       expect(Dir.children(File.dirname(profile))).to eq(%w[profile])
     end
 
+    # Made while the profile is set aside, so putting it back would overwrite it.
+    describe "by a new folder in its place" do
+      let(:runner) do
+        act = change
+        place = profile
+        Class.new(Dot::Agent::Sources::Runner) do
+          define_method(:capture) do |*argv, **options|
+            @listings = @listings.to_i + 1 if argv.include?("ls-tree")
+            FileUtils.mkdir_p(place) if @listings == 3
+            super(*argv, **options).tap { act.call if @listings == 2 && argv.include?("for-each-ref") }
+          end
+        end.new
+      end
+      let(:change) { -> { File.write(File.join(profile, ".env"), "late\n") } }
+      let(:aside) { File.join(File.dirname(profile), ".profile.dot-agent-checking") }
+
+      it "is left where it is, and says where", :aggregate_failures do
+        expect(attempt).to be_a(Dot::Agent::ConfigError)
+        expect(output).to include("your profile is now at #{aside}")
+        expect(File.read(File.join(aside, ".env"))).to eq("late\n")
+        expect(File).to exist(at(".agents/AGENTS.md"))
+      end
+    end
+
     describe "by a tag" do
       let(:change) { -> { HermeticGit.git(profile, "tag", "-a", "late", "-m", "late") } }
 
       it { expect { removal }.to raise_error(Dot::Agent::ConfigError, %r{refs/tags/late was made since}) }
+    end
+  end
+
+  # A shell whose folder is in the profile goes with it to its hidden name.
+  describe "a profile written to while everything else is removed" do
+    let(:aside) { File.join(File.dirname(profile), ".profile.dot-agent-checking") }
+    let(:runner) do
+      folder = aside
+      agents = paths.agents_md
+      Class.new(Dot::Agent::Sources::Runner) do
+        define_method(:capture) do |*argv, **options|
+          File.write(File.join(folder, "late.md"), "late\n") if File.directory?(folder) && !File.exist?(agents)
+          super(*argv, **options)
+        end
+      end.new
+    end
+
+    it "is kept", :aggregate_failures do
+      expect { removal }.to raise_error(Dot::Agent::ConfigError, /everything but the profile was removed, and it is kept: .*late\.md/)
+      expect(File.read(File.join(profile, "late.md"))).to eq("late\n")
+    end
+  end
+
+  # With git-lfs a new clone downloads the text, and only the real origin knows whether it has it.
+  describe "a file git-lfs keeps" do
+    before do
+      write(File.join(root, "gitconfig"), <<~CONFIG)
+        [filter "lfs"]
+        \tclean = "cat > /dev/null; echo pointer"
+        \tsmudge = "cat > /dev/null; test -n \\"$GIT_LFS_SKIP_SMUDGE\\" && echo pointer || echo text"
+      CONFIG
+      ENV["GIT_CONFIG_GLOBAL"] = File.join(root, "gitconfig")
+      write(File.join(profile, ".gitattributes"), "context/about.md filter=lfs\n")
+      write(File.join(profile, "context/about.md"), "text\n")
+      HermeticGit.git(profile, "add", "--all", env: { "GIT_CONFIG_GLOBAL" => File.join(root, "gitconfig") })
+      HermeticGit.git(profile, "commit", "--quiet", "-m", "Track")
+      HermeticGit.git(profile, "push", "--quiet", "origin", "HEAD")
+    end
+
+    it("stops the removal, wherever git-lfs would find it") { expect { removal }.to raise_error(Dot::Agent::ConfigError, %r{context/about\.md}) }
+  end
+
+  describe "an install that runs at the same time" do
+    let(:yes) { false }
+    let(:prompt) { instance_double(TTY::Prompt) }
+
+    describe "before the profile is set aside" do
+      before do
+        allow(prompt).to receive(:yes?) do
+          write(File.join(paths.skills, "fresh/SKILL.md"), "fresh\n")
+          install
+        end
+      end
+
+      it "stops the removal", :aggregate_failures do
+        expect { removal }.to raise_error(Dot::Agent::ConfigError, /nothing was removed: `dota install` ran since/)
+        expect(tree).to include(".agents/skills/fresh/SKILL.md", ".agents/skills/tidy/SKILL.md", ".config/dot-agent/profile/context/about.md")
+      end
+    end
+
+    it "after that finds no profile, and is told why" do
+      File.rename(profile, File.join(File.dirname(profile), ".profile.dot-agent-checking"))
+      expect { Dot::Agent::Sources.new(paths:, reporter: quiet).install }
+        .to raise_error(Dot::Agent::ConfigError, %r{`dota local remove` was stopped, or is running, and has it as ~/\.config/dot-agent/\.profile\.dot-agent-checking})
     end
   end
 

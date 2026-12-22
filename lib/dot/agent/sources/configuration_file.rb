@@ -123,6 +123,12 @@ module Dot
         # @return [void]
         # @raise [ConfigError] saying how to create or fetch the profile
         def missing!
+          aside = Removal::Profile.aside(paths.profile)
+          if File.directory?(aside)
+            raise ConfigError, "no profile at #{labels.tilde(paths.profile)}: `dota local remove` was stopped, or is running, and has it as " \
+                               "#{labels.tilde(aside)}. Run `dota local remove` again to finish, or rename that folder back to keep it"
+          end
+
           raise ConfigError, "no profile at #{labels.tilde(paths.profile)}; " \
                              "run `dota local generate REPO` to create it as your private repository REPO, " \
                              "`dota configure` to write its configuration, then `dota install`; " \

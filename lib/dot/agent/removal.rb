@@ -22,7 +22,7 @@ module Dot
       # @param reporter [Reporter]
       # @param prompt [#yes?, nil] asks at a terminal; nil when there is none
       # @param runner [Sources::Runner] runs git
-      def initialize(paths:, reporter:, prompt:, runner: Sources::Runner.new)
+      def initialize(paths:, reporter:, prompt:, runner: Sources.runner)
         @paths = paths
         @reporter = reporter
         @prompt = prompt
@@ -76,16 +76,23 @@ module Dot
       def remove(plan, seen)
         now = profile.check!
         profile.unchanged!(seen.with(tags: now.tags), now)
+        unless InstallRecord.load(paths).rows == plan.recorded
+          raise ConfigError, "nothing was removed: `dota install` ran since the list was shown; run it again"
+        end
+
         profile.delete(now) { Eraser.new(plan:, paths:, reporter:).call }
         reporter.note("#{paths.work} holds the fetched sources and is left; nothing needs it any more") if File.directory?(paths.work)
       end
 
-      # @return [Boolean]
+      # @return [Boolean] the answer; no when the input ended, since nobody agreed
       # @raise [Interrupt] when the person cancels
       def confirmed?
         prompt.yes?("Remove all of this?", default: false)
-      rescue ::TTY::Reader::InputInterrupt, EOFError
+      rescue ::TTY::Reader::InputInterrupt
         raise Interrupt
+      rescue EOFError
+        reporter.warn("the input ended before you answered")
+        false
       end
     end
   end

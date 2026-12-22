@@ -157,9 +157,10 @@ module Dot
       #
       # @param arguments [Array<String>] a command that changes nothing in the profile
       # @param what [String] what git is asked to do to the profile, for the message when it cannot
+      # @param env [Hash{String => String}] variables to set for it
       # @return [String] what git printed
       # @raise [ConfigError] when git cannot tell
-      def read(*, what: "read the state of") = expect!(git(*), what).first
+      def read(*, what: "read the state of", env: {}) = expect!(git(*, env:), what).first
 
       # Brings what git knows of `origin`'s branches up to date, and nothing
       # else: branches origin no longer has are forgotten, local ones and tags
@@ -227,13 +228,14 @@ module Dot
       # @return [Array(Array<String>, Array<String>)] what `git add` and `git commit` take to commit those files, or everything
       def pathspecs(only) = only.empty? ? [["--all"], []] : [["--", *only], ["--only", "--", *only]]
 
-      # @overload git(*arguments)
+      # @overload git(*arguments, **options)
       #   @param arguments [Array<String>] everything after `git -C <profile>`
+      #   @param options [Hash] as {Sources::Runner#capture} takes them
       # @return [Array(String, String, Process::Status)]
       # @raise [ConfigError] when git is not installed, or would use another repository
-      def git(*)
+      def git(*, **)
         own_repository!
-        runner.capture("git", "-C", directory, *)
+        runner.capture("git", "-C", directory, *, **)
       end
 
       # @return [void]

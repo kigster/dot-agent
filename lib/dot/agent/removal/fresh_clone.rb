@@ -26,6 +26,12 @@ module Dot
         # @return [Regexp] what git puts in place of `$Id$` in a file with the `ident` attribute
         IDENT = /\$Id: \h{40,64} \$/n
 
+        # With it git-lfs does not look for a file's text, and git gives its pointer. The scratch repository's
+        # origin is this machine, so what git-lfs found would prove nothing about the real one.
+        #
+        # @return [Hash{String => String}]
+        POINTERS = { "GIT_LFS_SKIP_SMUDGE" => "1" }.freeze
+
         # @return [Integer] how much of a file is read at a time
         CHUNK = 1 << 20
 
@@ -111,7 +117,7 @@ module Dot
         # @return [Boolean]
         def same_file?(entry, path)
           digest(entry, File.size(path)) { |sum| File.open(path, "rb") { |io| sum << io.read(CHUNK) until io.eof? } } == entry.sha ||
-            (!entry.link? && text(File.binread(path)) == text(git.read("cat-file", "--filters", "#{commit}:#{entry.path}").b))
+            (!entry.link? && text(File.binread(path)) == text(git.read("cat-file", "--filters", "#{commit}:#{entry.path}", env: POINTERS).b))
         end
 
         # @param entry [Entry]
