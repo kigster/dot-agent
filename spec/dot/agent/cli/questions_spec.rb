@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../../support/fake_gh"
+require_relative "../../../support/fake_agents"
 require_relative "../../../support/terminal_session"
 require_relative "../checkout/profile_repository"
 
@@ -284,6 +285,91 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
         expect(session.press(*keys).finish.exitstatus).to eq(0)
         expect(session.seen).to include("to keep it, run:")
         expect([log_of(profile), log_of(bare)]).to all(eq(["Seed the profile"]))
+      end
+    end
+  end
+
+  # No real agent can be reached: PATH is a folder with one fake in it.
+  describe "purge's question" do
+    let(:arguments) { %w[local purge --reset-my-environment] }
+    let(:bin) { File.join(root, "agents-bin") }
+    let(:world_environment) { super().merge("PATH" => bin) }
+    let(:question) { %r{from claude\? \(y/N\)} }
+    let(:second) { %r{from ~/.agents, which all agents share\? \(y/N\)} }
+    let(:skills) { [".claude/skills/mine", ".agents/skills/shared"].map { File.join(home, it, "SKILL.md") } }
+
+    before do
+      FakeAgents.install(bin, "claude", listing: "[]")
+      File.symlink(ProfileRepository::GIT, File.join(bin, "git")) # Bundler, in the environment of a spec, asks it for the gem's files
+      File.write(configuration, "agents: [{name: claude}]\nsources: []\n")
+      skills.each { FileUtils.mkdir_p(File.dirname(it)) && File.write(it, "---\nname: x\n---\n") }
+    end
+
+    describe "at the first agent" do
+      before { session.wait_for(question) }
+
+      { "Ctrl-D" => ["\x04"], "Ctrl-Z" => ["\x1A"], "y, then Ctrl-D" => %W[y \x04], "yes, then Ctrl-Z" => %W[y e s \x1A], "Ctrl-C" => ["\x03"] }.each do |name, keys|
+        it "removes nothing on #{name}, and asks no more", :aggregate_failures do
+          expect(session.press(*keys).finish.exitstatus).to eq(130)
+          expect(session.seen).not_to match(second)
+          expect(skills).to all(satisfy { File.exist?(it) })
+        end
+      end
+
+      { "Enter" => ["\r"], "n" => %W[n \r], "a word that is no answer, then n" => %W[x \r n \r] }.each do |name, keys|
+        it "takes #{name} for a no", :aggregate_failures do
+          expect(session.press(*keys).wait_for(second).press("\r").finish.exitstatus).to eq(0)
+          expect(session.seen).to include("nothing was removed")
+          expect(skills).to all(satisfy { File.exist?(it) })
+        end
+      end
+
+      it "removes nothing when the terminal hangs up, and goes on waiting before that", :aggregate_failures do
+        session.press(*silent_keys)
+        expect(session).to be_running
+        expect(session.hang_up.finish).not_to be_success
+        expect(skills).to all(satisfy { File.exist?(it) })
+      end
+    end
+
+    describe "after a yes for the first agent" do
+      before { session.wait_for(question).press("y", "\r").wait_for(second) }
+
+      { "Ctrl-D" => ["\x04"], "y, then Ctrl-D" => %W[y \x04], "Ctrl-C" => ["\x03"] }.each do |name, keys|
+        it "still removes nothing on #{name}", :aggregate_failures do
+          expect(session.press(*keys).finish.exitstatus).to eq(130)
+          expect(skills).to all(satisfy { File.exist?(it) })
+        end
+      end
+
+      it "still removes nothing when the terminal hangs up", :aggregate_failures do
+        expect(session.hang_up.finish).not_to be_success
+        expect(skills).to all(satisfy { File.exist?(it) })
+      end
+
+      it "removes what got a yes, once every question is answered", :aggregate_failures do
+        expect(skills).to all(satisfy { File.exist?(it) })
+        expect(session.press("n", "\r").finish.exitstatus).to eq(0)
+        expect(skills.map { File.exist?(it) }).to eq([false, true])
+      end
+    end
+
+    # The list was not on the screen yet, so nobody can have agreed to it.
+    describe "with y and Enter pressed before the list is shown" do
+      let(:gate) { File.join(root, "gate") }
+
+      before do
+        File.write(File.join(bin, "claude"), "#!/bin/sh\necho x > #{root}/asked\nuntil [ -f #{gate} ]; do /bin/sleep 0.05; done\necho '[]'\n")
+        Timeout.timeout(30) { sleep 0.05 until session && File.exist?(File.join(root, "asked")) }
+        session.press("y", "\r", "y", "\r")
+        FileUtils.touch(gate)
+        session.wait_for(question)
+      end
+
+      it "waits for an answer", :aggregate_failures do
+        sleep 0.5
+        expect(session).to be_running
+        expect(skills).to all(satisfy { File.exist?(it) })
       end
     end
   end

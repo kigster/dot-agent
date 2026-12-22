@@ -167,7 +167,7 @@ RSpec.describe Dot::Agent::Gather::Chooser do
     end
 
     context "when a real prompt has its input closed" do
-      let(:prompt) { TTY::Prompt.new(input: StringIO.new, output: StringIO.new) }
+      let(:prompt) { Dot::Agent::TerminalPrompt.new(input: File.open(File::NULL), output: StringIO.new) }
 
       it("copies nothing") { expect { expect(attempt).to be_a(Interrupt) }.not_to(change { snapshot(profile) }) }
     end

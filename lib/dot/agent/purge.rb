@@ -15,7 +15,7 @@ module Dot
     # - what an agent's own installer added goes only through that agent's command line ({Marketplace}).
     #
     # @example
-    #   Dot::Agent::Purge.new(paths:, reporter:, prompt: TTY::Prompt.new).call(reset: true, backup: true)
+    #   Dot::Agent::Purge.new(paths:, reporter:, prompt: nil).call(reset: true, backup: true)
     class Purge
       # @return [String] what a run without the flag says
       EXPLANATION = "nothing was changed. This removes skills and plugins that dota did not install, and " \
@@ -27,7 +27,7 @@ module Dot
       # @param reporter [Reporter]
       # @param prompt [#yes?, nil] asks at a terminal; nil when there is none
       # @param runner [Sources::Runner] runs the agents' command lines, found on its PATH
-      def initialize(paths:, reporter:, prompt:, runner: Sources::Runner.new)
+      def initialize(paths:, reporter:, prompt:, runner: Sources.runner)
         @paths = paths
         @reporter = reporter
         @prompt = prompt
