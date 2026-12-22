@@ -1,0 +1,106 @@
+# frozen_string_literal: true
+
+module Dot
+  module Agent
+    class Removal
+      # What a removal will delete and what it will leave, worked out from the
+      # {InstallRecord} and the disk, and shown before anything happens.
+      class Plan
+        # @return [Hash{Symbol => String}] why something recorded is left, by {InstallRecord#status}
+        REASONS = {
+          changed: "changed since dota installed it",
+          through_link: "a folder on the way to it is a symbolic link",
+          elsewhere: "not a place dota links from in this environment"
+        }.freeze
+
+        # @param record [InstallRecord]
+        # @param paths [Paths]
+        # @param reporter [Reporter]
+        def initialize(record:, paths:, reporter:)
+          @record = record
+          @home = File.expand_path(paths.home)
+          @agents = File.expand_path(paths.agents)
+          @reporter = reporter
+          @statuses = record.rows.to_h { [it, record.status(it)] }
+        end
+
+        # @return [InstallRecord]
+        attr_reader :record
+
+        # @return [Array<InstallRecord::Row>] what is still as dota installed it, and nothing else
+        def removable = with(:unchanged)
+
+        # @return [Array<InstallRecord::Row>] what is no longer there, perhaps because an earlier run was stopped
+        def gone = with(:gone)
+
+        # @param profile [Profile] listed last, as it is removed last
+        # @return [void]
+        def show(profile)
+          reporter.warn("there is no install record in #{tilde(agents)}, so no installed file or link is removed") if record.rows.empty?
+          reporter.say(reporter.paint("To be removed", 1))
+          items(removable).each { |path, rows| reporter.say("    #{tilde(path)}#{" (#{rows.size} files)" if rows.size > 1}") }
+          reporter.say("    #{tilde(profile.path)} (the local profile#{"; #{profile.checkout} is kept" if profile.checkout})")
+          report_kept
+        end
+
+        # @param row [InstallRecord::Row]
+        # @param status [Symbol]
+        # @return [void]
+        def report(row, status) = keep(record.path_of(row), REASONS.fetch(status))
+
+        private
+
+        # @return [Hash{InstallRecord::Row => Symbol}] as they were when the plan was made
+        attr_reader :statuses
+
+        # @return [String]
+        attr_reader :home
+
+        # @return [String]
+        attr_reader :agents
+
+        # @return [Reporter]
+        attr_reader :reporter
+
+        # @param status [Symbol]
+        # @return [Array<InstallRecord::Row>]
+        def with(status) = statuses.select { |_, found| found == status }.keys
+
+        # A skill of forty files is one line.
+        #
+        # @param rows [Array<InstallRecord::Row>]
+        # @return [Hash{String => Array<InstallRecord::Row>}] them, by the item each belongs to
+        def items(rows) = rows.group_by { it.link? ? record.path_of(it) : item_of(record.path_of(it)) }
+
+        # @param path [String] a copied file
+        # @return [String] ~/.agents/skills/tidy for a file in it, ~/.agents/AGENTS.md as it is
+        def item_of(path) = File.join(agents, *path.delete_prefix("#{agents}/").split("/").first(2))
+
+        # @return [void]
+        def report_kept
+          statuses.each { |row, status| report(row, status) if REASONS.key?(status) }
+          recorded = record.rows.map { record.path_of(it) }
+          copied = items((removable + with(:changed)).reject(&:link?)).keys.select { File.directory?(it) && !File.symlink?(it) }
+          (copied.flat_map { files_in(it) } - recorded).each { keep(it, "dota did not install it") }
+        end
+
+        # @param path [String]
+        # @return [Array<String>] every file and link in it; a `.git` folder as one
+        def files_in(path)
+          return [path] if File.symlink?(path) || !File.directory?(path) || File.basename(path) == ".git"
+
+          Dir.children(path).sort.flat_map { files_in(File.join(path, it)) }
+        end
+
+        # @param path [String]
+        # @param reason [String]
+        # @return [void]
+        def keep(path, reason) = reporter.warn("#{tilde(path)} kept: #{reason}")
+
+        # @param path [String]
+        # @return [String] with the home directory shown as ~
+        def tilde(path) = path.start_with?("#{home}/") ? "~#{path.delete_prefix(home)}" : path
+      end
+    end
+  end
+end

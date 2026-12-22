@@ -1,0 +1,435 @@
+# frozen_string_literal: true
+
+require "digest"
+require "stringio"
+require "tty-prompt"
+require_relative "checkout/profile_repository"
+
+# Taking everything dota installed off a machine, on a real home made by the
+# real copy and link steps, with the profile pushed to a bare repository on disk.
+RSpec.describe Dot::Agent::Removal do
+  subject(:removal) { described_class.new(paths:, reporter:, prompt:).call(yes:, dry_run:) }
+
+  include_context "with a hermetic git"
+
+  let(:home) { File.realpath(root).then { File.join(it, "home") } }
+  let(:paths) do
+    Dot::Agent::Paths.new(resources: File.join(root, "gem", "resources"), work: File.join(home, ".local/share/dot-agent"),
+                          agents: at(".agents"), claude: at(".claude"), home:)
+  end
+  let(:profile) { paths.profile }
+  let(:err) { StringIO.new }
+  let(:output) { err.string }
+  let(:reporter) { Dot::Agent::Reporter.new(err:, color: false) }
+  let(:quiet) { Dot::Agent::Reporter.new(err: StringIO.new, color: false) }
+  let(:prompt) { nil }
+  let(:yes) { true }
+  let(:dry_run) { false }
+
+  before do
+    { at(".claude/settings.json") => "{}\n",
+      File.join(paths.resources, "config/AGENTS.md") => "# instructions\n",
+      File.join(paths.resources, "bin/setup-worktree") => "#!/bin/sh\n",
+      File.join(paths.skills, "tidy/SKILL.md") => "tidy\n",
+      File.join(paths.skills, "tidy/scripts/run.sh") => "run\n",
+      File.join(profile, ".dot-agent.yml") => "schema_version: 1\ntype: personal-profile\n",
+      File.join(profile, ".gitignore") => ".env*\n.DS_Store\nconfig/configuration.schema.json\n",
+      File.join(profile, "config/configuration.yml") => "sources: []\n",
+      File.join(profile, "config/configuration.schema.json") => "{}\n",
+      File.join(profile, "context/about.md") => "# about\n" }.each { |path, body| write(path, body) }
+    HermeticGit.git(profile, "init", "--quiet", "--initial-branch", "main")
+    HermeticGit.git(root, "init", "--quiet", "--bare", File.join(root, "profile.git"))
+    HermeticGit.git(profile, "remote", "add", "origin", File.join(root, "profile.git"))
+    install
+    publish
+  end
+
+  # @param relative [String]
+  # @return [String] the path below the scratch home
+  def at(relative) = File.join(home, relative)
+
+  # @param path [String]
+  # @param body [String]
+  # @return [void]
+  def write(path, body)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, body)
+  end
+
+  # @return [void]
+  def install
+    Dot::Agent::Copier.new(paths:, reporter: quiet).call
+    Dot::Agent::Linker.new(paths:, reporter: quiet).call
+  end
+
+  # @return [void]
+  def publish
+    HermeticGit.commit_all(profile)
+    HermeticGit.git(profile, "push", "--quiet", "-u", "origin", "HEAD")
+  end
+
+  # @return [Array<String>] every file and link in the home, the work directory left out
+  def tree
+    Dir.glob("**/*", File::FNM_DOTMATCH, base: home).reject { File.directory?(at(it)) && !File.symlink?(at(it)) }
+       .reject { it.start_with?(".local/") }.sort
+  end
+
+  # @return [Exception, nil]
+  def attempt
+    removal
+    nil
+  rescue Dot::Agent::Error, Interrupt => e
+    e
+  end
+
+  describe "a home nobody touched since the install" do
+    before { removal }
+
+    it("keeps only what dota never installed") { expect(tree).to eq(%w[.claude/settings.json]) }
+    it("leaves no empty ~/.agents") { expect(File).not_to exist(paths.agents) }
+    it("leaves the remote repository") { expect(HermeticGit.git(File.join(root, "profile.git"), "log", "--format=%s", "main")).to eq("seed\n") }
+    it("leaves the work directory, and says so") { expect([File.directory?(paths.work), output]).to match([true, include(paths.work)]) }
+    it("says what it removed") { expect(output).to include("removed 5 files and 9 links") }
+    it { expect(output).to include("removed the profile") }
+
+    it "lists all of it first", :aggregate_failures do
+      expect(output).to include("~/.agents/AGENTS.md", "~/.agents/skills/tidy (2 files)", "~/.claude/CLAUDE.md", "~/.config/dot-agent/profile")
+      expect(output.index("~/.agents/skills/tidy")).to be < output.index("removed 5 files")
+    end
+  end
+
+  describe "what somebody edited or added" do
+    before do
+      File.write(at(".agents/skills/tidy/SKILL.md"), "mine\n")
+      write(at(".agents/skills/mine/SKILL.md"), "mine\n")
+      write(at(".agents/skills/tidy/notes/a.md"), "mine\n")
+      FileUtils.mkdir_p(at(".agents/skills/tidy/drafts"))
+      File.delete(at(".codex/AGENTS.md"))
+      File.symlink("../elsewhere.md", at(".codex/AGENTS.md"))
+      removal
+    end
+
+    it "stays" do
+      expect(tree).to eq(%w[.agents/skills/mine/SKILL.md .agents/skills/tidy/SKILL.md .agents/skills/tidy/notes/a.md
+                            .claude/settings.json .codex/AGENTS.md].unshift(".agents/.dot-agent-installed.csv"))
+    end
+
+    it("is reported once") { expect(output.scan("~/.codex/AGENTS.md kept").size).to eq(1) }
+    it("is reported") { expect(output).to include("~/.agents/skills/tidy/SKILL.md kept: changed since dota installed it", "~/.agents/skills/tidy/notes/a.md kept: dota did not install it", "~/.codex/AGENTS.md kept: changed") }
+    it("takes the folders left empty, but not one somebody made") { expect(Dir.children(at(".agents/skills/tidy")).sort).to eq(%w[SKILL.md drafts notes]) }
+    it("says ~/.agents still holds something") { expect(output).to include("#{paths.agents} still holds files") }
+
+    it "is all the record still has" do
+      expect(File.read(at(".agents/.dot-agent-installed.csv")))
+        .to eq("path,kind,sha256,target\n.agents/skills/tidy/SKILL.md,file,#{Digest::SHA256.hexdigest("tidy\n")},\n.codex/AGENTS.md,link,,../.agents/AGENTS.md\n")
+    end
+
+    it("still removes the profile") { expect(File).not_to exist(profile) }
+  end
+
+  describe "a dry run" do
+    let(:dry_run) { true }
+    let(:yes) { false }
+
+    it("changes nothing") { expect { removal }.not_to(change { tree }) }
+
+    it "lists what a run would remove" do
+      removal
+      expect(output).to include("~/.agents/skills/tidy (2 files)", "dry run: nothing was removed")
+    end
+  end
+
+  describe "the question" do
+    let(:yes) { false }
+    let(:prompt) { instance_double(TTY::Prompt, yes?: answer) }
+    let(:answer) { true }
+
+    it "is asked once, with No as the default" do
+      removal
+      expect(prompt).to have_received(:yes?).once.with("Remove all of this?", default: false)
+    end
+
+    it { expect { removal }.to change { File.exist?(profile) }.to(false) }
+
+    describe "when the answer is no" do
+      let(:answer) { false }
+
+      it { expect { removal }.not_to(change { tree }) }
+      it { expect(attempt).to be_nil }
+    end
+
+    describe "when it is cancelled" do
+      before { allow(prompt).to receive(:yes?).and_raise(TTY::Reader::InputInterrupt) }
+
+      it { expect { attempt }.not_to(change { tree }) }
+      it { expect(attempt).to be_a(Interrupt) }
+    end
+
+    describe "when -y is given" do
+      let(:yes) { true }
+
+      it "is not asked" do
+        removal
+        expect(prompt).not_to have_received(:yes?)
+      end
+    end
+
+    describe "when there is no terminal" do
+      let(:prompt) { nil }
+
+      it { expect { removal }.to raise_error(Dot::Agent::UsageError, /-y/) }
+      it { expect { attempt }.not_to(change { tree }) }
+    end
+
+    describe "when an edited file is put back while it waits" do
+      before do
+        File.write(at(".agents/AGENTS.md"), "mine\n")
+        allow(prompt).to receive(:yes?) { File.write(at(".agents/AGENTS.md"), "# instructions\n") }
+        removal
+      end
+
+      it("keeps it, as the list said") { expect(File).to exist(at(".agents/AGENTS.md")) }
+    end
+
+    # Between the list and the answer there is all the time in the world.
+    describe "when a file is edited while it waits" do
+      before do
+        allow(prompt).to receive(:yes?) { File.write(at(".agents/AGENTS.md"), "mine\n") }
+        removal
+      end
+
+      it("keeps the edit") { expect(File.read(at(".agents/AGENTS.md"))).to eq("mine\n") }
+      it { expect(output).to include("~/.agents/AGENTS.md kept: changed") }
+    end
+
+    describe "when the profile is edited while it waits" do
+      before { allow(prompt).to receive(:yes?) { write(File.join(profile, "context/new.md"), "mine\n") } }
+
+      it { expect(attempt).to be_a(Dot::Agent::ConfigError).and have_attributes(message: /dota local commit/) }
+
+      it "keeps the profile" do
+        attempt
+        expect(File.read(File.join(profile, "context/new.md"))).to eq("mine\n")
+      end
+    end
+  end
+
+  # The profile may be the only copy of what it holds.
+  describe "a profile that holds work its remote does not" do
+    # name => [what makes it so, what the refusal says]
+    {
+      "an uncommitted edit" => [->(dir) { File.write(File.join(dir, "context/about.md"), "new\n") }, /dota local commit/],
+      "a new file" => [->(dir) { File.write(File.join(dir, "new.md"), "new\n") }, /dota local commit/],
+      "a new file git is told not to show" => [lambda { |dir|
+        HermeticGit.git(dir, "config", "status.showUntrackedFiles", "no")
+        File.write(File.join(dir, "new.md"), "new\n")
+      }, /dota local commit/],
+      "an unpushed commit" => [->(dir) { HermeticGit.commit_all(dir, "more") }, /dota local push/],
+      "a commit on another branch" => [lambda { |dir|
+        HermeticGit.git(dir, "checkout", "--quiet", "-b", "idea")
+        HermeticGit.commit_all(dir, "idea")
+        HermeticGit.git(dir, "checkout", "--quiet", "main")
+      }, /log --all --not --remotes=origin/],
+      "a stash" => [lambda { |dir|
+        File.write(File.join(dir, "context/about.md"), "new\n")
+        HermeticGit.git(dir, "stash", "--quiet")
+      }, /stash/],
+      "an ignored file" => [->(dir) { File.write(File.join(dir, ".env"), "TOKEN=x\n") }, /\.env/],
+      "no remote" => [->(dir) { HermeticGit.git(dir, "remote", "remove", "origin") }, /no origin/],
+      "no repository" => [->(dir) { FileUtils.rm_rf(File.join(dir, ".git")) }, /not a git repository/],
+      "a broken repository" => [->(dir) { File.delete(File.join(dir, ".git/HEAD")) }, /not a git repository/]
+    }.each do |what, (change, message)|
+      describe "for #{what}" do
+        before { change.call(profile) }
+
+        it { expect { removal }.to raise_error(Dot::Agent::ConfigError, message) }
+        it { expect { attempt }.not_to(change { tree }) }
+      end
+    end
+
+    describe "when the home directory is a repository of its own" do
+      before do
+        FileUtils.rm_rf(File.join(profile, ".git"))
+        HermeticGit.git(home, "init", "--quiet")
+      end
+
+      it { expect { removal }.to raise_error(Dot::Agent::ConfigError, /not a git repository/) }
+    end
+
+    describe "when GIT_DIR names another repository" do
+      before do
+        File.write(File.join(profile, "new.md"), "new\n")
+        ENV["GIT_DIR"] = File.join(root, "profile.git")
+      end
+
+      it { expect { removal }.to raise_error(Dot::Agent::ConfigError, /dota local commit/) }
+    end
+  end
+
+  describe "ignored files dota or the system made" do
+    before do
+      write(File.join(profile, "context/.DS_Store"), "x")
+      removal
+    end
+
+    it { expect(File).not_to exist(profile) }
+  end
+
+  describe "a directory that is not a profile" do
+    before { File.delete(File.join(profile, ".dot-agent.yml")) }
+
+    it { expect { removal }.to raise_error(Dot::Agent::ConfigError, /not a dot-agent profile/) }
+    it { expect { attempt }.not_to(change { tree }) }
+  end
+
+  describe "no profile" do
+    before { FileUtils.rm_rf(profile) }
+
+    it { expect { removal }.to raise_error(Dot::Agent::ConfigError, /no profile/) }
+  end
+
+  describe "a profile that holds the home directory" do
+    let(:paths) { super().with(profile: home) }
+
+    it { expect { removal }.to raise_error(Dot::Agent::ConfigError, /holds/) }
+    it { expect { attempt }.not_to(change { tree }) }
+  end
+
+  describe "a profile that is a link to its checkout" do
+    let(:checkout) { File.join(root, "checkout") }
+
+    before do
+      FileUtils.mv(profile, checkout)
+      File.symlink(checkout, profile)
+      removal
+    end
+
+    it("removes the link") { expect(File).not_to be_symlink(profile) }
+    it("keeps the checkout") { expect(File).to exist(File.join(checkout, "context/about.md")) }
+    it { expect(output).to include("#{checkout} is kept") }
+  end
+
+  describe "a machine with no install record" do
+    before do
+      File.delete(at(".agents/.dot-agent-installed.csv"))
+      removal
+    end
+
+    it("removes no installed file") { expect(File).to exist(at(".agents/skills/tidy/SKILL.md")) }
+    it { expect(output).to include("there is no install record in ~/.agents") }
+    it { expect(File).not_to exist(profile) }
+  end
+
+  describe "a record that names what dota did not install" do
+    let(:record) { at(".agents/.dot-agent-installed.csv") }
+    let(:rows) { "" }
+
+    before do
+      write(at(".ssh/id"), "key\n")
+      write(at("real/SKILL.md"), "key\n")
+      File.symlink("../real", at(".claude/theirs"))
+      FileUtils.mkdir_p(at(".codex/skills"))
+      File.symlink("../../.agents/skills/tidy", at(".codex/skills/theirs"))
+      File.write(record, rows, mode: "a")
+    end
+
+    { "by a path that climbs" => ".agents/skills/../../.ssh/id", "by a file outside ~/.agents" => ".ssh/id" }.each do |how, path|
+      describe how do
+        let(:rows) { "#{path},file,#{Digest::SHA256.hexdigest("key\n")},\n" }
+
+        it { expect { removal }.to raise_error(Dot::Agent::ConfigError, /not an install record/) }
+        it { expect { attempt }.not_to(change { tree }) }
+      end
+    end
+
+    describe "by links that are there, as recorded" do
+      let(:rows) { ".claude/theirs,link,,../real\n.codex/skills/theirs,link,,../../.agents/skills/tidy\n" }
+
+      before { removal }
+
+      it("removes none of them") { expect(tree).to include(".claude/theirs", ".codex/skills/theirs", "real/SKILL.md") }
+      it("removes what it did install") { expect(tree).not_to include(".agents/skills/tidy/SKILL.md") }
+      it { expect(output).to include("~/.claude/theirs kept: not a place dota links from") }
+    end
+  end
+
+  describe "a folder of ~/.agents somebody replaced with a link" do
+    before do
+      FileUtils.mv(at(".agents/skills"), at("my-skills"))
+      File.symlink(at("my-skills"), at(".agents/skills"))
+      removal
+    end
+
+    it("removes nothing through it") { expect(tree).to include("my-skills/tidy/SKILL.md", ".agents/skills") }
+    it { expect(output).to include("~/.agents/skills/tidy/SKILL.md kept: a folder on the way to it is a symbolic link") }
+  end
+
+  # A folder nobody may write in, so what is in it cannot be deleted.
+  describe "a run that cannot finish" do
+    subject(:again) { described_class.new(paths:, reporter:, prompt:).call(yes: true) }
+
+    before { File.chmod(0o500, at(".agents/skills/tidy/scripts")) }
+
+    # @return [void]
+    def unlock = Dir.glob("**/scripts", File::FNM_DOTMATCH, base: at(".agents")).each { File.chmod(0o700, at(".agents/#{it}")) }
+
+    after { unlock }
+
+    it { expect { again }.to raise_error(Dot::Agent::Error, /run it again/) }
+
+    it "keeps the profile" do
+      attempt
+      expect(File).to exist(File.join(profile, ".dot-agent.yml"))
+    end
+
+    it "can be run again, and then leaves nothing" do
+      attempt
+      unlock
+      again
+      expect(tree).to eq(%w[.claude/settings.json])
+    end
+  end
+
+  # The profile is renamed before it is deleted, so a run stopped in the
+  # middle of deleting it never leaves half a profile where the next command looks.
+  describe "a run stopped while it deleted the profile" do
+    let(:half) { File.join(File.dirname(profile), ".profile.dot-agent-removing") }
+
+    before do
+      FileUtils.mv(profile, half)
+      FileUtils.rm_rf(File.join(half, ".git"))
+    end
+
+    it { expect { removal }.to change { File.exist?(half) }.to(false) }
+
+    it "is finished without a question" do
+      described_class.new(paths:, reporter:, prompt:).call(yes: false)
+      expect(output).to include("finished removing the profile")
+    end
+
+    describe "as a dry run" do
+      let(:dry_run) { true }
+
+      it { expect { removal }.not_to(change { File.exist?(half) }) }
+    end
+
+    describe "when a profile was cloned again since" do
+      before do
+        HermeticGit.git(root, "clone", "--quiet", "--branch", "main", File.join(root, "profile.git"), profile)
+        removal
+      end
+
+      it("removes both") { expect([half, profile].select { File.exist?(it) }).to be_empty }
+    end
+
+    describe "when the leftover is a link" do
+      before do
+        FileUtils.mv(half, File.join(root, "precious"))
+        File.symlink(File.join(root, "precious"), half)
+        attempt
+      end
+
+      it { expect(File).to exist(File.join(root, "precious", ".dot-agent.yml")) }
+    end
+  end
+end
