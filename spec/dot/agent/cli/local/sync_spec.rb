@@ -291,6 +291,56 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
     end
   end
 
+  # Containers, CI and `git -c` pass settings this way: an identity,
+  # `safe.directory`, a credential helper. git reads core.worktree, the one
+  # setting that names another directory, from the repository's own file only.
+  {
+    "GIT_CONFIG_COUNT" => ->(key, value) { { "GIT_CONFIG_COUNT" => "1", "GIT_CONFIG_KEY_0" => key, "GIT_CONFIG_VALUE_0" => value } },
+    "GIT_CONFIG_PARAMETERS" => ->(key, value) { { "GIT_CONFIG_PARAMETERS" => "'#{key}'='#{value}'" } }
+  }.each do |name, setting|
+    describe "with an identity passed in #{name}" do
+      before do
+        write_note
+        setting.call("user.email", "ada.lovelace@example.com").each { |variable, value| set_environment_variable(variable, value) }
+        local("commit")
+      end
+
+      it { is_expected.to have_exit_status(0) }
+      it { expect(HermeticGit.git(profile, "log", "-1", "--format=%ae")).to eq("ada.lovelace@example.com\n") }
+    end
+
+    describe "with core.worktree naming another directory in #{name}" do
+      let(:elsewhere) { File.join(root, "elsewhere") }
+
+      before do
+        FileUtils.mkdir_p(elsewhere)
+        File.write(File.join(elsewhere, "secret.txt"), "s3cret\n")
+        write_note
+        setting.call("core.worktree", elsewhere).each { |variable, value| set_environment_variable(variable, value) }
+        local("commit")
+      end
+
+      it("commits the profile's own files, and no other") do
+        expect(HermeticGit.git(profile, "show", "--name-status", "--format=", "HEAD")).to eq("A\tcontext/note.md\n")
+      end
+    end
+  end
+
+  describe "with core.worktree naming another directory in the profile's own repository" do
+    let(:elsewhere) { File.join(root, "elsewhere") }
+
+    before do
+      FileUtils.mkdir_p(elsewhere)
+      write_note
+      HermeticGit.git(profile, "config", "core.worktree", elsewhere)
+      local("commit")
+    end
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(command.stderr).to match(/is not a git repository of its own: git would use the one at .*elsewhere/) }
+    it { expect(log_of(profile)).to eq(["Seed the profile"]) }
+  end
+
   describe "with status.branch, colours and relative paths set in git's configuration" do
     let(:git_extra_config) { "[status]\n\tbranch = true\n\tshort = true\n\trelativePaths = true\n[color]\n\tui = always\n" }
 
@@ -490,6 +540,30 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
 
       it { is_expected.to have_exit_status(78) }
       it { expect(command.stderr).to include("no branch checked out") }
+    end
+
+    describe "when there is no commit here yet, and an ignored file origin has too" do
+      let(:env_file) { File.join(profile, ".env") }
+
+      before do
+        File.write(File.join(other, ".env"), "KEY=theirs\n")
+        HermeticGit.commit_all(other, "Add .env")
+        HermeticGit.git(other, "push", "--quiet", "origin", "HEAD")
+        FileUtils.rm_rf(File.join(profile, ".git"))
+        HermeticGit.git(profile, "init", "--quiet", "--initial-branch", "main")
+        HermeticGit.git(profile, "remote", "add", "origin", bare)
+        File.write(File.join(profile, ".git", "info", "exclude"), "*\n")
+        File.write(env_file, "KEY=mine\n")
+      end
+
+      ["pull", "pull -n"].each do |words|
+        it "#{words} refuses and leaves the file alone", :aggregate_failures do
+          local(words)
+          expect(command).to have_exit_status(78)
+          expect(command.stderr).to include("has no commit yet", "`dota local clone REPO`")
+          expect(File.read(env_file)).to eq("KEY=mine\n")
+        end
+      end
     end
 
     describe "when origin cannot be reached" do

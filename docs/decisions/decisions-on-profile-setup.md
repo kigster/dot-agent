@@ -61,7 +61,7 @@ flowchart LR
 
 - `commit` (alias `c`) runs the `config validate` checks before it touches git, and refuses until they pass. It commits every change as `Update my dot-agent profile`, or as `-m MESSAGE`. It refuses while a merge conflict is unresolved, and when the profile holds a git repository that is not a declared submodule, whose files git would leave out. `-n` refuses the same. With nothing changed it says so and exits 0.
 - `push` (alias `p`) pushes HEAD to `origin`. Changes that are not committed stay behind, and it says so.
-- `pull` only fast-forwards, whatever `pull.rebase` says. It stops when there are local changes, untracked files included, when both sides have commits, and when it would replace a file ignored here.
+- `pull` only fast-forwards, whatever `pull.rebase` says. It stops when there are local changes, untracked files included, when both sides have commits, when it would replace a file ignored here, and before the first commit, where git gives no such protection.
 - Before anything else git is asked which repository it would use, and each refuses unless that is the profile, so a home directory kept in git is never committed to.
 - `-n` reaches no network and changes nothing. Refusals and git failures exit 78 and name the command to run.
 - They share `ProfileGit` with the offer `install` makes.

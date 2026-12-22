@@ -7,6 +7,7 @@
 - `dota configure` first asks which configuration to start from: Ruby, Python, JS/TS, Claude Code, Codex, Gemini Neon, Minimal, Complete, or Select manually. `--flow` takes the same choice without a terminal. **Breaking:** `--flow custom` is now `--flow manual`, and `dota configure` no longer starts with the questions about each block.
 - `dota configure` then opens your context files (`context/*.md`) one by one in your editor and commits the ones you write in, and nothing else. `--no-context` skips this; without a terminal it is skipped.
 - `dota configure` can install Google's Antigravity CLI (`agy`).
+- `dota install` and `dota refresh` no longer pull the repository around a source checkout whose `.git` is damaged, such as a home directory kept in git; `dota install --refetch` clones the source again.
 - `dota --help` groups the commands under headings.
 - Add `dota concept`, the first command in the help. `dota concept explain` prints what dota is for as coloured text, or opens it in `less` (`--less`), as Markdown (`--markdown`) or as a PDF (`--pdf`). `dota concept show` draws how the commands fit together as boxes and arrows, and `dota concept mermaid` opens the same flowcharts in your browser, drawn by Mermaid.
 - New runtime dependencies: `asciidoctor-pdf`, `asciidown` and `tty-markdown`, loaded only by `dota concept explain`. The gem also carries a copy of [merbmaid](https://github.com/peterc/merbmaid), which draws the diagrams.

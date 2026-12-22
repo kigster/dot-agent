@@ -11,6 +11,8 @@ module Dot
           repository!
           origin!
           raise ConfigError, "your profile has changes that are not committed; run #{dota("local commit")} first" if git.changed?
+
+          git.pullable!
           return reporter.note("dry run: would run `#{git.command(:pull)}`") if dry_run
 
           before = git.head

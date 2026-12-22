@@ -68,7 +68,8 @@
 - dota sets no git identity and accepts none that git would guess: it asks git with `user.useConfigOnly`, before writing and again inside the new repository, and with none configured it stops and points at `git config --global`.
 - A commit that git refuses (a hook, signing) removes the generated profile, so the same command can be run again. Only what the run made is removed.
 - A failure after the commit keeps the profile and its commit, prints the one command to retry and exits 78. When `gh` already created the repository, that command adds `origin` and pushes instead of creating it again. A signal stops the child process, prints how to finish by hand and exits 130.
-- No git dota starts inherits `GIT_DIR` or any other variable that ties git to one repository, which includes configuration passed in `GIT_CONFIG_COUNT` or `GIT_CONFIG_PARAMETERS`.
+- No git dota starts inherits `GIT_DIR` or any other variable that ties git to one repository. `GIT_CONFIG_COUNT` (with its `KEY` and `VALUE` variables) and `GIT_CONFIG_PARAMETERS` stay: they carry the identity, `safe.directory`, credential helpers and `insteadOf` in containers and CI, and git reads no `core.worktree` from them.
+- Before dota runs git on the profile, or pulls a source, it asks git which repository it would use, and refuses unless that is the directory itself. A damaged source checkout is reported, its installed skills stay, and `--refetch` clones it again.
 - Every external command runs as an argument list, never through a shell, and anything printed masks credentials in URLs.
 
 ## Clone and configure

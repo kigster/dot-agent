@@ -108,17 +108,30 @@ module Dot
         expect!(result, "push", retry_with: behind ? "#{reconcile} && #{command(:push)}" : command(:push))
       end
 
+      # Refuses to pull where git would replace an ignored file without a
+      # word: before the first commit it ignores `--no-overwrite-ignore`.
+      #
+      # @return [void]
+      # @raise [ConfigError] when the profile has no commit
+      def pullable!
+        return if head
+
+        raise ConfigError, "your profile has no commit yet, and a pull could replace files in it. " \
+                           "Move #{directory} aside and fetch your profile with `dota local clone REPO`"
+      end
+
       # Moves the branch forward to `origin`'s, or fails: it never merges,
       # and never rebases, whatever git's configuration says. It is a fetch and
       # a fast-forward because `git pull` replaces an ignored file, such as
       # `.env`, when `origin` adds one of that name.
       #
       # @return [void]
-      # @raise [ConfigError] when no branch is checked out, it cannot be
+      # @raise [ConfigError] when it is not {#pullable!}, no branch is checked out, it cannot be
       #   fast-forwarded, or a file here is in the way
       def pull
+        pullable!
         expect!(git("fetch", "--quiet", "origin", branch), "pull", retry_with: command(:pull))
-        diverged = head && !git("merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD").last.success?
+        diverged = !git("merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD").last.success?
         expect!(git("merge", "--quiet", *FAST_FORWARD), "pull", retry_with: diverged ? reconcile : command(:pull))
       end
 
