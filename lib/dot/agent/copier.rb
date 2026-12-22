@@ -14,12 +14,13 @@ module Dot
     # longer shows up in ~/.claude until this runs again, because an installed
     # tree that keeps working when its source moves is worth a copy step.
     #
-    # A folder already in ~/.agents is compared item by item: an item not there
-    # yet is copied in, one dot-agent copied and nobody edited follows its
-    # source, and anything else is left alone and reported. So a new or
-    # updated skill arrives without --overwrite, and an edited one still needs
-    # it, which saves the edit under ~/.agents/.backups first (AGENTS.md is
-    # saved beside itself, as AGENTS.md.backup.on.<date>).
+    # A folder already in ~/.agents is compared item by item. An item not there
+    # yet is copied in. A skill or plugin from a fetched source that is there is
+    # left as it is, unless the run updates (`refresh`) or overwrites: then one
+    # dot-agent copied and nobody edited follows its source, as context, scripts
+    # and the skills the profile holds itself always do. An edited or hand-made one needs --overwrite, which saves it
+    # under ~/.agents/.backups first (AGENTS.md is saved beside itself, as
+    # AGENTS.md.backup.on.<date>).
     #
     # @example
     #   Dot::Agent::Copier.new(paths: Dot::Agent::Paths.default, reporter: Dot::Agent::Reporter.new).call
@@ -44,13 +45,22 @@ module Dot
       # @param reporter [Reporter]
       # @param dry_run [Boolean] say what would be copied, write nothing
       # @param overwrite [Boolean] replace what is already installed
+      # @param update [Boolean] bring installed skills and plugins up to date, as `refresh` does; `install`
+      #   leaves one that is there as it is
+      # @param following [Array<String>] the skills and plugins brought up to date all the same, as
+      #   `skills/tidy`: those whose source is the profile
       # @param selection [Selection] which rows of the copy table this run covers
       # @param held [Array<String>] items, such as "plugins/tidy", that stay though the work directory lacks them; see {Sources#held}
-      def initialize(paths:, reporter:, dry_run: false, overwrite: false, selection: Selection.everything, held: [])
+      # @param listing [FileManifest::Listing, nil] told what was copied; nil keeps no manifest
+      def initialize(paths:, reporter:, dry_run: false, overwrite: false, update: false, following: [], selection: Selection.everything,
+                     held: [], listing: nil)
         @paths = paths
         @reporter = reporter
         @dry_run = dry_run
         @overwrite = overwrite
+        @update = update
+        @following = following
+        @listing = listing
         @selection = selection
         @held = held
         @preflight = Preflight.new(paths:, reporter:, dry_run:, overwrite:, selection:)
@@ -69,11 +79,13 @@ module Dot
         FileUtils.mkdir_p(paths.agents) unless dry_run
         [paths.agents, *self.class.labels(paths).map { File.join(paths.agents, it) }].each { Leftovers.settle(it) } unless dry_run
         provenance = Provenance.load(paths)
-        placer = Placer.new(agents: paths.agents, reporter:, dry_run:, overwrite:, provenance:, held:)
+        placer = Placer.new(agents: paths.agents, reporter:, dry_run:, overwrite:, update:, following:, provenance:, held:)
+        entries = Table.for(paths).select { selection.include?(it.part) }
         # Saved after every row, so a run killed outright forgets one row at most.
-        summary = Table.for(paths).select { selection.include?(it.part) }.sum(Summary.zero) do |entry|
+        summary = entries.sum(Summary.zero) do |entry|
           placer.call(entry).tap { provenance.save unless dry_run }
         end
+        listing&.update(entries, placer.outcomes)
         footer(summary)
         summary
       ensure
@@ -94,6 +106,15 @@ module Dot
 
       # @return [Boolean]
       attr_reader :overwrite
+
+      # @return [Boolean]
+      attr_reader :update
+
+      # @return [Array<String>]
+      attr_reader :following
+
+      # @return [FileManifest::Listing, nil]
+      attr_reader :listing
 
       # @return [Selection]
       attr_reader :selection

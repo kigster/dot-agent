@@ -8,6 +8,8 @@ Integration::Journey.step "a second machine clones the profile and installs the 
 
   laptop.dota("install")
 
+  expect "the file manifest already lists all of it, and the profile stays clean", laptop.git("status", "--porcelain").empty?
+
   saved = Dir.children(laptop.path(".claude")).grep(/\ACLAUDE\.md\.backup\.on\./)
   expect "the instructions that were there are saved beside the link, once", saved.map { laptop.read(".claude/#{it}") } == [mine]
   laptop.moved(".claude/CLAUDE.md", ".claude/#{saved.first}")

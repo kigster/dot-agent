@@ -25,7 +25,7 @@ It lives in `~/.config/dot-agent/profile`. Fetch it on another machine with `dot
 
 === Install
 
-`dota install` installs the agents and executables you listed and copies the skills and plugins into `~/.agents`.
+`dota install` installs the agents and executables you listed and copies the skills and plugins into `~/.agents`. It leaves the ones that are already there as they are, except the ones your profile holds itself, which follow the profile.
 It then links every agent's instructions file to `~/.agents/AGENTS.md`.
 
 === Refresh

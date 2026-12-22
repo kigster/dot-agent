@@ -127,10 +127,12 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
     let(:copied_version) { JSON.parse(File.read(File.join(copied, "plugin.json")))["version"] }
     let(:hidden) { Dir.children(File.join(paths.agents, "plugins")).grep(/\A\./) }
 
+    # As `refresh` copies: `install` leaves an installed plugin as it is.
+    #
     # @return [void]
     def install_and_copy
       sources.install
-      Dot::Agent::Copier.new(paths: paths.with(resources: Dot::Agent::Paths.default.resources), reporter:, held: sources.held).call
+      Dot::Agent::Copier.new(paths: paths.with(resources: Dot::Agent::Paths.default.resources), reporter:, update: true, held: sources.held).call
     end
 
     # @param step [Symbol]

@@ -13,7 +13,7 @@
 
 ## What it is trusted for
 
-- An item (a skill, a plugin, a context entry, a script) is unchanged when its files are exactly its rows: each SHA-256 matches, nothing is missing and nothing was added. Only then is it updated, or removed when its source is gone. Empty folders do not count.
+- An item (a skill, a plugin, a context entry, a script) is unchanged when its files are exactly its rows: each SHA-256 matches, nothing is missing and nothing was added. Only then may `refresh` update it, or a run remove it when its source is gone. Empty folders do not count.
 - An edited file keeps its recorded SHA-256, so it never matches again. An edited item its source no longer has is reported once and forgotten: from then on it is the person's own.
 - Every row is untrusted. A file with one malformed line (a path that climbs, an unknown kind, a bad digest, a path twice) or one file outside `AGENTS.md`, `context/`, `skills/`, `plugins/` and `bin/` of `~/.agents` is refused whole, with exit 78. So is one inside a `.git`.
 - A link is acted on only when it is an instruction link, or is in `~/.claude` or its `skills`, `commands`, `agents` or `plugins`, and leads into `~/.agents`. Any other link row is kept and ignored rather than refused, because a run with another `CODEX_HOME` writes such rows.

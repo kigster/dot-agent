@@ -137,9 +137,10 @@ module Integration
     "commit" => {
       "it has the message" => [["lib/dot/agent/local/commit.rb", "git.commit(message:)", "git.commit"]],
       "nothing is left to commit" => [["lib/dot/agent/profile_git.rb", 'git("add", *add)', 'git("add", "config", "src")']],
-      "the configuration, the skill and the plugin are in it" => %w[config/configuration.yml src/skills/enigma/ src/plugins/hut-eight/].map do |ignored|
-        ["resources/profile/.gitignore", ".DS_Store\n", ".DS_Store\n#{ignored}\n"]
-      end,
+      "the configuration, the skill, the plugin and the file manifest are in it" =>
+        %w[config/configuration.yml src/skills/enigma/ src/plugins/hut-eight/ config/file-manifest.csv].map do |ignored|
+          ["resources/profile/.gitignore", ".DS_Store\n", ".DS_Store\n#{ignored}\n"]
+        end,
       "the saved configuration is not" => [["resources/profile/.gitignore", "config/*.backup.on.*\n", ""]],
       "the remote does not have it yet" => [["lib/dot/agent/local/commit.rb", "git.commit(message:)", "git.commit(message:); git.push"]]
     },
@@ -154,10 +155,14 @@ module Integration
       "the instructions that were there are saved beside the link, once" => [
         ["lib/dot/agent/linker/backup.rb", "FileUtils.mv(target, saved)", 'target.include?("/laptop/") ? FileUtils.rm(target) : FileUtils.mv(target, saved)']
       ],
+      "the file manifest already lists all of it, and the profile stays clean" => [
+        ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:path))",
+         "Table.generate(profile.include?('/laptop/') ? rows.reverse : rows.sort_by(&:path))"]
+      ],
       "skills, plugins, context and AGENTS.md are the same on both machines" => [
         *%w[/bombe/ /hut-eight/ /context/].map do |part|
           ["lib/dot/agent/copier/tree.rb", "FileUtils.cp(from, to)",
-           "FileUtils.cp(from, to); File.write(to, \"x\", mode: \"a\") if to.include?(\"/laptop/\") && from.include?(\"#{part}\")"]
+           "FileUtils.cp(from, to); File.write(to, \"x\", mode: \"a\") if to.include?(\"/laptop/.agents/\") && from.include?(\"#{part}\")"]
         end,
         ["lib/dot/agent/copier/placer.rb", "SafePath.write_atomically(target, entry.text)",
          'SafePath.write_atomically(target, target.include?("/laptop/") ? "x" : entry.text)']
@@ -171,8 +176,16 @@ module Integration
          "origin!\n          File.write(File.join(paths.profile, \"context/how-i-like-to-work.md\"), \"x\") if git.changed?\n"]
       ],
       "the second machine has the commit" => [["lib/dot/agent/local/pull.rb", "          git.pull\n", ""]],
-      "the changed skill is installed" => [
-        ["lib/dot/agent/copier/placer.rb", "return update(entry, item, dest, name) if provenance.unchanged?(entry.label, dest)", ""]
+      "the changed skill is installed where it was changed" => [
+        ["lib/dot/agent/cli/install.rb", "following: listing.following,", ""]
+      ],
+      "the changed skill is installed on the second machine" => [
+        ["lib/dot/agent/cli/install.rb", "following: listing.following,", 'following: paths.home.end_with?("laptop") ? [] : listing.following,']
+      ],
+      "the profile stays clean" => [
+        ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:path))",
+         "Table.generate(profile.include?('/laptop/') && File.read(File.join(profile, 'src/skills/enigma/SKILL.md')).include?('Improved') ? " \
+         "rows.reverse : rows.sort_by(&:path))"]
       ]
     },
     "refresh" => {
@@ -193,11 +206,11 @@ module Integration
     },
     "edited_skill" => {
       "refresh leaves it alone" => [
-        ["lib/dot/agent/copier/placer.rb", "return keep(name) unless overwrite", "return update(entry, item, dest, name) unless overwrite"]
+        ["lib/dot/agent/copier/placer.rb", "return keep(name) unless overwrite", "return bring_up_to_date(entry, item, dest, name) unless overwrite"]
       ],
       "install leaves it alone" => [
-        ["lib/dot/agent/cli/install.rb", "Copier.new(paths:, reporter:, dry_run:, overwrite:, selection:, held:)",
-         "Copier.new(paths:, reporter:, dry_run:, overwrite: true, selection:, held:)"]
+        ["lib/dot/agent/cli/install.rb", "Copier.new(paths:, reporter:, dry_run:, overwrite:,",
+         "Copier.new(paths:, reporter:, dry_run:, overwrite: true,"]
       ],
       "--overwrite saves the edit under ~/.agents/.backups, once" => [
         ["lib/dot/agent/copier/placer.rb", "FileUtils.mv(path, saved)", "FileUtils.rm_rf(path)"]
@@ -205,6 +218,19 @@ module Integration
       "and installs the third edition" => [
         ["lib/dot/agent/copier/placer.rb", "          saved = set_aside(entry.label, dest)\n          copy_item(entry, item, dest) unless dry_run\n",
          "          saved = set_aside(entry.label, dest)\n"]
+      ]
+    },
+    "catch_up" => {
+      "install leaves a skill of another repository as it is" => [
+        ["lib/dot/agent/copier/placer.rb", "unless overwrite || follows?(entry, name)", "if false"]
+      ],
+      "and says that an update is waiting" => [["lib/dot/agent/file_manifest/report.rb", "waiting(outcomes.values.count(:outdated))", ""]],
+      "refresh gives both machines the same skills" => [
+        ["lib/dot/agent/cli/refresh.rb", "update: true,", "update: !paths.home.end_with?(\"laptop\"),"]
+      ],
+      "the file manifest already says so, and the profile stays clean" => [
+        ["lib/dot/agent/file_manifest/writer.rb", "Table.generate(rows.sort_by(&:path))",
+         "Table.generate(profile.include?('/laptop/') && rows.any? { it.path.include?('/lorenz/') } ? rows.reverse : rows.sort_by(&:path))"]
       ]
     },
     "concept" => {

@@ -77,13 +77,14 @@ module Dot
       # @param refetch [Boolean] fetch every source again into scratch, each replacing its
       #   checkout only once complete, and reinstall tools already present
       # @param executables [Boolean] false runs no installer: no agents, executables or commands
-      # @return [Symbol] :installed
+      # @return [Assembly] what the work directory holds now
       # @raise [ConfigError] when there is no valid profile, or the configuration
       #   says something the installer will not guess past
       def install(dry_run: false, refetch: false, executables: true)
         configuration = file.load
-        Installation.new(paths: resolved, reporter:, runner:, configuration:, dry_run:, refetch:, executables:, shortfall:).call
-        :installed
+        previous = Assembly.owners_in(manifest)
+        reconciled = Installation.new(paths: resolved, reporter:, runner:, configuration:, dry_run:, refetch:, executables:, shortfall:).call
+        assembly(configuration, previous:, reconciled:)
       end
 
       # Runs the steps that follow, the copy and the links, and fails at the
@@ -112,7 +113,7 @@ module Dot
       #
       # @return [Array<String>] such as "plugins/tidy"
       def held
-        missing = Manifest.load(File.join(resolved.staging, "manifest.json")).paths.keys.reject { File.exist?(it) || File.symlink?(it) }
+        missing = manifest.paths.keys.reject { File.exist?(it) || File.symlink?(it) }
         missing.map { File.join(File.basename(File.dirname(it)), File.basename(it)) }
       end
 
@@ -120,7 +121,7 @@ module Dot
       # command installer.
       #
       # @param dry_run [Boolean]
-      # @return [Symbol] :installed, as {#install}
+      # @return [Assembly] as {#install}
       # @raise [ConfigError]
       def refresh(dry_run: false) = install(dry_run:, executables: false)
 
@@ -140,6 +141,10 @@ module Dot
       def check
         file.load.tap { reporter.ok("#{file.label} is valid") }
       end
+
+      # @return [Assembly] what an earlier run left in the work directory
+      # @raise [ConfigError] when there is no configuration, or it is invalid
+      def assembled = assembly(file.load)
 
       # The `agents` and `executables` verbs: the same reconciliation a bare
       # install does, narrowed to the names asked for, and reporting only
@@ -210,6 +215,17 @@ module Dot
 
       # @return [Shortfall] what this object's runs could not do
       attr_reader :shortfall
+
+      # @param configuration [Configuration]
+      # @param previous [Hash{String => String}] what the work directory held before, by source
+      # @param reconciled [Array<String>] the sources this run enumerated in full
+      # @return [Assembly]
+      def assembly(configuration, previous: {}, reconciled: [])
+        Assembly.new(owners: Assembly.owners_in(manifest), previous:, sources: configuration.sources, reconciled:)
+      end
+
+      # @return [Manifest] the work directory's record, as it is on disk now
+      def manifest = Manifest.load(File.join(resolved.staging, "manifest.json"))
 
       # The manifest records absolute paths, and the work directory is often
       # reachable by more than one of them (a symlinked home, macOS's /var).
