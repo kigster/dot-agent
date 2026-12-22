@@ -14,6 +14,7 @@ dota refresh                        # later: pull every source and update what i
 ## Latest Release: Backwards Compatibility
 
 > [!WARNING]
+>
 > <details>
 > <summary><h4>Breaking changes between 1.0.1 → 1.1.0</h4></summary>
 >
@@ -26,6 +27,7 @@ dota refresh                        # later: pull every source and update what i
 > - `dota agents` and `dota executables` print their list on STDOUT instead of STDERR. They exit 64 for `--reinstall` without `install` and for `-n` with `list`, and 78 when you name an entry that has no `installer:` or `update:` line to run.
 > - `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `DOT_AGENT_RESOURCES` must be absolute paths. A relative one exits 64, and an empty one counts as unset.
 > - `dota local clone` refuses an address with white space in it, unless it is a path, and a repository whose `config` folder is a symbolic link. `--profile` refuses a URL.
+> - `dota install` and `dota refresh` exit 1 when an installer or a source failed, after installing everything else. They used to exit 0. Two skills with one name, a source that holds no skill or plugin, and a filter that takes longer than a second count as failures.
 >
 > Installed files: `~/.agents/.dot-agent-installed.csv` replaces `~/.agents/.dot-agent-copies.json`, and nothing is migrated. The first `dota install` records every copy that still matches its source and reports any other as a conflict; `dota install --overwrite` replaces those and saves the old ones under `~/.agents/.backups`.
 >
