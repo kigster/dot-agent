@@ -30,7 +30,20 @@ module Dot
 
         # @return [Array<String>] the skills and plugins that `install` brings up to date: those from the
         #   profile itself, and those another source brings than before
-        def following = owners.keys.select { source_of(it)&.local || (previous.key?(it) && previous[it] != owners[it]) }
+        def following = owners.keys.select { source_of(it)&.local || (previous.key?(it) && moved?(it, previous[it])) }
+
+        # @param key [String] `skills/tidy`
+        # @param from [String] the source it came from
+        # @return [Boolean] whether another source brings it now. A source this run could not read may
+        #   still have it, so it has not moved then
+        def moved?(key, from)
+          owner = owners[key]
+          owner != from && read?(owner) && (read?(from) || !configured.include?(from))
+        end
+
+        # @param name [String, nil]
+        # @return [Boolean] whether this run read all of that source, and so knows what it has
+        def read?(name) = reconciled.include?(name)
 
         # @param name [String]
         # @return [Boolean] whether that source gives every machine the same: a repository does, and the

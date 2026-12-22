@@ -356,6 +356,12 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
 
       it_behaves_like "machines that settle"
 
+      it "does not send anybody to refresh, which runs no command", :aggregate_failures do
+        turns
+        expect([home, second].map { |root| use(root).then { dota("install") } }).to include(%r{skills/made\. Another machine has.*ran a source's command})
+        expect(last_command_started.stderr).not_to include("already installed, and not what")
+      end
+
       it "really differs, and lists one of them", :aggregate_failures do
         turns
         expect([home, second].map { installed("made", root: it) }).to eq([home, second])
@@ -367,6 +373,14 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
       before { File.write(File.join(profile, "src/skills/mine/.DS_Store"), "finder") }
 
       it_behaves_like "machines that settle"
+
+      it "does not warn of a skill git ignores whole" do
+        turn(home)
+        File.write(File.join(profile, ".gitignore"), "src/skills/draft/\n", mode: "a")
+        skill(File.join(profile, "src/skills"), "draft")
+        dota("install")
+        expect(dota("install")).not_to include("not in the file manifest")
+      end
 
       it "does not list it, nor say that it differs", :aggregate_failures do
         turn(home)
@@ -392,6 +406,49 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
         expect(File.read(manifest)).to include(".agents/plugins/hut/skills/decode/SKILL.md", ".agents/skills/decode/SKILL.md")
         expect(File.read(manifest)).not_to include(".DS_Store")
       end
+    end
+
+    # The second has not heard of it, and still has the skill in its work directory.
+    { "that cannot reach the source" => "-y", "that skips the sources" => "-y --no-sources" }.each do |what, flags|
+      describe "with a skill its source dropped, and one #{what}" do
+        before do
+          publish("dropped")
+          turns
+          FileUtils.rm_rf(File.join(upstream, "skills/dropped"))
+          HermeticGit.commit_all(upstream, "Drop it")
+          turn(home)
+          unreachable(second) if flags == "-y"
+        end
+
+        # @param root [String] the machine whose copy of the source can no longer be pulled
+        # @return [void]
+        def unreachable(root)
+          HermeticGit.git(File.join(root, "work/.sources/up"), "remote", "set-url", "origin", File.join(root, "nowhere"))
+        end
+
+        it "never lists it again", :aggregate_failures do
+          expect(listed).to eq(%w[mine tidy])
+          expect(Array.new(3) { [turn(second, flags), turn(home)] }.flatten.uniq).to eq([HermeticGit.git(profile, "rev-parse", "HEAD")])
+          expect(skills_in(second)).to eq(%w[dropped mine tidy])
+          expect(HermeticGit.git(other, "show", "HEAD:config/file-manifest.csv")).not_to include("dropped")
+        end
+
+        it "says nothing of a skill it cannot list" do
+          turn(second, flags)
+          expect(last_command_started.stderr).not_to include("not in the file manifest")
+        end
+      end
+    end
+
+    describe "with a skill of the profile's own that changes, on a machine that skips the sources" do
+      before do
+        turns
+        use(home)
+        skill(File.join(profile, "src/skills"), "mine", "second")
+        dota("install --no-sources -y")
+      end
+
+      it("lists what it is now") { expect(File.read(manifest)).to include(Digest::SHA256.file(File.join(profile, "src/skills/mine/SKILL.md")).hexdigest) }
     end
 
     # The second refreshed and shared it; the first cannot reach the source.
@@ -486,6 +543,59 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
       configure(configuration.sub("name: up", "name: renamed"))
       expect(dota("install")).not_to include("file manifest lists")
       expect(File.readlines(manifest).grep(/tidy/)).to match([/,renamed\n\z/])
+    end
+  end
+
+  # Both stay in the configuration: a filter moves the skill from one to the other.
+  describe "a skill that moves between two sources" do
+    let(:replacement) { expand_path("replacement") }
+    let(:both) { "#{configuration}  - name: another\n    type: skills\n    repo: #{replacement}\n" }
+
+    before do
+      skill(File.join(replacement, "skills"), "tidy", text)
+      HermeticGit.git(replacement, "init", "--quiet", "--initial-branch", "main")
+      HermeticGit.commit_all(replacement)
+      configure(both.sub("repo: #{replacement}", "repo: #{replacement}\n    exclude_skills: /tidy/"))
+      dota("install")
+      configure(both.sub("repo: #{upstream}", "repo: #{upstream}\n    exclude_skills: /tidy/"))
+    end
+
+    # @return [Array<String>] the sources the manifest gives for it
+    def sources_listed = File.readlines(manifest, chomp: true).grep(/tidy/).map { it.split(",").last }
+
+    describe "with the same text" do
+      let(:text) { "first" }
+
+      it("names the new one") { expect { dota("install") }.to change { sources_listed }.from(%w[up]).to(%w[another]) }
+    end
+
+    describe "with another text" do
+      let(:text) { "from another" }
+
+      it "follows the new one", :aggregate_failures do
+        dota("install")
+        expect([installed("tidy"), sources_listed]).to eq(["from another", %w[another]])
+      end
+
+      it "names it when the copy was edited, and keeps that", :aggregate_failures do
+        skill(File.join(home, ".agents/skills"), "tidy", "mine now")
+        dota("install")
+        expect([installed("tidy"), sources_listed]).to eq(["mine now", %w[another]])
+      end
+
+      it "follows it too after a run that was stopped once it had fetched" do
+        FileUtils.chmod(0o500, File.join(home, ".agents/skills"))
+        dota("install")
+        FileUtils.chmod(0o700, File.join(home, ".agents/skills"))
+        dota("install")
+        expect([installed("tidy"), sources_listed]).to eq(["from another", %w[another]])
+      end
+
+      it "stays as it is while the old one cannot be read", :aggregate_failures do
+        HermeticGit.git(File.join(home, "work/.sources/up"), "remote", "set-url", "origin", "/nowhere")
+        dota("install")
+        expect([installed("tidy"), sources_listed]).to eq(["first", %w[up]])
+      end
     end
   end
 

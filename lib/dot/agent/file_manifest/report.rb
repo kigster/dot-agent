@@ -7,6 +7,9 @@ module Dot
       # list, updates that are waiting, and what is installed here and is not
       # what the manifest lists.
       class Report
+        # @return [Array<Symbol>] the outcomes of an item the run left as it was, and did not report itself
+        LEFT = [:same, *Copier::Placer::SKIPPED].freeze
+
         # @param manifest [FileManifest] as it was
         # @param paths [Paths]
         # @param assembly [Sources::Assembly]
@@ -24,9 +27,10 @@ module Dot
         # @param outcomes [Hash{String => Symbol}] as {Copier::Placer#outcomes}
         # @return [void]
         def call(rows, outcomes)
-          unlisted(outcomes)
+          wanted = rows.group_by(&:item)
+          unlisted(outcomes.select { |key, _| wanted.key?(key) })
           waiting(outcomes.values.count(:outdated))
-          different(rows.group_by(&:item), outcomes.select { |_, outcome| [:same, *Copier::Placer::SKIPPED].include?(outcome) }.keys)
+          different(outcomes.select { |key, outcome| LEFT.include?(outcome) && wanted.key?(key) && differs?(key, wanted[key]) })
         end
 
         private
@@ -48,7 +52,7 @@ module Dot
 
         # A part with no rows at all has not been installed before, and then everything in it is new.
         #
-        # @param outcomes [Hash{String => Symbol}]
+        # @param outcomes [Hash{String => Symbol}] of the items that are listed now
         # @return [void]
         def unlisted(outcomes)
           items = manifest.rows.map(&:item).uniq
@@ -70,23 +74,23 @@ module Dot
           reporter.note("#{count} installed #{count == 1 ? "skill or plugin has an update" : "skills and plugins have updates"} waiting: run `dota refresh`")
         end
 
-        # @param wanted [Hash{String => Array<Row>}] by item
-        # @param keys [Array<String>] the items this run left as they were
+        # @param outcomes [Hash{String => Symbol}] of the items that are not what is listed
         # @return [void]
-        def different(wanted, keys)
-          own, skills = keys.select { wanted.key?(it) && differs?(it, wanted[it]) }.partition { gem?(it) }
+        def different(outcomes)
+          own, skills = outcomes.partition { |key, outcome| outcome == :same && !fetched?(key) }.map { |pairs| pairs.map(&:first) }
           if skills.any?
             reporter.warn("already installed, and not what the file manifest lists: #{skills.join(", ")}. `dota refresh` updates what nobody " \
                           "edited; `dota install --overwrite` replaces the rest too, saving it first")
           end
           return if own.empty?
 
-          reporter.note("not what the file manifest lists: #{own.join(", ")}. Another machine has another version of dot-agent, or of your profile")
+          reporter.note("not what the file manifest lists: #{own.join(", ")}. Another machine has another version of dot-agent or of your profile, or ran a source's command on another day; nothing to do here")
         end
 
         # @param key [String]
-        # @return [Boolean] whether it comes with the gem or the profile, where `refresh` changes nothing
-        def gem?(key) = !assembly.owners.key?(key) || assembly.source_of(key)&.bundled
+        # @return [Boolean] whether it comes from a repository or the profile's `src/`, which are the same for
+        #   every machine: `refresh` changes nothing about what came with the gem, or from a command
+        def fetched?(key) = assembly.owners.key?(key) && assembly.shared?(assembly.owners[key])
 
         # @param key [String]
         # @param rows [Array<Row>]

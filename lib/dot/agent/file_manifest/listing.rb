@@ -11,7 +11,9 @@ module Dot
       # the gem, a command that ran on another day, a pull that failed. So a
       # machine changes the rows of an item only when it changed the item in
       # this run, or when there are none; otherwise two of them would undo each
-      # other's rows for ever. The {Report} says what differs.
+      # other's rows for ever. And only a machine that read a source in this run
+      # adds or drops rows of it: to any other, a skill without rows may be one
+      # the source no longer has. The {Report} says what differs.
       #
       # It is written once, after everything was copied. Only the parts the run
       # covered change. What the source holds is listed, never what somebody
@@ -34,12 +36,12 @@ module Dot
           @assembly = assembly
           @reporter = reporter
           @dry_run = dry_run
-          @listed = manifest.rows.reject { orphan?(it) }.group_by(&:item)
+          @listed = manifest.rows.reject { orphan?(it) || relabelled?(it) }.group_by(&:item)
         end
 
         # @return [Array<String>] the skills and plugins that `install` brings up to date, as `skills/tidy`:
-        #   {Sources::Assembly#following}, and those listed for a source the configuration no longer has
-        def following = assembly.following | manifest.rows.select { orphan?(it) && assembly.owners.key?(it.item) }.map(&:item)
+        #   {Sources::Assembly#following}, and those listed for a source that no longer brings them
+        def following = assembly.following | manifest.rows.select { relabelled?(it) }.map(&:item)
 
         # @param entries [Array<Copier::Entry, Copier::Bundle, Copier::Instructions>] the rows of the copy table this run covered
         # @param outcomes [Hash{String => Symbol}] what became of each item, as {Copier::Placer#outcomes}
@@ -80,6 +82,10 @@ module Dot
         # @return [Boolean] whether its source is no longer in the configuration
         def orphan?(row) = !OWN.key?(row.label) && !assembly.configured.include?(row.source)
 
+        # @param row [Row]
+        # @return [Boolean] whether another source brings its item now
+        def relabelled?(row) = assembly.owners.key?(row.item) && assembly.moved?(row.item, row.source)
+
         # @param entry [Copier::Entry, Copier::Bundle, Copier::Instructions]
         # @param outcomes [Hash{String => Symbol}]
         # @return [Array<Row>] of the items its source has
@@ -104,12 +110,23 @@ module Dot
           known = listed.fetch(key, [])
           # Two rows for a path are two machines' versions, merged by git: one of them has to be chosen, and whole.
           return known if known.any? && !WRITTEN.include?(outcome) && known.uniq(&:path).size == known.size
+          return one_per_path(known) unless known.any? ? readable?(key) : listable?(key)
+
           # Installed before the manifest listed it. A copy nobody edited is
           # what the profile installed; an edited one is this machine's affair.
           return listable(Row.of(key, File.join(paths.agents, key), assembly.owners.fetch(key))) if known.empty? && outcome == :outdated
 
           yield
         end
+
+        # @param key [String]
+        # @return [Boolean] whether this run may give an item rows: it read its source
+        def listable?(key) = OWN.key?(key.split("/").first) || assembly.read?(assembly.owners[key])
+
+        # @param key [String]
+        # @return [Boolean] whether this run may change the rows of an item: a file of the profile itself is
+        #   as it is, whether or not the run read the whole source
+        def readable?(key) = listable?(key) || assembly.source_of(key)&.local
 
         # @param entry [Copier::Entry, Copier::Bundle, Copier::Instructions]
         # @param key [String]
@@ -142,7 +159,7 @@ module Dot
         def settled?(row)
           return row.source == "profile" && row.label != Copier::INSTRUCTIONS if OWN.key?(row.label)
 
-          assembly.reconciled.include?(row.source) && assembly.shared?(row.source)
+          assembly.read?(row.source) && assembly.shared?(row.source)
         end
 
         # @param rows [Array<Row>] perhaps with two machines' rows for one path

@@ -20,12 +20,13 @@
 
 - `install` leaves a skill or plugin of a fetched source, or of the gem, as it is once it is there, whoever put it there, and leaves its rows. `refresh` updates installed ones nobody edited, and their rows. `install --overwrite` replaces them, saving an edited copy first.
 - What the profile holds itself follows it on every `install`, unless the installed copy was edited: `AGENTS.md`, `context/`, and the skills and plugins of `local:` sources. So `dota local pull` and `dota install` bring a skill changed on one machine to the next. The helper scripts follow the gem.
-- A skill that another source brings than before follows the new source on `install`, unless the installed copy was edited. Its rows name the new source either way.
+- A skill that another source brings than before follows the new source on `install`, unless the installed copy was edited. Its rows name the new source either way. That holds also when both sources stay configured and a filter moved it. While the old source cannot be read, it may still have the skill, so nothing changes.
 - A machine changes the rows of an item only when it wrote the item in this run, or when there are none. Machines may differ for good (two versions of the gem, a command that ran on another day, a source that could not be fetched), and rows taken from each one's own sources would change on every run.
+- Only a machine that read a source in this run adds or drops the rows of its items. To one that did not (`--no-sources`, a failed `git pull`), a skill without rows may be one the source dropped, so it is not listed and not warned about.
 - Files the profile's git ignores are not listed: no other machine gets them.
 - A part (`skills/`, `plugins/`) with no rows yet is listed without a warning.
 - A skill or plugin it does not list gets one bold yellow warning with its source, is installed, and is added.
-- Installed skills that are not what it lists are named once, at the end, with `dota refresh` and `dota install --overwrite`. What comes with the gem or the profile is named apart, since `refresh` does not change it. `install` also gives the number of updates that `refresh` would bring.
+- Installed skills that are not what it lists are named once, at the end, with `dota refresh` and `dota install --overwrite`. What comes with the gem, the profile or a source's command is named apart, since `refresh` does not change it. `install` also gives the number of updates that `refresh` would bring.
 - A source or skill dropped from the configuration loses its rows. A source this machine could not fetch keeps them, and so does an item that this machine's gem or command does not have, since another's may. A run narrowed by `--skills` and the like changes only the rows of the parts it covers.
 - It is written once, after everything was copied. `--dry-run` writes nothing, and says that it would change.
 - `install` offers to commit it, with the rest of the profile.
