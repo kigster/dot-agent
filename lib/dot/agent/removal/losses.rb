@@ -23,7 +23,7 @@ module Dot
           @git = git
           @directory = directory
           @repositories, files = strays.partition { it.end_with?("/") }
-          @tracked, @untracked = files.partition { committed.include?(it.downcase) }
+          @tracked, @untracked = files.partition { committed.include?(FreshClone.key(it)) }
         end
 
         # @return [String]
@@ -50,8 +50,8 @@ module Dot
         # @return [Array<String>]
         attr_reader :untracked
 
-        # @return [Array<String>] the paths in the index, in lower case: macOS takes `About.md` for `about.md`
-        def committed = @committed ||= git.read("ls-files", "-z").split("\0").map(&:downcase)
+        # @return [Array<String>] the paths in the index, as {FreshClone.key} compares them
+        def committed = @committed ||= git.read("ls-files", "-z").split("\0").map { FreshClone.key(it) }
 
         # @return [Hash{String => String}] the `filter` attribute of each tracked file
         def filters
