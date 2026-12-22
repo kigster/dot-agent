@@ -49,3 +49,5 @@ skills-lock.json
 
 # Git worktrees made by resources/bin/create-worktree.
 /.worktrees/
+/.openlanes/
+/.plans
