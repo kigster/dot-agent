@@ -51,6 +51,27 @@ RSpec.describe Dot::Agent::Concept::Explanation do
     it { is_expected.to eq("1. one\n   * below\n     * deeper\n2. two\n\n```\n  * code\n```\n") }
   end
 
+  # The document writes the commands of dota, some of which print Markdown.
+  describe "#markdown of a code block that holds Markdown" do
+    subject(:markdown) { explanation.markdown }
+
+    let(:code) { "```\n1. one\n  * two\n```ruby\n  * three\n> >\n```\n  * four\n" }
+    let(:source) { "----\n#{code}----\n\n. one\n** below\n" }
+
+    it("changes nothing in it") { is_expected.to start_with("````\n#{code}````\n") }
+    it("corrects the list after it") { is_expected.to end_with("\n1. one\n   * below\n") }
+    it("prints it as it is") { expect(explanation.text(width: 60, color: false)).to start_with(code) }
+  end
+
+  describe "#markdown of a quote" do
+    subject { explanation.markdown }
+
+    let(:source) { "____\nBefore.\n\nAfter.\n\n----\n> >\n----\n____\n" }
+
+    it("closes no quote within the quote") { is_expected.to start_with("> Before.\n>\n> After.\n") }
+    it("keeps the code") { is_expected.to include("\n> ```\n> > >\n") }
+  end
+
   describe "#text without colour" do
     subject(:text) { explanation.text(width: 60, color: false) }
 

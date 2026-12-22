@@ -10,9 +10,6 @@ module Dot
         # @return [Regexp] a list item, perhaps inside quotes
         ITEM = /\A(?<quote>(?:> )*)(?<indent> *)(?<marker>\*|\d+\.) (?<text>.*)/m
 
-        # @return [Regexp] the first or last line of a code block
-        FENCE = /\A(?:> )*```/
-
         # @return [Integer] the columns asciidown indents one level by
         STEP = 2
 
@@ -25,17 +22,15 @@ module Dot
         #   ListIndentation.fix("1. one\n  * below\n") #=> "1. one\n   * below\n"
         def fix(markdown)
           widths = []
-          code = false
-          markdown.lines.map do |line|
-            code = !code if line.match?(FENCE)
-            item = ITEM.match(line) unless code
+          CodeBlocks.outside(markdown) do |line|
+            item = ITEM.match(line)
             next line unless item
 
             widths = widths.first(item[:indent].length / STEP)
             fixed = "#{item[:quote]}#{" " * widths.sum}#{item[:marker]} #{item[:text]}"
             widths << (item[:marker].length + 1)
             fixed
-          end.join
+          end
         end
       end
     end

@@ -16,7 +16,7 @@ module Dot
           Library.load("asciidown")
           converted = ::Asciidown.call(File.read(source, encoding: Encoding::UTF_8), front_matter: false)
           # A blank line of a quote that follows a paragraph comes out as a quote within the quote.
-          ListIndentation.fix(converted.gsub(/^> >$/, ">"))
+          ListIndentation.fix(CodeBlocks.outside(converted) { it.sub(/^> >$/, ">") })
         end
 
         # @param width [Integer] the longest a line may be; headings, code blocks and single words are not broken
