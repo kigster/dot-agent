@@ -14,11 +14,12 @@ module Dot
     #   https://code.claude.com/docs/en/plugins/loading#find-plugins-on-disk
     # - Codex: https://learn.chatgpt.com/docs/build-skills; `$CODEX_HOME/skills`, still read, and its
     #   `.system`, are in codex-rs/ext/skills/src/host_roots.rs and codex-rs/skills/src/lib.rs
-    # - Amp: https://ampcode.com/manual/agent-skills and https://ampcode.com/manual/plugin-api
+    # - Amp: https://ampcode.com/docs/customize/skills and https://ampcode.com/docs/plugin-api
     # - opencode: https://opencode.ai/docs/skills and https://opencode.ai/docs/plugins; the singular
     #   folder names are in packages/core/src/config/plugin/skill.ts and plugin/source-directory.ts
     # - Grok: https://docs.x.ai/build/features/skills-plugins-marketplaces, and the user guide it installs
-    # - Pi: https://github.com/earendil-works/pi/tree/main/packages/coding-agent/docs
+    # - Pi: https://github.com/earendil-works/pi/tree/main/packages/coding-agent/docs, whose
+    #   environment-variables page has `PI_CODING_AGENT_DIR`
     #
     # @example
     #   homes = Dot::Agent::AgentHomes.new(paths)
@@ -124,7 +125,7 @@ module Dot
 
       # @return [Home]
       def grok
-        root = File.join(paths.home, ".grok")
+        root = paths.grok
         home(name: "grok", label: ".grok", root:, marketplace: true,
              own: %w[bundled installed-plugins marketplace-cache plugin-data plugins/marketplaces],
              places: [skills(root), bundles(root, reserved: %w[marketplaces])])
@@ -134,7 +135,7 @@ module Dot
       #
       # @return [Home]
       def pi
-        root = File.join(paths.home, ".pi", "agent")
+        root = paths.pi_agent
         home(name: "pi", label: ".pi", root:, marketplace: true, own: %w[npm git],
              places: [skills(root), scripts(root, "extensions", label: "plugins")])
       end

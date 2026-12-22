@@ -58,6 +58,34 @@ RSpec.describe Dot::Agent::AgentHomes do
     end
   end
 
+  describe "Grok and Pi moved by their own variables" do
+    let(:paths) { super().with(grok: File.join(root, "grok"), pi_agent: File.join(root, "pi")) }
+
+    before { %w[../grok ../pi].each { skill("#{it}/skills/moved") } }
+
+    it("are found there") { expect(%w[grok pi].map { homes.named(it).places.flat_map(&:items).map(&:name) }).to eq([%w[moved], %w[moved]]) }
+  end
+
+  describe "folders this user may not read" do
+    let(:closed) { FileUtils.mkdir_p(at(".codex/skills/category/closed")).first }
+
+    before do
+      skill(".codex/skills/category/deep")
+      skill(".agents/skills/pack/fine")
+      FileUtils.mkdir_p(at(".agents/skills/pack/closed"))
+      link(".codex/skills/pack", "../../.agents/skills/pack")
+      File.chmod(0, closed, at(".agents/skills/pack/closed"))
+    end
+
+    after { File.chmod(0o700, closed, at(".agents/skills/pack/closed")) }
+
+    it("stop nothing") { expect(found("codex")).to eq(%w[.codex/skills/category/deep .codex/skills/pack@]) }
+
+    it "are named" do
+      expect(homes.named("codex").places.flat_map(&:unreadable)).to eq([closed, at(".codex/skills/pack/closed")])
+    end
+  end
+
   describe "Codex" do
     before do
       skill(".codex/skills/.system/skill-creator")
