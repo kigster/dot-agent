@@ -127,7 +127,10 @@ module Dot
           paths = left.map(&:path)
           reporter.warn("your editor returned at once, so dota cannot tell when you are done with #{paths.join(", ")}. " \
                         "They stay where they are, and what you save in them is not committed")
-          reporter.note("once you have written them, commit them with: #{git.command(:commit, message: MESSAGE, only: paths)}") if git.repository?
+          if git.repository?
+            reporter.note("once you have written them, commit them with: #{git.command(:commit, message: MESSAGE, only: paths)}")
+            reporter.note("leave out of that command any file you did not write in, or it commits the template")
+          end
           reporter.note("to have dota do it, set $VISUAL or $EDITOR with the flag that makes your editor wait, or pass --with")
         end
 

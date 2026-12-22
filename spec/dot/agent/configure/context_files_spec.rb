@@ -159,6 +159,7 @@ RSpec.describe Dot::Agent::Configure::ContextFiles do
     it("leaves the templates for the editor that is still starting") { expect(status).to eq(names.map { "?? context/#{it}" }) }
     it { expect(commits).to eq(1) }
     it { expect(stderr.string).to include("your editor returned at once", "context/about-me.md, context/forbidden-identities.md, context/how-i-like-to-work.md") }
+    it("warns that the command takes every file it names") { expect(stderr.string).to include("leave out of that command any file you did not write in") }
     it("says how to commit them later") { expect(stderr.string).to match(%r{git -C \S+ add -- context/about-me\.md .*--only -- context/about-me\.md}) }
 
     describe "but saved" do

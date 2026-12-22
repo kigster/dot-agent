@@ -19,12 +19,30 @@ module Dot
                      install_hint: "In the IDE, choose Tools > Create Command-line Launcher")
         ].freeze
 
-        # @return [Hash{Array<String> => Array<String>}] programs that open their own window and return
-        #   at once => the flags that make them wait, the one to add first
+        # Programs that open their own window and return at once, each with
+        # the flag that makes it wait and every form in which that flag may
+        # already be there: some, Zed among them, refuse it twice. A short flag
+        # counts inside a cluster, as in `-nw`.
+        #
+        # - `code` and `cursor`: https://code.visualstudio.com/docs/configure/command-line;
+        #   the other VS Code builds and forks are taken to share it
+        # - `zed`: https://zed.dev/docs/reference/cli
+        # - `subl`: https://www.sublimetext.com/docs/command_line.html
+        # - `mate`: https://github.com/textmate/textmate/blob/master/Applications/mate/src/mate.mm
+        # - JetBrains, which has no `-w`:
+        #   https://www.jetbrains.com/help/idea/working-with-the-ide-features-from-command-line.html
+        # - `bbedit`: `--wait`, from its user forum; whether it has a `-w` is not confirmed
+        # - Vim, whose `-fn`, `-fg` and `-font` are other flags: https://vimhelp.org/starting.txt.html
+        #
+        # @return [Hash{Array<String> => Array(String, Regexp)}]
         WAITING = {
-          %w[code code-insiders codium cursor windsurf zed subl mate bbedit rubymine idea webstorm pycharm] => %w[--wait -w],
-          %w[gvim mvim] => %w[-f --nofork]
+          %w[code code-insiders codium cursor windsurf zed subl mate] => ["--wait", /\A(?:--wait|-[a-zA-Z]*w[a-zA-Z]*)\z/],
+          %w[rubymine idea webstorm pycharm bbedit] => ["--wait", /\A--wait\z/],
+          %w[gvim mvim] => ["-f", /\A(?:--nofork|-[a-zA-Z]*f)\z/]
         }.freeze
+
+        # @return [String] says on purpose that the editor is not to wait
+        NO_WAIT = "--no-wait"
 
         module_function
 
@@ -33,10 +51,12 @@ module Dot
         # be told to wait.
         #
         # @param words [Array<String>] the program as typed, and its arguments
-        # @return [Array<String>] the flag to put after the program; empty when it waits, or is not known
+        # @return [Array<String>] the flag to put after the program; empty when it waits, is told not to, or is not known
         def waiting(words)
-          flags = WAITING.find { |programs, _| programs.include?(File.basename(words.first)) }&.last || []
-          words.intersect?(flags) ? [] : flags.first(1)
+          flag, present = WAITING.find { |programs, _| programs.include?(File.basename(words.first)) }&.last
+          return [] if flag.nil? || words.drop(1).any? { it == NO_WAIT || present.match?(it) }
+
+          [flag]
         end
 
         # @return [Array<String>] the valid `--with` values
