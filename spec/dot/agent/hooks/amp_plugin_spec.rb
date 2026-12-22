@@ -13,6 +13,19 @@ RSpec.describe "the plugin for Amp" do # rubocop:disable RSpec/DescribeClass
     it { expect(seen.map { it.values_at("tool_name").first }).to eq(%w[Edit Edit]) }
   end
 
+  describe "a profile without a PreToolUse hook" do
+    let(:event) { "Stop" }
+    let(:steps) { [["tool.call", { "toolUseID" => "1", "tool" => "Read", "input" => {} }]] }
+
+    it("gives no answer in Amp's place") { expect(answer).to eq("unheard") }
+  end
+
+  describe "a call the plugin cannot read" do
+    let(:steps) { [["tool.call", { "toolUseID" => "1", "tool" => "apply_patch", "input" => { "files" => 1 } }]] }
+
+    it { expect(answer).to include("action" => "reject-and-continue", "message" => /could not judge this call/) }
+  end
+
   describe "a failed call" do
     let(:event) { "PostToolUseFailure" }
     let(:body) { "echo hint >&2; exit 2" }
@@ -41,7 +54,7 @@ RSpec.describe "the plugin for Amp" do # rubocop:disable RSpec/DescribeClass
     let(:body) { "echo no >&2; exit 2" }
     let(:steps) { [["agent.start", { "message" => "hi" }]] }
 
-    it { expect(run["effects"]).to eq([["cancel"], %w[notify no]]) }
+    it { expect(run["effects"]).to eq([%w[notify no], ["cancel"]]) }
   end
 
   describe "a hook that keeps the agent working" do

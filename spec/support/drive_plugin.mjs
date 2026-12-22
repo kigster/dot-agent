@@ -38,7 +38,7 @@ const drivers = {
       },
     })
     const ctx = { thread, ui: { notify: async (text) => effects.push(["notify", text]) } }
-    return async (name, event) => [await handlers[name]({ thread: { id: "t1" }, ...event }, ctx), event]
+    return async (name, event) => [handlers[name] ? await handlers[name]({ thread: { id: "t1" }, ...event }, ctx) : "unheard", event]
   },
   async opencode() {
     await loaded.setup({ location: { directory: cwd }, tool: { hook: async (name, handler) => on(name, handler) } })

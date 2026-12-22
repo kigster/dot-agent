@@ -54,8 +54,8 @@ export default function (amp: any) {
     const context = (await starting.get(event.thread.id)) ?? []
     const verdict = await dispatch("UserPromptSubmit", undefined, { ...base(event), prompt: event.message })
     if (verdict.block !== undefined) {
-      await ctx.thread.cancel()
       await say(ctx, verdict.block)
+      await ctx.thread.cancel()
       return {}
     }
     starting.delete(event.thread.id)
@@ -63,11 +63,19 @@ export default function (amp: any) {
     return content ? { message: { content, display: false } } : {}
   })
 
-  amp.on("tool.call", async (event: any) => {
-    const verdict = await beforeTool(event.toolUseID, callsOf(amp, event, cwd), base(event))
-    if (verdict.block !== undefined) return { action: "reject-and-continue", message: verdict.block }
-    return verdict.updated ? { action: "modify", input: verdict.updated } : { action: "allow" }
-  })
+  // Amp wants an answer to every tool call, and none of the answers means "no opinion".
+  // So the plugin listens only when there is a hook that may have to say no.
+  if (HOOKS.PreToolUse) {
+    amp.on("tool.call", async (event: any) => {
+      try {
+        const verdict = await beforeTool(event.toolUseID, callsOf(amp, event, cwd), base(event))
+        if (verdict.block !== undefined) return { action: "reject-and-continue", message: verdict.block }
+        return verdict.updated ? { action: "modify", input: verdict.updated } : { action: "allow" }
+      } catch (error) {
+        return { action: "reject-and-continue", message: `the hooks could not judge this call: ${error}` }
+      }
+    })
+  }
 
   amp.on("tool.result", async (event: any) => {
     if (event.status === "cancelled") return

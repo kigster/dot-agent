@@ -13,7 +13,8 @@ function callsOf(tool: string, input: Fields, cwd: string): Call[] {
   const names = NAMES[tool] ? [NAMES[tool], tool] : [tool]
   if (["read", "write", "edit"].includes(tool)) return [fileCall(names, input, "path", cwd)]
   const files = tool === "patch" ? patched(String(input.patchText ?? "")) : []
-  if (files.length === 0) return [{ names, input: { ...input }, renamed: {} }]
+  // A patch that cannot be read may still change files, so hooks for either kind of change see it.
+  if (files.length === 0) return [{ names: tool === "patch" ? [...names, "Edit", "Write"] : names, input: { ...input }, renamed: {} }]
   return files.map(([name, path]) => ({ names: [name, tool], input: { ...input, file_path: resolve(cwd, path) } }))
 }
 

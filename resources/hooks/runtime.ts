@@ -23,11 +23,13 @@ type Call = { names: string[]; input: Fields; renamed?: Record<string, string> }
 /** What the hooks of one event decided, together. */
 type Verdict = { block?: string; context: string[]; stop?: boolean; updated?: Fields }
 
-/** One finished process. `failure` is set when it could not start or ran out of time. */
+/** One finished process. `failure` is set when it could not start, was killed or ran out of time. */
 type Finished = { code: number | null; stdout: string; stderr: string; failure?: string }
 
 const PLAIN_TEXT_IS_CONTEXT = ["SessionStart", "UserPromptSubmit"]
 const DEFAULT_TIMEOUT: Record<string, number> = { UserPromptSubmit: 30, SessionEnd: 1.5 }
+/** Milliseconds to wait for output that a program the hook left running keeps open. */
+const LINGER = 1000
 
 /** Claude Code's rule: letters, digits, `_`, `-`, spaces, `,` and `|` name exact values; anything else is a regular expression. */
 function matches(matcher: string, subjects: string[]): boolean {
@@ -36,65 +38,124 @@ function matches(matcher: string, subjects: string[]): boolean {
     const exact = matcher.split(/[|,]/).map((part) => part.trim())
     return subjects.some((subject) => exact.includes(subject))
   }
-  const pattern = new RegExp(matcher)
-  return subjects.some((subject) => pattern.test(subject))
+  try {
+    const pattern = new RegExp(matcher)
+    return subjects.some((subject) => pattern.test(subject))
+  } catch (error) {
+    // Better one guard too many than one that never runs.
+    console.error(`dota hooks: the hook runs every time, its matcher is wrong: ${error}`)
+    return true
+  }
 }
 
-/** Runs one handler with the event as JSON on stdin. Never rejects. */
-function run(handler: Handler, event: string, payload: Fields): Promise<Finished> {
+/**
+ * Runs one handler with the event as JSON on stdin. Its exit code counts from
+ * the moment it exits, whatever a program it left behind does with its output,
+ * and also when the timeout came at the same time. Never rejects.
+ */
+function run(handler: Handler, event: string, input: string, cwd: string): Promise<Finished> {
   return new Promise((done) => {
-    let stdout = ""
-    let stderr = ""
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const finish = (code: number | null, failure?: string) => {
-      clearTimeout(timer)
-      done({ code, stdout, stderr, failure })
-    }
+    const finished: Finished = { code: null, stdout: "", stderr: "" }
+    const fail = (reason: string) => (finished.failure ??= reason)
     const [program, args] = handler.args ? [handler.command, handler.args] : ["/bin/sh", ["-c", handler.command]]
-    const env = { ...process.env, CLAUDE_PROJECT_DIR: payload.cwd }
-    // Its own process group, so that a timeout also stops what the hook started.
-    const child = spawn(program, args, { cwd: payload.cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] })
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: cwd }
+    let child: ReturnType<typeof start>
+    try {
+      child = start(program, args, cwd, env)
+    } catch (error) {
+      fail(String(error))
+      return done(finished)
+    }
+    const { stdin, stdout, stderr } = child
+    const finish = () => {
+      clearTimeout(timer)
+      for (const pipe of [stdout, stderr] as any[]) pipe.removeAllListeners("data").resume().unref?.()
+      done(finished)
+    }
+    const linger = () => {
+      clearTimeout(timer)
+      timer = setTimeout(finish, LINGER)
+    }
     const seconds = handler.timeout ?? DEFAULT_TIMEOUT[event] ?? 600
-    timer = setTimeout(() => {
+    let timer = setTimeout(() => {
+      fail(`timed out after ${seconds}s`)
       try {
         if (child.pid) process.kill(-child.pid, "SIGKILL")
       } catch {
         // It ended by itself in the meantime.
       }
-      finish(null, `timed out after ${seconds}s`)
+      linger()
     }, seconds * 1000)
-    child.stdout.setEncoding("utf8").on("data", (text: string) => (stdout += text))
-    child.stderr.setEncoding("utf8").on("data", (text: string) => (stderr += text))
-    child.on("error", (error: Error) => finish(null, error.message))
-    child.on("close", (code: number | null) => finish(code, code === null ? "was killed by a signal" : undefined))
+    stdout.setEncoding("utf8").on("data", (text: string) => (finished.stdout += text))
+    stderr.setEncoding("utf8").on("data", (text: string) => (finished.stderr += text))
+    child.on("error", (error: Error) => {
+      fail(error.message)
+      finish()
+    })
+    child.on("exit", (code: number | null) => {
+      finished.code = code
+      if (code === null) fail("was killed by a signal")
+      linger()
+    })
+    child.on("close", finish)
     // A hook that never reads its input closes the pipe; that is not an error.
-    child.stdin.on("error", () => {})
-    child.stdin.end(JSON.stringify(payload))
+    stdin.on("error", () => {})
+    stdin.end(input)
   })
 }
 
-/** Reads one finished handler the way Claude Code reads it. */
+/** Starts a program in a process group of its own, so that a timeout also stops what the hook started. */
+function start(program: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) {
+  return spawn(program, args, { cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] })
+}
+
+function parsed(text: string): Fields | undefined {
+  if (!text.startsWith("{") || !text.endsWith("}")) return undefined
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+/** Whether a hook's JSON says no. `ask` is one: a plugin cannot leave the question to a person. */
+function denies(output: Fields | undefined): boolean {
+  return (
+    output?.continue === false ||
+    ["block", "deny"].includes(output?.decision) ||
+    ["deny", "ask"].includes(output?.hookSpecificOutput?.permissionDecision)
+  )
+}
+
+/** The JSON a hook printed. Between other output it counts only when it says no: a missed no is worse than a stray one. */
+function reply(text: string): Fields | undefined {
+  const inside = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)
+  return parsed(text) ?? [inside, ...text.split("\n").map((line) => line.trim())].map(parsed).find(denies)
+}
+
+/**
+ * Reads one finished handler the way Claude Code reads it, except that a hook
+ * that said no is heard also when it then crashed or ran out of time.
+ */
 function judge(handler: Handler, event: string, finished: Finished): Verdict {
   const text = finished.stdout.trim()
   const verdict: Verdict = { context: [] }
+  const output = reply(text)
+  const specific: Fields = output?.hookSpecificOutput ?? {}
+  const reason = specific.permissionDecisionReason || output?.reason
   let failure = finished.failure
-  let output: Fields | undefined
-  if (text.startsWith("{") && text.endsWith("}")) {
-    try {
-      output = JSON.parse(text)
-    } catch {
-      failure ??= "printed JSON that does not parse"
-    }
-  }
+  if (!output && text.startsWith("{")) failure ??= "printed JSON that does not parse"
   if (finished.code !== 0 && finished.code !== 2 && (!output || handler.onFailure === "block")) {
     failure ??= `exited ${finished.code}`
   }
 
-  const specific: Fields = output?.hookSpecificOutput ?? {}
-  const denied = output?.decision === "block" || ["deny", "ask"].includes(specific.permissionDecision)
-  const reason = specific.permissionDecisionReason ?? output?.reason
   if (finished.code === 2) {
-    verdict.block = (denied && reason) || finished.stderr.trim() || "blocked by a hook"
+    verdict.block = String((denies(output) && reason) || finished.stderr.trim() || "blocked by a hook")
+  } else if (denies(output)) {
+    const stopped = output?.continue === false
+    // Stop has its own meaning for `continue: false`: the agent may stop.
+    if (!stopped || event !== "Stop") verdict.block = String((stopped && output?.stopReason) || reason || "blocked by a hook")
+    if (specific.permissionDecision === "ask") verdict.block = `a hook wants a person to confirm this first: ${verdict.block}`
   } else if (failure !== undefined) {
     if (handler.onFailure === "block" && event !== "Stop") {
       verdict.block = `a hook ${failure}, and its onFailure is "block": ${handler.command}\n${finished.stderr.trim()}`.trim()
@@ -102,28 +163,25 @@ function judge(handler: Handler, event: string, finished: Finished): Verdict {
       console.error(`dota hooks: ${event}: a hook ${failure}, ignored: ${handler.command}`)
     }
     return verdict
-  } else if (denied) {
-    verdict.block = reason ?? "blocked by a hook"
-    if (specific.permissionDecision === "ask") verdict.block = `a hook wants a person to confirm this first: ${verdict.block}`
   }
 
-  if (output?.continue === false) {
-    verdict.stop = true
-    if (event !== "Stop") verdict.block ??= output.stopReason ?? "stopped by a hook"
-  }
+  verdict.stop = output?.continue === false
   if (specific.additionalContext) verdict.context.push(String(specific.additionalContext))
   if (!output && finished.code === 0 && text && PLAIN_TEXT_IS_CONTEXT.includes(event)) verdict.context.push(text)
-  if (specific.updatedInput && verdict.block === undefined) verdict.updated = specific.updatedInput
+  if (specific.updatedInput && verdict.block === undefined) {
+    if (typeof specific.updatedInput === "object" && !Array.isArray(specific.updatedInput)) verdict.updated = specific.updatedInput
+    else verdict.block = "a hook rewrote this call's input to something that is no input"
+  }
   return verdict
 }
 
 /** Runs every matching handler of an event at once and joins what they decided. */
 async function dispatch(event: string, subjects: string[] | undefined, payload: Fields): Promise<Verdict> {
   const selected = (HOOKS[event] ?? []).filter((handler) => subjects === undefined || matches(handler.matcher, subjects))
-  const input = { ...payload, hook_event_name: event }
+  const input = JSON.stringify({ ...payload, hook_event_name: event })
   const verdicts = await Promise.all(
     selected.map(async (handler): Promise<Verdict> => {
-      const finished = run(handler, event, input)
+      const finished = run(handler, event, input, payload.cwd)
       return handler.async ? { context: [] } : judge(handler, event, await finished)
     }),
   )

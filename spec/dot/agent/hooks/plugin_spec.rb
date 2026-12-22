@@ -59,6 +59,32 @@ RSpec.shared_examples "a plugin that runs hooks around a shell call" do
     it { expect(answer.values.last).to include("a hook timed out after 1s") }
   end
 
+  # The program left behind holds the hook's output open for longer than the hook may take.
+  describe "when the hook exits 2 and leaves a program running" do
+    let(:handler) { super().merge("timeout" => 20) }
+    let(:body) { "sleep 25 &\necho not this >&2; exit 2" }
+
+    it("blocks, and does not wait for it") { expect(answer).to eq(blocked["not this"]) }
+    it("takes little longer than the hook") { expect(seconds { run }).to be < 10 }
+  end
+
+  denial = %(echo '{"hookSpecificOutput": {"permissionDecision": "deny", "permissionDecisionReason": "no"}}')
+  { "then hangs until its timeout" => "#{denial}; sleep 30", "then is killed" => "#{denial}; kill -9 $$", "then crashes" => "#{denial}; exit 1",
+    "among other output" => "echo checking; #{denial}; echo done" }.each do |label, denying|
+    describe "when the hook says no #{label}" do
+      let(:handler) { super().merge("timeout" => 1) }
+      let(:body) { denying }
+
+      it("still blocks") { expect(answer).to eq(blocked["no"]) }
+    end
+  end
+
+  describe "when the hook rewrites the call to nonsense" do
+    let(:body) { %(echo '{"hookSpecificOutput": {"updatedInput": "ls"}}') }
+
+    it { expect(answer).to eq(blocked["a hook rewrote this call's input to something that is no input"]) }
+  end
+
   describe "when the hook runs in the background" do
     let(:handler) { super().merge("async" => true) }
     let(:body) { "exit 2" }
@@ -72,7 +98,8 @@ RSpec.shared_examples "a plugin that runs hooks around a shell call" do
     it("uses the agent's own field names") { expect(answer&.fetch("input") || run["answers"].last["event"]["input"]).to eq(rewritten) }
   end
 
-  { "Edit|Write" => 0, "Edit, Bash" => 1, "^Ba" => 1, "*" => 1, "" => 1, "Bas" => 0 }.each do |pattern, times|
+  # Ruby and JavaScript disagree on this one, so both validators take it.
+  { "(?<n>a)(?<n>b)" => 1, "Edit|Write" => 0, "Edit, Bash" => 1, "^Ba" => 1, "*" => 1, "" => 1, "Bas" => 0 }.each do |pattern, times|
     describe "with the matcher #{pattern.inspect}" do
       let(:matcher) { pattern }
 

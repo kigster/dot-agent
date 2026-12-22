@@ -16,6 +16,12 @@ RSpec.describe "the plugin for opencode" do # rubocop:disable RSpec/DescribeClas
       expect(seen.map { it["tool_input"]["file_path"] }).to eq([File.join(home, "b.rb")])
     end
 
+    describe "in a form dota cannot read" do
+      let(:patch) { "diff --git a/a.rb b/a.rb" }
+
+      it("still reach the hook") { expect(seen.size).to eq(1) }
+    end
+
     describe "when a hook rewrites one" do
       let(:body) { %(echo '{"hookSpecificOutput": {"updatedInput": {"file_path": "c.rb"}}}') }
 

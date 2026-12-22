@@ -34,6 +34,14 @@ RSpec.shared_context "with a generated plugin" do
     install(typescript: true)
   end
 
+  # @yield what to time
+  # @return [Float]
+  def seconds
+    from = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    yield
+    Process.clock_gettime(Process::CLOCK_MONOTONIC) - from
+  end
+
   # @param steps [Array<Array(String, Hash)>] events and their payloads
   # @return [Hash] what the plugin answered, and what else it did
   def drive(*steps)
