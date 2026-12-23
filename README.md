@@ -1,6 +1,6 @@
 # dot-agent
 
-[![Ruby](https://github.com/kigster/dot-agent/actions/workflows/main.yml/badge.svg)](https://github.com/kigster/dot-agent/actions/workflows/main.yml) ![Coverage](docs/badges/coverage_badge.svg)
+[![Ruby](https://github.com/kigster/dot-agent/actions/workflows/main.yml/badge.svg)](https://github.com/kigster/dot-agent/actions/workflows/main.yml) ![Coverage](docs/badges/coverage_badge.svg) [![Gem Version](https://badge.fury.io/rb/dot-agent.svg)](https://badge.fury.io/rb/dot-agent)
 
 ---
 
