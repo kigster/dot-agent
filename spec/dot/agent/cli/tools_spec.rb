@@ -56,7 +56,7 @@ RSpec.describe Dot::Agent::CLI::Tools, type: :aruba do
   { "agents" => ["no coding agents are listed yet in",
                  "`dota configure` asks which ones you use, unless you start from Minimal, Claude Code, Codex or Gemini Neon"],
     "executables" => ["no executables are listed yet in",
-                      "`dota configure --flow manual` asks about each one dot-agent ships"] }.each do |kind, (empty, step)|
+                      "`dota configure --flow manual` asks about each one in the complete configuration"] }.each do |kind, (empty, step)|
     ["list", "install", "update", "install fake-agent"].each do |verb|
       describe "#{kind} #{verb}, with nothing listed" do
         let(:arguments) { "#{kind} #{verb}" }
