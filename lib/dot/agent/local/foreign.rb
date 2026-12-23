@@ -9,7 +9,7 @@ module Dot
         # @return [Integer] how many files are named
         SHOWN = 5
 
-        # @param files [Array<String>] relative to the profile
+        # @param files [Array<String>] relative to the profile, each with the reason when its name does not tell
         def initialize(files)
           super(files.first(SHOWN).join(", ") + (files.size > SHOWN ? " and #{files.size - SHOWN} more" : ""))
         end

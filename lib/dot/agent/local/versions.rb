@@ -8,6 +8,12 @@ module Dot
       # What the profile's files are in each commit and in git's index, and a
       # merge made of them. Only {#stage} changes anything a person sees.
       class Versions
+        # @return [String] the mode git records for a file that is not executable
+        PLAIN = "100644"
+
+        # @return [Hash{String => String}] every other mode of a file => what the file is then
+        ODD = { "100755" => "executable", "120000" => "a link", "160000" => "a repository" }.freeze
+
         # @param git [ProfileGit]
         def initialize(git)
           @git = git
@@ -42,6 +48,14 @@ module Dot
           "#{mode} #{object}" if object
         end
 
+        # dota writes a file of mode 644 and never one in place of a link, so
+        # anything else there is a person's.
+        #
+        # @param commit [String]
+        # @param path [String]
+        # @return [String, nil] what it is there; nil when it is a plain file, not executable, or not there at all
+        def odd(commit, path) = ODD[entry(commit, path)&.split&.first]
+
         # @param path [String]
         # @return [String, nil] its mode and object in the index, as {#entry}
         def staged(path)
@@ -49,12 +63,29 @@ module Dot
           "#{mode} #{object}" if object
         end
 
+        # A line that git's index holds of a file, and neither HEAD nor the
+        # file itself does, is there and nowhere else: a pull that tells git
+        # it has origin's version would drop it. What else the index holds is
+        # kept in the file or in a commit.
+        #
+        # @param path [String]
+        # @param here [String, nil] what the file holds
+        # @param plain [Boolean] whether the file is a plain one
+        # @return [Boolean] whether the index holds something of it that is nowhere else
+        def staged_alone?(path, here, plain:)
+          found = staged(path)
+          return false if found.nil? || found == entry("HEAD", path)
+          return true if plain && !found.start_with?("#{PLAIN} ")
+
+          (blob(found).lines - here.to_s.lines - text("HEAD", path).to_s.lines).any?
+        end
+
         # @param commit [String]
         # @param path [String]
         # @return [String, nil] what the file holds there; nil when it is not there, or is no file
         def text(commit, path)
           found = entry(commit, path)
-          git.read("cat-file", "blob", found.split.last).dup.force_encoding(Encoding::UTF_8) if found&.start_with?("100")
+          blob(found) if found&.start_with?("100")
         end
 
         # Tells git what a file is in the next commit. The file itself stays as it is.
@@ -82,7 +113,7 @@ module Dot
             git.read("read-tree", theirs, env:, what: "merge")
             texts.each do |path, text|
               object = git.read("hash-object", "-w", "--stdin", stdin: text, what: "merge").strip
-              git.read("update-index", "--add", "--cacheinfo", "100644,#{object},#{path}", env:, what: "merge")
+              git.read("update-index", "--add", "--cacheinfo", "#{PLAIN},#{object},#{path}", env:, what: "merge")
             end
             tree = git.read("write-tree", env:, what: "merge").strip
             git.read("-c", "user.useConfigOnly=true", "commit-tree", tree, "-p", "HEAD", "-p", theirs, "-m", message, what: "merge").strip
@@ -93,6 +124,10 @@ module Dot
 
         # @return [ProfileGit]
         attr_reader :git
+
+        # @param found [String] an entry, as {#entry}
+        # @return [String] what its object holds
+        def blob(found) = git.read("cat-file", "blob", found.split.last).dup.force_encoding(Encoding::UTF_8)
       end
     end
   end

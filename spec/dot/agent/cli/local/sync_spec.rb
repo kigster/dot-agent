@@ -79,6 +79,26 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
       it { expect(HermeticGit.git(profile, "status", "--porcelain")).to eq("?? context/\n") }
     end
 
+    # A pid of the past: no system gives out numbers this high.
+    describe "with what a killed pull left beside the manifest" do
+      let(:leftover) { File.join(profile, "config", ".file-manifest.csv.dot-agent-999999999") }
+
+      before { File.write(leftover, "path,sha256,source\n") }
+
+      it "deletes it, and commits the rest", :aggregate_failures do
+        local("commit")
+        expect(HermeticGit.git(profile, "show", "--name-only", "--format=")).to eq("context/note.md\n")
+        expect(File.exist?(leftover)).to be(false)
+      end
+
+      it "names only the rest in a dry run, and deletes nothing", :aggregate_failures do
+        local("commit --dry-run")
+        expect(command.stderr).to include("?? context/note.md")
+        expect(command.stderr).not_to include("dot-agent-999999999")
+        expect(File.exist?(leftover)).to be(true)
+      end
+    end
+
     describe "with nothing changed" do
       before do
         FileUtils.rm_rf(File.dirname(note))

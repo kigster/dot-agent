@@ -2,71 +2,14 @@
 
 require "fileutils"
 require_relative "../../../../support/dies_at"
-require_relative "../../../../support/fake_gh"
-require_relative "../../checkout/profile_repository"
+require_relative "two_machines"
 
 # `install` and `refresh` write into the profile, and the person may not have
 # committed that. Two machines, real git, and the files as dota writes them.
 RSpec.describe "dota local pull past the files dota writes", type: :aruba do
   subject(:command) { last_command_started }
 
-  include_context "with a fake gh"
-
-  let(:bare) { ProfileRepository.create(root) }
-  let(:other) { File.join(root, "other-machine") }
-  let(:path) { "config/file-manifest.csv" }
-  let(:manifest) { File.join(profile, path) }
-  let(:rule) { "#{path} merge=union\n" }
-
-  before do
-    world_environment.each { |key, value| set_environment_variable(key, value) }
-    FileUtils.mkdir_p(File.dirname(profile))
-    HermeticGit.git(root, "clone", "--quiet", bare, other)
-    write(other, ".gitattributes", rule)
-    write(other, path, table("mine" => "1", "tidy" => "1"))
-    share("Install")
-    HermeticGit.git(root, "clone", "--quiet", bare, profile)
-  end
-
-  # @param skills [Hash{String => String}] each with a digit of its digest
-  # @return [Array<String>] rows as dota writes them
-  def rows(skills) = skills.map { |name, digit| ".agents/skills/#{name}/SKILL.md,#{digit * 64},up\n" }
-
-  # @param skills [Hash{String => String}]
-  # @return [String]
-  def table(skills) = ["path,sha256,source\n", *rows(skills)].join
-
-  # @param directory [String] a clone
-  # @param file [String]
-  # @param text [String]
-  # @return [void]
-  def write(directory, file, text)
-    FileUtils.mkdir_p(File.dirname(File.join(directory, file)))
-    File.write(File.join(directory, file), text)
-  end
-
-  # Commits everything on the other machine and pushes it.
-  #
-  # @param message [String]
-  # @return [void]
-  def share(message)
-    HermeticGit.commit_all(other, message)
-    HermeticGit.git(other, "push", "--quiet", "origin", "HEAD")
-  end
-
-  # @param words [String]
-  # @return [String] what it said
-  def pull(words = "")
-    run_command_and_stop("dota local pull #{words}", fail_on_error: false)
-    last_command_started.stderr
-  end
-
-  # @param arguments [Array<String>]
-  # @return [String]
-  def here(*) = HermeticGit.git(profile, *).chomp
-
-  # @return [String] the commit origin has
-  def theirs = HermeticGit.git(bare, "rev-parse", "main").chomp
+  include_context "with a profile on two machines"
 
   describe "with the manifest changed here and not committed" do
     before { File.write(manifest, table("lorenz" => "5", "mine" => "1", "tidy" => "1")) }
@@ -382,11 +325,14 @@ RSpec.describe "dota local pull past the files dota writes", type: :aruba do
       end).last.signaled?
     end
 
+    # A file killed before it was renamed into place stays beside it under
+    # the name of a leftover, which the next pull deletes.
+    #
     # @return [Array<String>] what is wrong with the profile
     def damage
       lost = rows("enigma" => "8", "lorenz" => "5", "mine" => "1") - File.readlines(manifest)
       subject = here("log", "-1", "--format=%s")
-      changed = here("status", "--porcelain", "--untracked-files=all").lines.map { it.split.last } - [path]
+      changed = here("status", "--porcelain", "--untracked-files=all").lines.map { it.split.last }.reject { Dot::Agent::SharedFiles.leftover?(it) } - [path]
       [("lost #{lost}" if lost.any?), ("left #{changed}" if changed.any?), ("at #{subject}" unless ["Refresh here", Dot::Agent::Local::Reunion::MESSAGE].include?(subject))].compact
     end
 

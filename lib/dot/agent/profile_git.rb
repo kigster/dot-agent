@@ -244,6 +244,15 @@ module Dot
         out.strip if status.success?
       end
 
+      # @return [void]
+      # @raise [ConfigError] when the index holds unmerged paths
+      def refuse_conflicts!
+        unmerged = index_entries("--unmerged").map { it.split("\t", 2).last }.uniq
+        return if unmerged.empty?
+
+        raise ConfigError, "your profile has unresolved merge conflicts: #{unmerged.join(", ")}; resolve them first"
+      end
+
       # Refuses while a merge conflict, a merge or a cherry-pick waits to be finished.
       #
       # @param next_step [String] what to do afterwards
@@ -369,9 +378,9 @@ module Dot
         raise ConfigError, "git #{minimum} or newer is needed, and git is not on PATH"
       end
 
-      # @param step [Symbol] :commit, :push or :pull
+      # @param step [Symbol] :commit, :commit_staged (what the index holds), :unstage, :push or :pull
       # @param message [String] for :commit
-      # @param only [Array<String>] for :commit, as in {#commit}
+      # @param only [Array<String>] for :commit, as in {#commit}; for :unstage, the files
       # @return [String] the step as a person would type it
       def command(step, message: MESSAGE, only: [])
         git = "git -C #{directory.shellescape}"
@@ -379,6 +388,8 @@ module Dot
         when :commit
           add, narrowed = pathspecs(only)
           "#{git} add #{add.shelljoin} && #{git} #{["commit", "-m", message, *narrowed].shelljoin}"
+        when :commit_staged then "#{git} commit"
+        when :unstage then "#{git} #{["restore", "--staged", "--", *only].shelljoin}"
         when :push then "#{git} push -u origin HEAD"
         when :pull then "#{git} fetch origin #{branch.shellescape} && #{git} merge #{FAST_FORWARD.join(" ")}"
         end
@@ -429,15 +440,6 @@ module Dot
         return name if name
 
         raise ConfigError, "your profile has no branch checked out; run `git -C #{directory.shellescape} switch BRANCH` first"
-      end
-
-      # @return [void]
-      # @raise [ConfigError] when the index holds unmerged paths
-      def refuse_conflicts!
-        unmerged = index_entries("--unmerged").map { it.split("\t", 2).last }.uniq
-        return if unmerged.empty?
-
-        raise ConfigError, "your profile has unresolved merge conflicts: #{unmerged.join(", ")}; resolve them first"
       end
 
       # @return [void]

@@ -14,7 +14,7 @@ module Dot
           files = uncommitted
           return preview(files) if dry_run
 
-          reunion.sweep
+          SharedFiles.sweep(paths.profile)
           before = git.head
           theirs = git.fetch_branch
           target = target(theirs, files)
@@ -31,14 +31,21 @@ module Dot
         # @return [Reunion]
         def reunion = @reunion ||= Reunion.new(git:, profile: paths.profile)
 
+        # Conflicts come first: no other advice works before they are resolved.
+        #
         # @return [Array<String>] the files of dota's with changes that are not committed
-        # @raise [ConfigError] when there are other changes, or a merge is not finished
+        # @raise [ConfigError] when there are other changes, git's index holds lines that are nowhere else, or a merge is not finished
         def uncommitted
+          git.refuse_conflicts!
           files = reunion.uncommitted
           git.settled!("then run: #{plain("local pull")}") if files.any?
           files
         rescue Foreign => e
           raise ConfigError, "your profile has changes that are not committed: #{e.message}; run #{dota("local commit")} first"
+        rescue Staged => e
+          raise ConfigError, "#{e.message} #{e.files.one? ? "is" : "are"} staged with changes that are in neither the file nor your last commit, " \
+                             "which a pull would drop. Commit what is staged with `#{git.command(:commit_staged)}`, or unstage with " \
+                             "`#{git.command(:unstage, only: e.files)}`, then run: #{plain("local pull")}"
         end
 
         # @param theirs [String]
