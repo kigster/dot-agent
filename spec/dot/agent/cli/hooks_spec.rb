@@ -55,6 +55,22 @@ RSpec.describe Dot::Agent::CLI::Hooks, type: :aruba do
     it { is_expected.to have_output(/not listed under agents: codex/) }
   end
 
+  describe "an agent named twice on the command line" do
+    let(:flags) { "claude claude" }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(JSON.parse(File.read(settings)).dig("hooks", "Stop").size).to eq(1) }
+  end
+
+  describe "an agent the configuration lists twice" do
+    let(:configuration) { super().sub("- name: pi", "- name: claude") }
+
+    it { is_expected.to have_exit_status(78) }
+    it { is_expected.to have_output(/agents: claude named more than once/) }
+    it { expect(File).not_to exist(settings) }
+    it { expect(File).not_to exist(expand_path("work")) }
+  end
+
   describe "an event with a typo" do
     let(:configuration) { super().sub("Stop", "Stpo") }
 

@@ -161,6 +161,18 @@ RSpec.describe Dot::Agent::Sources, "#check" do
     it { expect { sources.check }.to raise_error(Dot::Agent::ConfigError, /up named more than once/) }
   end
 
+  # Every command that loops over the agents (`hooks`, `install`, `purge`)
+  # would otherwise do one agent twice, and take its own first write for
+  # somebody else's.
+  %w[agents executables].each do |kind|
+    describe "one name twice under #{kind}:" do
+      let(:doc) { { kind => [{ "name" => "claude" }, { "name" => "claude", "exists" => "true" }] } }
+
+      it { expect(schema.violations(doc)).to eq(["/#{kind} duplicate-name"]) }
+      it { expect { sources.check }.to raise_error(Dot::Agent::ConfigError, /#{kind}: claude named more than once/) }
+    end
+  end
+
   describe "keys nothing reads" do
     {
       "a misspelled top-level key" => [{ "sorces" => [] }, false],
