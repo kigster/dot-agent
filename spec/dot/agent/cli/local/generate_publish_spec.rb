@@ -34,12 +34,12 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
   describe "with a name" do
     it { is_expected.to have_exit_status(0) }
     its(:stdout) { is_expected.to eq("") }
-    it { expect(stderr).to include("published the profile to alan-turing/my-dot-agent-config (private)") }
+    it { expect(stderr).to include("published the profile to git@github.com:alan-turing/my-dot-agent-config.git (private)") }
     it { expect(stderr).to match(/\d+ files on branch main, from /) }
     it { expect(stderr).to include("next: `dota configure`, to choose what the profile installs") }
-    it { expect(stderr).to include("on another machine: `dota local clone https://github.com/alan-turing/my-dot-agent-config`") }
+    it { expect(stderr).to include("on another machine: `dota local clone git@github.com:alan-turing/my-dot-agent-config.git`") }
     it { expect(stderr).not_to include("commit it, then") }
-    it { expect(gh_calls).to include("repo create alan-turing/my-dot-agent-config --private --source #{profile} --remote origin --push") }
+    it { expect(gh_calls).to include("repo create alan-turing/my-dot-agent-config --private") }
     it { expect(gh_calls.grep(/--public|--internal/)).to be_empty }
     it { expect(File.stat(profile).mode & 0o777).to eq(0o700) }
     it { expect(local_log).to eq("Start my dot-agent profile\n") }
@@ -50,15 +50,15 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
     it { expect(git_output(profile, "ls-files")).not_to include("config/configuration.yml") }
     it { expect(git_output(profile, "ls-files")).not_to include("configuration.schema.json") }
     it { expect(git_output(profile, "status", "--porcelain")).to eq("") }
-    it { expect(git_output(profile, "remote", "get-url", "origin").strip).to eq(remote_repository) }
+    it { expect(git_output(profile, "config", "remote.origin.url").strip).to eq("git@github.com:alan-turing/my-dot-agent-config.git") }
   end
 
   describe "with owner/name" do
     let(:name) { "alan-turing/my-dot-agent-config" }
 
     it { is_expected.to have_exit_status(0) }
-    it("never asks gh who is signed in") { expect(gh_calls).not_to include("api user --jq .login") }
-    it { expect(gh_calls).to include(%r{\Arepo create alan-turing/my-dot-agent-config --private }) }
+    it("never asks who the user is") { expect(gh_calls).not_to include("api user --jq .login") }
+    it { expect(gh_calls).to include("repo create alan-turing/my-dot-agent-config --private") }
   end
 
   describe "with --dry-run" do
@@ -70,23 +70,23 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
     end
 
     it { is_expected.to have_exit_status(0) }
-    it { expect(stderr).to include("dry run: no commit, no network, no `gh` call") }
-    it { expect(stderr).to include("create the private GitHub repository my-dot-agent-config under your signed-in account and push") }
-    it { expect(gh_calls).to be_empty }
-    it("runs no git beyond the generator's own version check") { expect(File.readlines(git_log, chomp: true)).to eq(["--version"]) }
+    it { expect(stderr).to include("dry run: nothing committed, created or pushed, and the repository was not looked at") }
+    it { expect(stderr).to include("push it to git@github.com:alan-turing/my-dot-agent-config.git: created on GitHub, private, when it does not exist; after asking you when it is blank or not a profile; cloned instead, after asking you, when it is a profile; refused when it is public") }
+    it("asks gh who the user is, and nothing else") { expect(gh_calls).to eq(["api user --jq .login"]) }
+    it("reads git's settings, and runs nothing else") { expect(File.readlines(git_log, chomp: true)).to all(match(/\A(?:--version|config --get (?:github\.user|user\.username))\z/)) }
     it { expect(File).not_to exist(File.join(home, ".config")) }
   end
 
   describe "with --dry-run and an owner" do
     let(:arguments) { "alan-turing/x -n" }
 
-    it { expect(stderr).to include("create the private GitHub repository alan-turing/x and push") }
+    it { expect(stderr).to include("push it to git@github.com:alan-turing/x.git: created on GitHub, private, when it does not exist") }
   end
 
   describe "with --dry-run and a remote" do
     let(:arguments) { "git@git.example.com:alan/config.git -n" }
 
-    it { expect(stderr).to include("push it to git@git.example.com:alan/config.git") }
+    it { expect(stderr).to include("push it to git@git.example.com:alan/config.git: after asking you when it is blank or not a profile; cloned instead, after asking you, when it is a profile\n") }
     it { expect(File).not_to exist(File.join(home, ".config")) }
   end
 
@@ -113,15 +113,6 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
     it { expect(File).not_to exist(profile) }
   end
 
-  describe "when the repository exists" do
-    let(:switches) { ["exists"] }
-
-    it { is_expected.to have_exit_status(78) }
-    it { expect(stderr).to include("alan-turing/my-dot-agent-config already exists on GitHub; use `dota local clone <url>` to fetch it") }
-    it { expect(File).not_to exist(profile) }
-    it { expect(gh_calls.grep(/repo create/)).to be_empty }
-  end
-
   describe "when gh cannot tell whether the repository exists" do
     let(:switches) { ["view-broken"] }
 
@@ -143,7 +134,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
 
   describe "with a remote" do
     let(:remote) { File.join(root, "elsewhere.git") }
-    let(:arguments) { remote }
+    let(:arguments) { "#{remote} -y" }
 
     around do |example|
       FileUtils.mkdir_p(root)
@@ -162,7 +153,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
   # git runs in the profile directory: a path typed relative to where the
   # user is must be made absolute first, or it points somewhere else there.
   describe "with a remote given as a relative path" do
-    let(:arguments) { "./elsewhere/backup.git" }
+    let(:arguments) { "./elsewhere/backup.git -y" }
     let(:backup) { expand_path("elsewhere/backup.git") }
 
     around do |example|

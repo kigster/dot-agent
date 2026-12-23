@@ -73,6 +73,10 @@ module Dot
       # @return [Boolean] whether `.gitignore` keeps it out of git
       def ignored?(path) = git("check-ignore", "--quiet", "--", path).last.success?
 
+      # @return [String] the address of `origin` as it was given, before git's `insteadOf` rules change it; not for printing
+      # @raise [ConfigError] when git cannot tell
+      def origin_address = read("config", "--get", "remote.origin.url").strip
+
       # @return [Boolean] whether `origin` is set
       def origin? = git("remote", "get-url", "origin").last.success?
 

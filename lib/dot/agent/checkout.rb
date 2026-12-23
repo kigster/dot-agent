@@ -22,13 +22,14 @@ module Dot
       # @param dry_run [Boolean] check the destination and say what would be cloned, without
       #   touching the network or the disk
       # @param git [#clone] runs the clone
+      # @param configured [Boolean] refuse a profile that has no configuration yet
       # @return [void]
       # @raise [UsageError] when repo is empty or looks like a git option
       # @raise [ConfigError] when the destination is taken, the clone fails, or the
       #   repository is not a profile
       # @raise [Interrupted] when the user interrupts the clone
-      def call(repo:, paths:, reporter:, dry_run: false, git: Git.new)
-        Run.new(repository: Repository.parse(repo), paths:, reporter:, git:).call(dry_run:)
+      def call(repo:, paths:, reporter:, dry_run: false, git: Git.new, configured: true)
+        Run.new(repository: Repository.parse(repo), paths:, reporter:, git:, configured:).call(dry_run:)
       end
 
       # The address rules `call` applies, for a command that pushes to an
@@ -38,6 +39,11 @@ module Dot
       # @return [Repository] responds to `location` (handed to git unchanged) and `display` (safe to print)
       # @raise [UsageError] when text is blank, starts with `-`, or carries credentials
       def repository(text) = Repository.parse(text)
+
+      # @param paths [Paths] `profile` is a repository somebody cloned
+      # @param configured [Boolean] whether the configuration has to be there
+      # @return [Array<String>] what keeps it from being a profile, each after "it has"; empty when it is one
+      def problems(paths, configured: true) = ProfileCheck.new(paths:).problems(configured:)
 
       # @param text [String] anything about to be printed
       # @param address [String, Array<String>, nil] addresses text may quote, masked even when mistyped

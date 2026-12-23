@@ -6,7 +6,7 @@ require_relative "../../../support/terminal_session"
 require_relative "../checkout/profile_repository"
 
 # Every question dota asks, on a real terminal: only an answer counts as one.
-# `local clone` and `local generate` ask nothing.
+# `local clone` asks nothing; what `local generate` asks is in generate_questions_spec.
 RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeClass
   include_context "with a fake gh"
 

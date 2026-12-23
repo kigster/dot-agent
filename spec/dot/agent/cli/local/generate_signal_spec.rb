@@ -13,8 +13,9 @@ RSpec.describe "dota local generate, signalled during git init" do # rubocop:dis
   let(:stderr_file) { File.join(root, "dota.err") }
   let(:signalling_bin) { File.join(root, "signalling-bin") }
   let(:environment) { world_environment.merge("PATH" => "#{signalling_bin}#{File::PATH_SEPARATOR}#{world_environment.fetch("PATH")}") }
+  let(:bare) { File.join(root, "backup.git").tap { ProfileRepository.git(root, "init", "--quiet", "--bare", it) } }
   let(:status) do
-    Process.wait2(Process.spawn(environment, RbConfig.ruby, exe, "local", "generate", File.join(root, "backup.git"),
+    Process.wait2(Process.spawn(environment, RbConfig.ruby, exe, "local", "generate", "-y", bare,
                                 in: File::NULL, out: File::NULL, err: stderr_file)).last
   end
 

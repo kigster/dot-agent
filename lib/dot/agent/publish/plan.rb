@@ -5,7 +5,7 @@ module Dot
     module Publish
       # Where the owner asked to publish, validated before anything is created:
       # REPO is a repository name (`name` or `owner/name`) to create on GitHub,
-      # or the address of an existing empty repository to push to.
+      # or the address of a repository to push to.
       #
       # REPO is an address when it holds a colon (a URL, `host:path`, a
       # transport) or starts with `/`, `./`, `../` or `~` (a path on this
@@ -14,7 +14,7 @@ module Dot
       # @!attribute [r] name
       #   @return [String, nil] `name` or `owner/name`; nil when pushing to an address
       # @!attribute [r] remote
-      #   @return [Checkout::Repository, nil] the address to push to; nil for GitHub through `gh`
+      #   @return [Checkout::Repository, nil] the address to push to; nil when REPO is a name
       class Plan < Data.define(:name, :remote)
         # @return [Regexp] one half of a repository name
         SEGMENT = /\A[A-Za-z0-9._-]+\z/
@@ -30,6 +30,28 @@ module Dot
 
         # @return [Regexp] how a path on this machine starts
         PATH_START = %r{\A(?:/|\./|\.\./|~)}
+
+        # Every way git writes the address of a repository on github.com: over
+        # https, git or ssh, scp-like, and ssh through its https port.
+        #
+        # @return [Regexp]
+        ON_GITHUB = %r{
+          \A(?:(?:https?|git|ssh|git\+ssh|ssh\+git)://(?:[^/@]+@)?(?:www\.|ssh\.)?github\.com(?::\d+)?/+|(?:[^/@:]+@)?(?:ssh\.)?github\.com:/*)
+          (?<owner>[^/]+)/+(?<repository>[^/]+?)(?:\.git)?/*\z
+        }xi
+
+        # @param location [String] an address
+        # @return [String, nil] `owner/name` when it is one on github.com
+        def self.slug(location)
+          found = ON_GITHUB.match(location)
+          return unless found && [found[:owner], found[:repository]].all? { valid_segment?(it) }
+
+          "#{found[:owner]}/#{found[:repository]}"
+        end
+
+        # @param text [String]
+        # @return [Boolean] whether text can be an account on GitHub
+        def self.owner?(text) = valid_segment?(text) && !text.include?("..") && text.length <= MAX_OWNER
 
         # @param repo [String] REPO as typed
         # @return [Plan]
@@ -100,8 +122,17 @@ module Dot
         # @return [Boolean]
         def self.valid_segment?(segment) = SEGMENT.match?(segment) && !segment.start_with?("-") && segment != "."
 
-        # @return [Boolean] whether the repository is created on GitHub through `gh`
+        # @return [Boolean] whether REPO is a name, of a repository on GitHub
         def github? = remote.nil?
+
+        # @yield [String] the name, when it has no owner
+        # @yieldreturn [String] the owner
+        # @return [Checkout::Repository] where to push: the address as typed, or the ssh one GitHub has for the name
+        def address
+          return remote unless github?
+
+          Checkout.repository("git@github.com:#{owner ? name : "#{yield name}/#{name}"}.git")
+        end
 
         # @return [String, nil] the owner NAME carried, if it did
         def owner = (name.split("/").first if name&.include?("/"))

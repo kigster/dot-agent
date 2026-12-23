@@ -53,8 +53,8 @@ module Integration
       ],
       "everything in it is committed" => [["lib/dot/agent/publish/committer.rb", '"add", "--all"', '"add", ".dot-agent.yml"']],
       "the remote holds that commit" => [
-        ["lib/dot/agent/publish/run.rb", "            publish(slug)\n",
-         "            publish(slug)\n            Git.new.call(\"-C\", directory, \"commit\", \"--quiet\", \"--allow-empty\", \"-m\", \"Late\")\n"]
+        ["lib/dot/agent/publish/run.rb", "              publish\n",
+         "              publish\n            Git.new.call(\"-C\", directory, \"commit\", \"--quiet\", \"--allow-empty\", \"-m\", \"Late\")\n"]
       ]
     },
     "configure" => {

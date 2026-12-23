@@ -18,17 +18,20 @@ module Dot
 
         # @param directory [String] the profile
         # @param remote [Checkout::Repository]
-        # @return [Result] of the push; `origin` is added first
-        def push(directory, remote)
-          added = git.call("-C", directory, "remote", "add", "origin", remote.location)
-          return added unless added.success?
+        # @param occupant [Occupant, nil] what the push replaces; the profile then takes the name of its branch
+        # @return [Result] of the push; `origin` is added first, unless it is this address already
+        def push(directory, remote, occupant: nil)
+          unless git.call("-C", directory, "config", "--get", "remote.origin.url").out.strip == remote.location
+            added = git.call("-C", directory, "remote", "add", "origin", remote.location)
+            return added unless added.success?
+          end
 
-          git.call(*push_arguments(directory))
+          if occupant
+            renamed = git.call("-C", directory, "branch", "-m", occupant.branch)
+            return renamed unless renamed.success?
+          end
+          git.call("-C", directory, "push", "--quiet", "-u", *occupant&.lease, "origin", "HEAD")
         end
-
-        # @param directory [String]
-        # @return [Array<String>] the push, also printed as the way to retry
-        def push_arguments(directory) = ["-C", directory, "push", "--quiet", "-u", "origin", "HEAD"]
 
         private
 

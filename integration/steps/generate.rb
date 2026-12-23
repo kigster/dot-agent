@@ -13,7 +13,7 @@ Integration::Journey.step "local generate creates a profile and publishes it" do
   end
   room.run("git", "init", "--quiet", "--bare", remote)
 
-  desk.dota("local", "generate", remote)
+  desk.dota("local", "generate", remote, "-y")
 
   expect "the profile says it is one", desk.read(desk.profile(".dot-agent.yml")).include?("type: personal-profile")
   expect "it has no configuration yet", desk.read(desk.profile("config/configuration.yml")).nil?
