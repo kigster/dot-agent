@@ -228,7 +228,7 @@ module Integration
       "install leaves a skill of another repository as it is" => [
         ["lib/dot/agent/copier/placer.rb", "unless overwrite || follows?(entry, name)", "if false"]
       ],
-      "and says that it is behind, and what brings it up to date" => [["lib/dot/agent/file_manifest/report.rb", "behind(recorded.size)", ""]],
+      "and names what is not at the recorded commit, and what brings it there" => [["lib/dot/agent/file_manifest/report.rb", "elsewhere(recorded)", ""]],
       "install --overwrite gives both machines the same skills" => [
         ["lib/dot/agent/cli/install.rb", "overwrite:, selection:, held:", "overwrite: overwrite && !paths.home.end_with?(\"laptop\"), selection:, held:"]
       ],

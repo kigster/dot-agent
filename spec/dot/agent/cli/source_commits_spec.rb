@@ -151,20 +151,20 @@ RSpec.describe "dota install, dota refresh and the recorded commits", type: :aru
 
       it("leaves the skill as it is") { expect(installed(laptop)).to eq("first") }
       it("leaves the profile clean") { expect(status(laptop)).to eq("") }
-      it("lists what is behind") { expect(listed(laptop)).to include(", 1 installed item behind it: run `dota install --overwrite`]") }
+      it("names what is not at the recorded commit") { expect(listed(laptop)).to include(", skills/tidy not at the recorded commit: run `dota install --overwrite`]") }
 
       it "says so in one line, and never names refresh", :aggregate_failures do
-        expect(output.scan("1 installed skill or plugin is behind the recorded commits: `dota install --overwrite` installs those, " \
+        expect(output.scan("installed, and not at the recorded commits: skills/tidy. `dota install --overwrite` installs those, " \
                            "and saves an edited copy under ~/.agents/.backups first").size).to eq(1)
         expect(output).not_to include("dota refresh", "file manifest lists")
       end
     end
 
     it "install --overwrite brings the laptop to the desk's commit, and not to the newest", :aggregate_failures do
-      expect(on(laptop, "install --overwrite")).not_to include("behind")
+      expect(on(laptop, "install --overwrite")).not_to include("not at the recorded")
       expect(installed(laptop)).to eq("second")
       expect(status(laptop)).to eq("")
-      expect(listed(laptop)).not_to match(/behind|recorded/)
+      expect(listed(laptop)).not_to include("recorded")
     end
 
     describe "and the skill was edited on the laptop" do

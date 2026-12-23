@@ -225,6 +225,24 @@ RSpec.describe Dot::Agent::Sources, "#install, recorded commit" do
       sources.install
       expect(output.scan("up: cloning").size).to eq(1)
     end
+
+    # A clone made before dota kept the address has only what git wrote.
+    describe "and the clone has only git's absolute path" do
+      before { git(clone, "config", "--unset", Dot::Agent::Sources::Clone::ADDRESS) }
+
+      it "keeps it, offline and from another directory too", :aggregate_failures do
+        File.rename(repo, "#{repo}-gone")
+        Dir.chdir(paths.staging) { sources.install }
+        expect(output.scan("up: cloning").size).to eq(1)
+        expect(output).not_to include("✗")
+      end
+
+      it "clones again when that path ends otherwise" do
+        git(clone, "config", "remote.origin.url", "#{repo}-other")
+        sources.install
+        expect(output.scan("up: cloning").size).to eq(2)
+      end
+    end
   end
 
   # `clone.defaultRemoteName` calls it something other than origin.

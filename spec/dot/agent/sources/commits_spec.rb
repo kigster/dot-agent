@@ -106,6 +106,18 @@ RSpec.describe Dot::Agent::Sources::Commits do
     end
   end
 
+  # There is no later second to give it: the new row takes the place of the old.
+  describe "a commit recorded after the last second of 9999" do
+    before do
+      write(row(newer, "9999-12-31T23:59:59Z"))
+      commits.record(source, older)
+      commits.save([source])
+    end
+
+    it("wins, though its commit sorts first") { expect(described_class.load(profile).of(source)).to eq(older) }
+    it("is written in a year of four digits") { expect(File.read(file)).to end_with(",#{older},9999-12-31T23:59:59Z\n") }
+  end
+
   it "has nothing for a source whose address changed" do
     write(row(older, "2026-03-01T00:00:00Z", address: "https://git.example.com/before.git"))
     expect(commits.of(source)).to be_nil
@@ -117,6 +129,7 @@ RSpec.describe Dot::Agent::Sources::Commits do
     "a short commit" => "source,repo,commit,recorded_at\nup,x,abc123,2026-01-01T00:00:00Z\n",
     "a name that is a path" => "source,repo,commit,recorded_at\n../up,x,#{"a" * 40},2026-01-01T00:00:00Z\n",
     "a time that is none" => "source,repo,commit,recorded_at\nup,x,#{"a" * 40},2026-13-45T00:00:00Z\n",
+    "a year of five digits" => "source,repo,commit,recorded_at\nup,x,#{"a" * 40},10000-01-01T00:00:00Z\n",
     "a column too many" => "source,repo,commit,recorded_at\nup,x,#{"a" * 40},2026-01-01T00:00:00Z,more\n",
     "a quote that never ends" => "source,repo,commit,recorded_at\n\"up,x\n"
   }.each do |what, text|

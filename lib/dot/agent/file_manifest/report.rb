@@ -30,7 +30,7 @@ module Dot
           wanted = rows.group_by(&:item)
           unlisted(outcomes.select { |key, _| wanted.key?(key) })
           recorded, others = outcomes.select { |_, outcome| outcome == :outdated }.keys.partition { recorded?(it) }
-          behind(recorded.size)
+          elsewhere(recorded)
           waiting(others.size)
           left = outcomes.except(*recorded).select { |key, outcome| LEFT.include?(outcome) && wanted.key?(key) }
           different(left.select { |key, _| differs?(key, wanted[key]) })
@@ -69,14 +69,15 @@ module Dot
           end
         end
 
-        # Not a case for `refresh`: that moves the recorded commit on, for every machine.
+        # Not a case for `refresh`: that moves the recorded commit on, for every machine. What is installed
+        # may be older than the recorded commit, or newer when the record went back to an older one.
         #
-        # @param count [Integer] the skills and plugins of repositories that are not at the recorded commit
+        # @param keys [Array<String>] the skills and plugins of repositories that are not at the recorded commit
         # @return [void]
-        def behind(count)
-          return if count.zero?
+        def elsewhere(keys)
+          return if keys.empty?
 
-          reporter.warn("#{count} installed #{count == 1 ? "skill or plugin is" : "skills and plugins are"} behind the recorded commits: " \
+          reporter.warn("installed, and not at the recorded commits: #{keys.sort.join(", ")}. " \
                         "`dota install --overwrite` installs those, and saves an edited copy under ~/.agents/.backups first")
         end
 
