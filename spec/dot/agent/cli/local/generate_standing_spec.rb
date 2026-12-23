@@ -40,14 +40,14 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#standing", type: :aruba do
   end
 
   # The profile a run left that could not push, and the same command again.
-  [nil, "git@github.com:alan-turing/my-dot-agent-config", "https://github.com/Alan-Turing/my-dot-agent-config.git"].each do |wired|
+  [nil, "git@github.com:alan-turing/my-dot-agent-config", "https://github.com/alan-turing/my-dot-agent-config.git"].each do |wired|
     %w[git@github.com:alan-turing/my-dot-agent-config my-dot-agent-config].each do |typed|
       describe "with a profile whose origin is #{wired.inspect}, and no repository at #{typed}" do
         let(:origin) { wired }
         let(:arguments) { typed }
 
         it { is_expected.to have_exit_status(0) }
-        it { expect(creations).to contain_exactly(match(%r{\Arepo create alan-turing/my-dot-agent-config --private\z}i)) }
+        it { expect(creations).to contain_exactly("repo create alan-turing/my-dot-agent-config --private") }
         it { expect(stderr).to include("~/.config/dot-agent/profile is a profile already, so it is published as it is") }
         it("publishes what is there and adds no commit") { expect(remote_subjects).to eq("My own work\n") }
         it("keeps the origin it had") { expect(HermeticGit.git(profile, "config", "remote.origin.url").strip).to(wired ? eq(wired) : start_with("git@github.com:")) }
@@ -99,6 +99,15 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#standing", type: :aruba do
     it { expect(stderr).to include("already exists; generate never writes over it") }
     it("asks GitHub nothing") { expect(FakeGh.calls(state)).to be_empty }
     it { expect(HermeticGit.git(profile, "log", "--format=%s")).to eq("My own work\n") }
+  end
+
+  # GitHub takes either case for the same repository.
+  describe "with a profile whose origin is written in another case" do
+    let(:origin) { "https://github.com/Alan-Turing/My-Dot-Agent-Config" }
+    let(:arguments) { "#{address} -n" }
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(stderr).to include("would push it to #{origin}") }
   end
 
   describe "with a profile, as a dry run" do

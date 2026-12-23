@@ -46,7 +46,7 @@ RSpec.describe Dot::Agent::GitEnvironment do
     before do
       HermeticGit.git(root, "init", "--quiet", "--bare", empty)
       in_a_hook do
-        Dot::Agent::Publish.call(repo: empty, paths:, reporter:) { Dot::Agent::Generator.new(paths:, reporter:).call }
+        Dot::Agent::Publish.call(repo: empty, paths:, reporter:, yes: true) { Dot::Agent::Generator.new(paths:, reporter:).call }
       end
     end
 

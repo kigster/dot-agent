@@ -88,7 +88,7 @@ RSpec.describe Dot::Agent::NewDirectory do
 
   describe "a destination that already holds something" do
     subject(:publication) do
-      Dot::Agent::Publish::Run.new(plan:, paths:, reporter:, github_cli: nil, committer:, pusher: nil).call { generator.call }
+      Dot::Agent::Publish::Run.new(plan:, paths:, reporter:, consent: nil, github_cli: nil, committer:, pusher: nil).call { generator.call }
     end
 
     let(:paths) { Dot::Agent::Paths.default(env: {}, home: scratch).with(profile: directory) }
