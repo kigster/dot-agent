@@ -42,11 +42,10 @@ module Dot
       # @return [Boolean] whether a commit origin does not have holds any
       # @raise [ConfigError] when git cannot tell
       def in_unpushed?(git)
-        found = git.unpushed_files.flat_map do |version|
-          file = File.join(paths.profile, version.path)
-          secrets.scan(file, StringIO.new(git.content(version))).map { ["#{place(file, it)}, in commit #{version.commit},", it.what] }
-        end
-        named?(found)
+        versions = git.unpushed_files
+        found = {}
+        git.each_content(versions) { |version, bytes| found[version] = in_version(version, bytes) }
+        named?(versions.flat_map { found.fetch(it) })
       end
 
       private
@@ -59,6 +58,14 @@ module Dot
 
       # @return [Secrets]
       attr_reader :secrets
+
+      # @param version [ProfileGit::Version]
+      # @param bytes [String] what it holds
+      # @return [Array<Array(String, String)>] where, and what
+      def in_version(version, bytes)
+        file = File.join(paths.profile, version.path)
+        secrets.scan(file, StringIO.new(bytes)).map { ["#{place(file, it)}, in commit #{version.commit},", it.what] }
+      end
 
       # @param file [String]
       # @param finding [Secrets::Finding]

@@ -128,10 +128,19 @@ module Dot
         found
       end
 
-      # @param version [Version]
-      # @return [String] its bytes
-      # @raise [ConfigError] when git cannot tell
-      def content(version) = read("cat-file", "blob", version.blob).b
+      # Reads what each version holds, and each blob once, however many
+      # commits hold it. See {Contents} for how few git processes that takes.
+      #
+      # @param versions [Array<Version>]
+      # @yieldparam version [Version] each of them, those of one blob after each other
+      # @yieldparam bytes [String] what it holds, as a binary string
+      # @return [void]
+      # @raise [ConfigError] when git cannot tell, or does not have one of them
+      def each_content(versions)
+        holders = versions.group_by(&:blob)
+        contents = Contents.new { |*arguments, stdin:| expect!(git(*arguments, stdin:), "read the state of") }
+        contents.each(holders.keys) { |blob, bytes| holders[blob].each { yield it, bytes } }
+      end
 
       # @return [String, nil] the commit HEAD names; nil before the first one
       def head
@@ -463,15 +472,22 @@ module Dot
 
       # @param result [Array(String, String, Process::Status)]
       # @param what [String] what git was asked to do to the profile
-      # @param retry_with [String, nil] the command to run by hand
+      # @param retry_with [String, nil] the command to run by hand, for a step such as a commit; nil
+      #   for a question, whose answer may be what a file holds and is never told
       # @return [Array(String, String, Process::Status)] result, when git succeeded
-      # @raise [ConfigError] with what git printed, when it failed
+      # @raise [ConfigError] with git's reason, when it failed
       def expect!(result, what, retry_with: nil)
         out, err, status = result
         return result if status.success?
 
-        detail = Checkout.redact((err.strip.empty? ? out : err).strip)
-        raise ConfigError, "git could not #{what} your profile: #{detail}#{"\nto retry: #{retry_with}" if retry_with}"
+        reasons = [err, (out if retry_with)].map { Checkout.redact(it).strip }
+        raise ConfigError, "git could not #{what} your profile: #{reasons.find { !it.empty? } || ending(status)}#{"\nto retry: #{retry_with}" if retry_with}"
+      end
+
+      # @param status [Process::Status]
+      # @return [String] how git ended, for when it gave no reason
+      def ending(status)
+        status.signaled? ? "git was killed by SIG#{Signal.signame(status.termsig)}" : "git exited #{status.exitstatus}"
       end
     end
   end
