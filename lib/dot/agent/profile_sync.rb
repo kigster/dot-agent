@@ -20,6 +20,7 @@ module Dot
       # @param finished [String] what is done before this, said when the commit or the push fails
       def initialize(paths:, reporter:, prompt:, runner: Sources.runner, finished: "your files are installed")
         @git = ProfileGit.new(directory: paths.profile, runner:)
+        @profile = paths.profile
         @flag = paths.default_profile? ? "" : " --profile #{paths.profile.shellescape}"
         @suspects = Suspects.new(paths:, reporter:)
         @reporter = reporter
@@ -38,6 +39,7 @@ module Dot
         # An empty list is nothing, and to git no path is every path.
         return if only&.empty? || !git.repository?
 
+        SharedFiles.sweep(profile) unless dry_run
         @only = only.to_a
         changes = read_changes
         return if changes.nil? || (only && changes.empty?)
@@ -63,6 +65,9 @@ module Dot
 
       # @return [ProfileGit]
       attr_reader :git
+
+      # @return [String] the profile directory
+      attr_reader :profile
 
       # @return [Suspects]
       attr_reader :suspects
