@@ -7,6 +7,8 @@
 > [!IMPORTANT]
 >
 > If you run `dota concept explain -p` it will generate and open a PDF explaining how the gem works. You can also run `dota concept show` or `dota concept mermaid` to see the graphical representation of the workflow.
+>
+> Finally, the official site for this tool is <https://dota.gent>.
 
 ---
 
