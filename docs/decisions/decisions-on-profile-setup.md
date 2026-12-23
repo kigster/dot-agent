@@ -73,15 +73,16 @@ flowchart LR
 
 - What looks like a secret is named by file and line, never by value. `install` then offers no commit and no push, and `-y` does not either, because neither is an answer to that. `dota local commit` and `dota local push` warn and go on: they are the deliberate way through. For a push every version in the commits `origin` lacks is read, since a secret taken out later is sent all the same.
 - `commit` (alias `c`) runs the `config validate` checks before it touches git, and refuses until they pass. It commits every change as `Update my dot-agent profile`, or as `-m MESSAGE`. It refuses while a merge conflict is unresolved, and when the profile holds a git repository that is not a declared submodule, whose files git would leave out. `-n` refuses the same. With nothing changed it says so and exits 0.
-- `push` (alias `p`) pushes HEAD to `origin`. Changes that are not committed stay behind, and it says so.
+- `push` (alias `p`) fetches the branch from `origin`, then pushes HEAD. Changes that are not committed stay behind, and it says so. It refuses to publish again the commits `origin` dropped.
 - `pull` fast-forwards, whatever `pull.rebase` says. It stops when there are local changes, untracked files included, when both sides have commits, when it would replace a file ignored here, and before the first commit, where git gives no such protection.
 - The files `dota` itself writes into the profile never stop a `pull`. `SharedFiles` is the one list of them: `config/file-manifest.csv`, `config/source-commits.csv`, and `.gitattributes` as long as only `dota`'s rules were added. A line in them that `dota` does not write makes the file the user's, and `pull` stops.
   - Changed here and not committed: the file gets what both sides added, less what either took out, row by row, and stays uncommitted.
   - Committed here while `origin` has new commits: `pull` makes a merge commit, since that drops and rewrites no commit. Every commit that `origin` lacks is judged, not what they come to: one that added something of the user's, which a later one took out, would be published by the next push. It is made beside the working tree, with git's plumbing, so no conflict can appear in a file and the branch moves by a fast-forward. Such a merge is not signed.
-  - When `origin`'s history was rewritten, for example to take out a secret, the commits it dropped stop the `pull` too. The refusal then names a `git rebase --onto` that leaves them out and keeps what was only here.
+  - When `origin`'s history was rewritten, for example to take out a secret, the commits it dropped stop the `pull` too, also when `origin` only moved back to an older commit and the profile has everything it has. git's reflog of `origin`'s branch tells a dropped commit from one never pushed. The refusal names a `git rebase --onto` that leaves them out and keeps what was only here, and, when `origin` has no commits of its own, the `git push` that publishes them again.
+- `push`, and the offer after `install`, refuse to publish a commit `origin` dropped, with the same two commands, and `-y` does not change that. The offer still commits.
   - A `pull` that fails puts everything back. One that is killed leaves the old commit and a file with the rows of both, or the new commit, and the next `pull` finishes.
 - Before anything else git is asked which repository it would use, and each refuses unless that is the profile, so a home directory kept in git is never committed to.
-- `-n` reaches no network and changes nothing. Refusals and git failures exit 78 and name the command to run.
+- `-n` reaches no network and changes nothing; it judges dropped commits by what git saw of `origin` last. Refusals and git failures exit 78 and name the command to run.
 - They share `ProfileGit` with the offer `install` makes.
 
 ## The command names

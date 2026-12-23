@@ -5,9 +5,12 @@ module Dot
     module Local
       # `dota local push`.
       class Push < Operation
-        # Pushes even when nothing seems new, since only `origin` knows.
+        # Pushes even when nothing seems new, since only `origin` knows, and
+        # never what origin dropped. A dry run judges that from what git saw of
+        # origin last, since it reaches no network.
         #
         # @return [void]
+        # @raise [ProfileGit::Dropped] when origin dropped commits the profile still has
         # @raise [ConfigError]
         def call
           repository!
@@ -16,7 +19,10 @@ module Dot
 
           reporter.warn("changes that are not committed stay here; commit them with #{dota("local commit")}") if git.changed?
           Suspects.new(paths:, reporter:).in_unpushed?(git)
-          return reporter.note("dry run: would run `#{git.command(:push)}`, to #{git.destination}") if dry_run
+          if dry_run
+            git.refuse_republishing!(git.tracked, lead: "nothing was pushed")
+            return reporter.note("dry run: would run `#{git.command(:push)}`, to #{git.destination}")
+          end
 
           git.push
           reporter.ok("pushed your profile to origin (#{git.destination})")

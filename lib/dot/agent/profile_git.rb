@@ -168,9 +168,15 @@ module Dot
         expect!(git(*LITERAL, "-c", "user.useConfigOnly=true", "commit", "--quiet", "-m", message, *narrowed), "commit", retry_with:)
       end
 
+      # Asks `origin` first what it has, and refuses to send it again what it
+      # dropped. When origin cannot be reached, what git last saw of it stands,
+      # and the push says what failed.
+      #
       # @return [void]
+      # @raise [Dropped] when origin dropped commits that HEAD still has
       # @raise [ConfigError] when git cannot push
       def push
+        refuse_republishing!(tracked(ask: true), lead: "nothing was pushed")
         result = git("push", "--quiet", "-u", "origin", "HEAD")
         behind = result[1].include?("[rejected]")
         expect!(result, "push", retry_with: behind ? "#{reconcile} && #{command(:push)}" : command(:push))
@@ -248,6 +254,47 @@ module Dot
       def dropped_by(theirs)
         out, _err, status = git("merge-base", "--fork-point", "refs/remotes/origin/#{branch}", "HEAD")
         out.strip if status.success? && !ancestor?(out.strip, theirs)
+      end
+
+      # What {#dropped_by} found, as a person reads it.
+      #
+      # @param theirs [String] the commit `origin` has now
+      # @return [Array<String>] a line per commit origin dropped and HEAD still has, its short name and subject,
+      #   newest first; empty when nothing was dropped, as far as git remembers
+      # @raise [ConfigError] when git cannot tell
+      def dropped(theirs)
+        last = dropped_by(theirs)
+        last ? read("log", "--no-show-signature", "--format=%h %s", "#{theirs}..#{last}").lines(chomp: true) : []
+      end
+
+      # Refuses what would publish again the commits `origin` dropped: a
+      # push, or a merge a push would share. Once they are dropped here too,
+      # or pushed by hand, it lets everything through again.
+      #
+      # @param theirs [String, nil] the commit origin has; nil when git knows of none
+      # @param lead [String, nil] what is not done, said first
+      # @return [void]
+      # @raise [Dropped] naming them, and the commands that drop them here or publish them again
+      # @raise [ConfigError] when git cannot tell
+      def refuse_republishing!(theirs, lead: nil)
+        commits = theirs ? dropped(theirs) : []
+        return if commits.empty?
+
+        raise Dropped.new(commits, drop: reconcile(theirs), publish: (command(:push) if ancestor?(theirs, "HEAD")), lead:)
+      end
+
+      # The commit `origin` has for the checked-out branch, as git saw it last,
+      # or as origin says when asked. Asking fetches that branch alone; when
+      # origin cannot be reached, or lacks the branch, what git saw last stands.
+      #
+      # @param ask [Boolean] fetch the branch from origin first
+      # @return [String, nil] nil when git knows of no such commit, or no branch is checked out
+      def tracked(ask: false)
+        name = checked_out or return
+        ref = "refs/remotes/origin/#{name}"
+        git("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "origin", "+refs/heads/#{name}:#{ref}") if ask
+        out, _err, status = git("rev-parse", "--verify", "--quiet", "#{ref}^{commit}")
+        out.strip if status.success?
       end
 
       # The command that puts local commits on top of `origin`'s. After a
@@ -360,11 +407,17 @@ module Dot
         @own_repository = true
       end
 
+      # @return [String, nil] the checked-out branch; nil on a detached HEAD
+      def checked_out
+        out, _err, status = git("symbolic-ref", "--quiet", "--short", "HEAD")
+        out.strip if status.success?
+      end
+
       # @return [String] the checked-out branch
       # @raise [ConfigError] on a detached HEAD
       def branch
-        out, _err, status = git("symbolic-ref", "--quiet", "--short", "HEAD")
-        return out.strip if status.success?
+        name = checked_out
+        return name if name
 
         raise ConfigError, "your profile has no branch checked out; run `git -C #{directory.shellescape} switch BRANCH` first"
       end

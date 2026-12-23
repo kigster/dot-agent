@@ -253,6 +253,15 @@ module Integration
         ["lib/dot/agent/local/reunion.rb", "git.fast_forward(commit, retry_with:)", 'git.fast_forward(commit, retry_with:) unless profile.include?("/desk/")']
       ]
     },
+    "dropped_commit" => {
+      "dota local push exits 78" => [["lib/dot/agent/profile_git.rb", "refuse_republishing!(tracked(ask: true)", "refuse_republishing!(tracked"]],
+      "origin still lacks the commit" => [
+        ["lib/dot/agent/profile_git.rb", "raise Dropped.new(commits, drop:", "git(\"push\", \"--quiet\", \"origin\", \"HEAD\")\n        raise Dropped.new(commits, drop:"]
+      ],
+      "dota local pull exits 78" => [["lib/dot/agent/local/pull.rb", "git.refuse_republishing!(theirs)\n", ""]],
+      "the pull names the commit origin dropped, and keeps it" => [["lib/dot/agent/profile_git/dropped.rb", "origin dropped \#{one", "origin lost \#{one"]],
+      "the command it gives drops it here too" => [["lib/dot/agent/profile_git.rb", "rebase --onto \#{theirs} \#{dropped}", "rebase --onto \#{theirs} \#{theirs}"]]
+    },
     "gather" => {
       "-n lists the three skills" => [["lib/dot/agent/gather/finder.rb", "*group.map(&:path).reject { File.symlink?(it) }", "*group.map(&:path)"]],
       "-n changes nothing" => [
