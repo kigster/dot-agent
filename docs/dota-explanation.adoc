@@ -114,7 +114,7 @@ dota install
 
 `dota local pull` stops when you have changes of your own that are not committed. `config/file-manifest.csv` and `config/source-commits.csv`, which `dota` keeps up to date itself, do not stop it.
 
-When another machine reset `origin` to an older commit and force-pushed it, `dota local pull` and `dota local push` stop, and name the commits `origin` dropped. They print the git command that drops them here too, and the one that publishes them again.
+When another machine reset `origin` to an older commit and force-pushed it, `dota local pull` and `dota local push` stop, and name the commits `origin` dropped. They print the git command that drops them here too and, when `origin` has no newer commits, the one that publishes them again.
 
 If machine #1 ran `dota refresh` and pushed the profile, run `dota local pull` and then `dota install --overwrite` on machine #2 to get the same versions. A plain `dota install` leaves the older skills in place and names those not at the recorded commits.
 

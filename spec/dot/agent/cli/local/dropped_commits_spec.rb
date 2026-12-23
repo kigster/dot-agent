@@ -65,6 +65,18 @@ RSpec.describe "dota local pull and push after origin dropped a commit", type: :
   # @return [String] the dropped commit, as the refusal names it
   def dropped = here("rev-parse", "--short", HermeticGit.git(other, "rev-parse", "ORIG_HEAD").chomp)
 
+  describe "with a change that is not committed" do
+    before { File.write(File.join(profile, "context/notes.md"), "more\n") }
+
+    it "says to commit first, and then the command it gives works", :aggregate_failures do
+      advice = local("push")
+      expect(advice).to include("to drop it here too, after `dota local commit`: git -C ")
+      local("commit -m Mine")
+      follow(advice, "drop")
+      expect(log_of(profile)).to eq(["Mine", "Add notes", *log_of(bare).drop(1)])
+    end
+  end
+
   describe "pull" do
     it "says that origin dropped the commit, and keeps it", :aggregate_failures do
       expect(local("pull")).to include("origin dropped a commit that your profile still has: #{dropped} Add a secret")

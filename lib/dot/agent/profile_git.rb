@@ -298,7 +298,8 @@ module Dot
         commits = theirs ? dropped(theirs) : []
         return if commits.empty?
 
-        raise Dropped.new(commits, drop: reconcile(theirs), publish: (command(:push) if ancestor?(theirs, "HEAD")), lead:)
+        raise Dropped.new(commits, drop: reconcile(theirs), publish: (command(:push) if ancestor?(theirs, "HEAD")), lead:,
+                                   dirty: changes.any? { !it.start_with?("??") })
       end
 
       # The commit `origin` has for the checked-out branch, as git saw it last,
