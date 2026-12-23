@@ -38,26 +38,32 @@ module Dot
           @versions = Versions.new(git)
         end
 
+        # A change is dota's when the file was a plain one, or not there, and
+        # is one now, or is gone, and its text is what dota writes.
+        #
+        # A pull keeps what the file holds and tells git it has origin's
+        # version, so what only git's index holds stops it. That is judged
+        # before the rest, because `dota local commit`, the way past a file of
+        # the person's, stages every file as it is and would drop it.
+        #
         # @return [Array<String>] the files with changes that are not committed
+        # @raise [Staged] when the index holds lines of one that are nowhere else
         # @raise [Foreign] when one is not dota's alone
+        # @raise [ConfigError] when one is a link
         def uncommitted
           files = git.changes.map { it[3..] }.reject { SharedFiles.leftover?(it) }
-          refuse_foreign!(files) { SharedFiles.ours?(it, versions.text("HEAD", it), here(it)) }
-        end
+          alone = files.select { SharedFiles.include?(it) && versions.staged_alone?(it, here(it), plain: odd_here(it).nil?) }
+          raise Staged, alone if alone.any?
 
-        # Deletes what a killed `install` left beside the files, which git
-        # would take for new ones.
-        #
-        # @return [void]
-        def sweep
-          SharedFiles::KINDS.keys.map { File.dirname(it) }.uniq.each do |folder|
-            SafePath.sweep(File.join(profile, folder)) { SharedFiles.leftover?(File.join(folder, it)) }
-          end
+          refuse_foreign!(files) { odd_in("HEAD", it, "in your last commit") || odd_here(it) || SharedFiles.ours?(it, versions.text("HEAD", it), here(it)) }
         end
 
         # Judges each commit, not only what they come to: a merge keeps them
         # all, and the next push publishes them. What one added and a later one
         # took out, a secret perhaps, would be at origin for good.
+        #
+        # The merge writes each file as a plain one, so it refuses where
+        # origin's is a link or executable.
         #
         # @param theirs [String] a commit
         # @return [Array<String>] the files that differ from the last commit both sides have
@@ -65,8 +71,8 @@ module Dot
         def committed(theirs)
           commits = versions.commits_beyond(theirs)
           refuse_foreign!(versions.touched_by(*commits.map(&:first))) { true }
-          commits.each { |commit, *parents| refuse_foreign!(versions.touched_by(commit)) { ours_in?(it, commit, parents) } }
-          refuse_foreign!(versions.changed_since(git.merge_base("HEAD", theirs))) { true }
+          commits.each { |commit, *parents| refuse_foreign!(versions.touched_by(commit)) { ours_in(it, commit, parents) } }
+          refuse_foreign!(versions.changed_since(git.merge_base("HEAD", theirs))) { odd_in(theirs, it, "at origin") || true }
         end
 
         # @param theirs [String] the commit `origin` has
@@ -118,20 +124,56 @@ module Dot
         # @param file [String] one of dota's
         # @param commit [String]
         # @param parents [Array<String>] none for the first commit
-        # @return [Boolean] whether only dota changed it there, seen from one of the parents
-        def ours_in?(file, commit, parents)
+        # @return [Boolean, String] whether only dota changed it there, seen from one of the parents;
+        #   what it is when it is no plain file
+        def ours_in(file, commit, parents)
+          oddities = [commit, *parents].to_h { [it, odd_in(it, file, it == git.head ? "in your last commit" : "in commit #{it[0, 10]}")] }
+          return oddities[commit] if oddities[commit]
+
           after = versions.text(commit, file)
-          (parents.empty? ? [nil] : parents.map { versions.text(it, file) }).any? { SharedFiles.ours?(file, it, after) }
+          return SharedFiles.ours?(file, nil, after) if parents.empty?
+
+          plain = parents.reject { oddities[it] }
+          return oddities[parents.first] if plain.empty?
+
+          plain.any? { SharedFiles.ours?(file, versions.text(it, file), after) }
         end
 
+        # @param commit [String]
+        # @param file [String]
+        # @param where [String] the commit, as a person knows it
+        # @return [String, nil] what the file is there; nil when it is a plain one or not there
+        def odd_in(commit, file, where)
+          odd = versions.odd(commit, file)
+          "#{odd} #{where}" if odd
+        end
+
+        # The name of a file does not tell that its mode is what is wrong, so
+        # that is said beside it.
+        #
         # @param files [Array<String>]
         # @yieldparam file [String] one of dota's
-        # @yieldreturn [Boolean] whether only dota changed it
+        # @yieldreturn [Boolean, String] whether only dota changed it; what it is when it is no plain file
         # @return [Array<String>] files
         # @raise [Foreign] naming the others
         def refuse_foreign!(files)
-          foreign = files.reject { SharedFiles.include?(it) && yield(it) }
+          foreign = files.filter_map do |file|
+            verdict = SharedFiles.include?(file) && yield(file)
+            next if verdict == true
+
+            verdict ? "#{file} (#{verdict}, which dota never makes it)" : file
+          end
           foreign.empty? ? files : raise(Foreign, foreign)
+        end
+
+        # @param file [String]
+        # @return [String, nil] what it is now, as {Versions#odd}
+        # @raise [ConfigError] when it is a link
+        def odd_here(file)
+          path = SafePath.child!(profile, file)
+          return "a folder" if File.directory?(path)
+
+          "executable" if File.exist?(path) && File.stat(path).mode.anybits?(0o100)
         end
 
         # @param file [String]
@@ -157,11 +199,11 @@ module Dot
           versions.stage(file, entry)
         end
 
-        # In git's own folder, so that no commit can take what a killed run left.
+        # Written beside the file and renamed into place, which stays on one
+        # volume wherever git keeps its folder. What a killed run leaves there
+        # is a {SharedFiles.leftover?}: {#uncommitted} passes over it and
+        # {SharedFiles.sweep} deletes it.
         #
-        # @return [String]
-        def scratch = @scratch ||= File.join(git.read("rev-parse", "--absolute-git-dir").chomp, "dota-pull.tmp")
-
         # @param file [String]
         # @param text [String, nil] nil deletes it
         # @return [true]
@@ -170,8 +212,7 @@ module Dot
           return FileUtils.rm_f(path) && true unless text
 
           FileUtils.mkdir_p(File.dirname(path))
-          File.write(scratch, text)
-          File.rename(scratch, path)
+          SafePath.write_atomically(path, text)
           true
         end
       end

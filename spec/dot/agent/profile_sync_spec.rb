@@ -48,6 +48,25 @@ RSpec.describe Dot::Agent::ProfileSync do
     it { expect(err.string).to include("committed your profile as \"Update my dot-agent profile\"", "origin is #{bare}", "pushed your profile to origin (#{bare})") }
   end
 
+  describe "with what a killed pull left beside the manifest" do
+    let(:leftover) { File.join(profile, "config", ".file-manifest.csv.dot-agent-999999999") }
+    let(:yes) { true }
+
+    before do
+      File.write(leftover, "path,sha256,source\n")
+      sync
+    end
+
+    it("commits the rest") { expect(HermeticGit.git(profile, "show", "--name-only", "--format=")).to eq("config/configuration.yml\n") }
+    it { expect(File.exist?(leftover)).to be(false) }
+
+    context "when it is a dry run" do
+      let(:dry_run) { true }
+
+      it("deletes nothing") { expect(File.exist?(leftover)).to be(true) }
+    end
+  end
+
   describe "with nobody at a terminal" do
     before { sync }
 

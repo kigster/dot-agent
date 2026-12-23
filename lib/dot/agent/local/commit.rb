@@ -13,7 +13,8 @@ module Dot
 
           ConfigurationCheck.call(paths:, reporter:)
           repository!
-          changes = git.changes
+          SharedFiles.sweep(paths.profile) unless dry_run
+          changes = git.changes.reject { SharedFiles.leftover?(it[3..]) }
           return reporter.note("nothing to commit; your profile has no changes") if changes.empty?
 
           git.committable!

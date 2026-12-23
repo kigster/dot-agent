@@ -41,6 +41,17 @@ module Dot
         !name.nil? && KINDS.key?(File.join(File.dirname(path), name).delete_prefix("./"))
       end
 
+      # Deletes what killed runs left beside these files, which git would take
+      # for new ones and a commit of everything would record.
+      #
+      # @param profile [String] the profile directory
+      # @return [void]
+      def sweep(profile)
+        KINDS.keys.map { File.dirname(it) }.uniq.each do |folder|
+          SafePath.sweep(File.join(File.realpath(profile), folder)) { leftover?(File.join(folder, it)) }
+        end
+      end
+
       # Keeps what either side added since base, and drops what either took
       # out. A side without the file has no say.
       #
