@@ -50,7 +50,7 @@ RSpec.describe Dot::Agent::Publish do
   describe "to GitHub" do
     before { publish }
 
-    it { expect(gh_calls).to include("repo create alan-turing/my-dot-agent-config --private") }
+    it { expect(gh_calls).to include("repo create github.com/alan-turing/my-dot-agent-config --private") }
     it { expect(log_of(remote_repository)).to eq("Start my dot-agent profile\n") }
     it { expect(err.string).to include("published the profile to git@github.com:alan-turing/my-dot-agent-config.git (private)") }
     it { expect(err.string).to include("private GitHub repository git@github.com:alan-turing/my-dot-agent-config.git, created by dota") }
@@ -74,7 +74,7 @@ RSpec.describe Dot::Agent::Publish do
 
     before { publish }
 
-    it { expect(gh_calls).to eq(["api user --jq .login"]) }
+    it { expect(gh_calls).to eq(["api user --hostname github.com --jq .login"]) }
     it { expect(File).not_to exist(profile) }
     it { expect(err.string).to include("would commit the profile as \"Start my dot-agent profile\"") }
   end

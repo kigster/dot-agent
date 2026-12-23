@@ -57,7 +57,7 @@ module Dot
           raise UsageError, "#{target.display} exists and is blank; pass -y to push there without being asked. Nothing was changed" unless prompt || target.doubt
 
           person!(target)
-          asked("#{target.display} exists and is blank. Push your profile there?", default: !target.doubt)
+          asked("#{target.display} exists and is blank#{", and dota cannot tell whether it is private" if target.doubt}. Push your profile there?", default: !target.doubt)
         end
 
         # @param target [Target]
@@ -68,13 +68,13 @@ module Dot
           person!(target)
           at = ", now at #{occupant.commit[0, 12]}," unless occupant.commit.empty?
           reporter.note("a force push replaces everything on its branch #{occupant.branch}#{at} and that history is lost; other branches and tags stay")
-          asked("Overwrite #{target.display} with your profile?", default: false)
+          asked("Overwrite #{target.display} with your profile#{", though dota cannot tell whether it is private" if target.doubt}?", default: false)
         end
 
         # @param target [Target]
         # @return [void]
         def warn_of_doubt(target)
-          reporter.warn("cannot tell whether #{target.slug} is public, because gh did not answer: #{target.doubt}") if target.doubt
+          reporter.warn("cannot tell whether #{target.slug || target.display} is public: #{target.doubt}") if target.doubt
         end
 
         # @param target [Target]

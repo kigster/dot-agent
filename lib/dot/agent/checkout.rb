@@ -23,13 +23,14 @@ module Dot
       #   touching the network or the disk
       # @param git [#clone] runs the clone
       # @param configured [Boolean] refuse a profile that has no configuration yet
+      # @param branch [String, nil] the branch to check out; nil for the repository's default
       # @return [void]
       # @raise [UsageError] when repo is empty or looks like a git option
       # @raise [ConfigError] when the destination is taken, the clone fails, or the
       #   repository is not a profile
       # @raise [Interrupted] when the user interrupts the clone
-      def call(repo:, paths:, reporter:, dry_run: false, git: Git.new, configured: true)
-        Run.new(repository: Repository.parse(repo), paths:, reporter:, git:, configured:).call(dry_run:)
+      def call(repo:, paths:, reporter:, dry_run: false, git: Git.new, configured: true, branch: nil)
+        Run.new(repository: Repository.parse(repo), paths:, reporter:, git:, configured:, branch:).call(dry_run:)
       end
 
       # The address rules `call` applies, for a command that pushes to an

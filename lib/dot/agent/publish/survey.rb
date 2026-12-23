@@ -9,16 +9,18 @@ module Dot
       class Survey
         # @param github_cli [Gh]
         # @param contents [Contents]
-        def initialize(github_cli:, contents:)
+        # @param route [Route]
+        def initialize(github_cli:, contents:, route:)
           @github_cli = github_cli
           @contents = contents
+          @route = route
         end
 
         # @param remote [Checkout::Repository]
         # @return [Target]
         # @raise [ConfigError] when the repository is public, or cannot be read
         def call(remote)
-          slug = Plan.slug(remote.location)
+          slug = route.slug(remote)
           slug ? on_github(slug, remote) : elsewhere(remote)
         end
 
@@ -29,6 +31,9 @@ module Dot
 
         # @return [Contents]
         attr_reader :contents
+
+        # @return [Route]
+        attr_reader :route
 
         # @param slug [String]
         # @param remote [Checkout::Repository]
@@ -75,7 +80,7 @@ module Dot
         # @return [Target]
         # @raise [ConfigError] when git cannot read the repository either
         def doubtful(slug, remote, doubt)
-          Target.new(slug:, remote:, doubt:, occupant: contents.read(remote))
+          Target.new(slug:, remote:, doubt: "gh did not answer: #{doubt}", occupant: contents.read(remote))
         rescue Unreachable => e
           raise ConfigError, "#{e.message}\nif it does not exist, dota creates it through gh, and gh did not answer: #{doubt}\nNothing was changed"
         end
@@ -84,7 +89,8 @@ module Dot
         # @return [Target]
         # @raise [ConfigError]
         def elsewhere(remote)
-          Target.new(remote:, occupant: contents.read(remote))
+          doubt = "only GitHub can be asked, through gh" unless route.local?(remote)
+          Target.new(remote:, doubt:, occupant: contents.read(remote))
         rescue Unreachable => e
           raise ConfigError, "#{e.message}\ndota creates repositories on github.com only; create this one, then try again. Nothing was changed"
         end
@@ -97,7 +103,7 @@ module Dot
           return if visibility == "PRIVATE"
 
           raise ConfigError, "#{slug} is #{visibility}, and a profile is private. Nothing was changed. To make it private, run: " \
-                             "gh repo edit #{slug} --visibility private --accept-visibility-change-consequences"
+                             "gh repo edit #{Gh::HOST}/#{slug} --visibility private --accept-visibility-change-consequences"
         end
       end
     end

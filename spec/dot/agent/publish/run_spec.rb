@@ -105,12 +105,12 @@ RSpec.describe Dot::Agent::Publish::Run do
     let(:remote) { "git@github.com:alan-turing/config" }
     let(:contents) { instance_double(Dot::Agent::Publish::Contents).tap { allow(it).to receive(:read).and_raise(Dot::Agent::Publish::Unreachable, "no") } }
     let(:github_cli) do
-      instance_double(Dot::Agent::Publish::Gh, visibility: nil, create_arguments: %w[repo create alan-turing/config --private])
+      instance_double(Dot::Agent::Publish::Gh, visibility: nil, create_arguments: %w[repo create github.com/alan-turing/config --private])
         .tap { allow(it).to receive(:create).and_raise(Interrupt) }
     end
 
     it "names all three steps" do
-      expect { run }.to raise_error(Dot::Agent::Interrupted, %r{run `gh repo create alan-turing/config --private` \(skip it if the repository is there\), `git -C .* remote add origin .* push -u origin HEAD`})
+      expect { run }.to raise_error(Dot::Agent::Interrupted, %r{run `gh repo create github.com/alan-turing/config --private` \(skip it if the repository is there\), `git -C .* remote add origin .* push -u origin HEAD`})
     end
   end
 

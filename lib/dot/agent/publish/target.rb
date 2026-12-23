@@ -14,7 +14,7 @@ module Dot
       # @!attribute [r] private
       #   @return [Boolean] whether it is known to be private
       # @!attribute [r] doubt
-      #   @return [String, nil] why `gh` cannot say whether a repository on GitHub is private
+      #   @return [String, nil] why nobody can say whether it is private; nil for a repository on this machine
       # @!attribute [r] occupant
       #   @return [Occupant, nil] what the push replaces; nil when the repository is missing or blank
       Target = Data.define(:slug, :remote, :missing, :private, :doubt, :occupant) do

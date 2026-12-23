@@ -10,7 +10,7 @@ require_relative "../dot/agent/checkout/profile_repository"
 # It records every call (one line of arguments) in `<state>/argv.log` and
 # answers like gh does for the calls dota makes:
 #
-# - `api user --jq .login` prints alan-turing;
+# - `api user --hostname github.com --jq .login` prints alan-turing;
 # - `repo view SLUG` prints the visibility when `<state>/exists` exists or
 #   `repo create` made the repository: PRIVATE, unless `<state>/public` or
 #   `<state>/internal` exists. It fails with gh's own "not found" text
@@ -21,6 +21,7 @@ require_relative "../dot/agent/checkout/profile_repository"
 #   in `<state>/create.pid`) when `<state>/create-hangs` exists. With
 #   `<state>/create-half` it makes the repository, then fails, as one that
 #   timed out can;
+# - a call that does not name github.com finds nothing when GH_HOST is set;
 # - everything fails when `<state>/signed-out` exists.
 module FakeGh
   # @return [String] the account the fake is signed in as
@@ -32,7 +33,12 @@ module FakeGh
     state='%<state>s'
     echo "$@" >> "$state/argv.log"
     [ -f "$state/signed-out" ] && { echo "To get started with GitHub CLI, please run:  gh auth login" >&2; exit 4; }
-    slug="$3"
+    # As gh does: without a host it asks GH_HOST, where none of this is.
+    case "$1 $2 $3 $4" in
+      "repo "*" github.com/"*|"api user --hostname github.com") ;;
+      *) [ -n "$GH_HOST" ] && { echo "GraphQL: Could not resolve to a Repository with the name '$3'. (repository)" >&2; exit 1; } ;;
+    esac
+    slug="${3#github.com/}"
     case "$1 $2" in
       "api user")
         echo %<login>s
@@ -126,14 +132,16 @@ RSpec.shared_context "with a fake gh" do
     "[url \"#{state}/remotes/\"]\n#{%w[git@github.com: https://github.com/ ssh://git@github.com/].map { "\tinsteadOf = #{it}\n" }.join}"
   end
   # The variables gh would take a token from; empty, so the developer's own never reach a spec.
-  let(:tokens) { { "GH_TOKEN" => "", "GITHUB_TOKEN" => "" } }
+  let(:tokens) { { "GH_TOKEN" => "", "GITHUB_TOKEN" => "", "GH_HOST" => "" } }
+  # What git runs for ssh; it connects to nothing.
+  let(:git_ssh) { "false" }
   let(:profile) { File.join(home, ".config", "dot-agent", "profile") }
   let(:remote_repository) { File.join(state, "remotes", "alan-turing", "my-dot-agent-config.git") }
   let(:world_environment) do
     { "HOME" => home, "XDG_CONFIG_HOME" => File.join(home, ".config"), "DOT_AGENT_ROOT" => File.join(root, "work"),
       "AGENTS_DIR" => File.join(home, ".agents"), "CLAUDE_DIR" => File.join(home, ".claude"),
       "CODEX_HOME" => File.join(home, ".codex"), "GIT_CONFIG_GLOBAL" => git_config, "GIT_CONFIG_NOSYSTEM" => "1",
-      "GIT_TERMINAL_PROMPT" => "0", "GIT_SSH_COMMAND" => "false", "PATH" => "#{gh_bin}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}" }.merge(tokens)
+      "GIT_TERMINAL_PROMPT" => "0", "GIT_SSH_COMMAND" => git_ssh, "PATH" => "#{gh_bin}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}" }.merge(tokens)
   end
 
   around do |example|

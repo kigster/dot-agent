@@ -19,9 +19,10 @@ module Dot
         # @param contents [Contents]
         # @param consent [Consent]
         # @param owner [Owner]
+        # @param route [Route]
         # @param env [Hash{String => String}] read for a token `gh` would use
         def initialize(plan:, paths:, reporter:, consent:, github_cli: Gh.new, committer: Committer.new, pusher: Pusher.new,
-                       contents: Contents.new(paths:), owner: Owner.new(github_cli:), env: ENV)
+                       contents: Contents.new(paths:), owner: Owner.new(github_cli:), route: Route.new, env: ENV)
           @plan = plan
           @paths = paths
           @reporter = reporter
@@ -31,6 +32,7 @@ module Dot
           @contents = contents
           @consent = consent
           @owner = owner
+          @route = route
           @env = env
           @standing = Standing.new(paths:, reporter:)
         end
@@ -44,7 +46,7 @@ module Dot
 
           case before_commit { prepare(&) }
           when :declined then reporter.note("nothing was created, cloned or pushed")
-          when :clone then Checkout.call(repo: target.remote.location, paths:, reporter:, configured: false)
+          when :clone then Checkout.call(repo: target.remote.location, paths:, reporter:, configured: false, branch: target.occupant.branch)
           when :prepared
             after_commit do
               describe(summarize)
@@ -62,7 +64,9 @@ module Dot
         def prepare(&)
           standing.check!
           committer.identity! if standing.free?
-          @target = Survey.new(github_cli:, contents:).call(standing.settle(address))
+          remote = standing.settle(address)
+          route.verify!(remote, directory: (directory if standing.origin?))
+          @target = Survey.new(github_cli:, contents:, route:).call(remote)
           return meet_profile if target.profile?
 
           standing.report
@@ -148,6 +152,9 @@ module Dot
         # @return [Pusher]
         attr_reader :pusher
 
+        # @return [Route]
+        attr_reader :route
+
         # @return [Owner]
         attr_reader :owner
 
@@ -180,6 +187,7 @@ module Dot
         def preview
           standing.check!
           remote = standing.settle(address)
+          route.verify!(remote, directory:) if standing.origin?
           standing.free? ? yield : reporter.note("#{label} is a profile already, so it is published as it is")
           reporter.note("dry run: nothing committed, created or pushed, and the repository was not looked at")
           reporter.note("would #{"commit the profile as #{Committer::MESSAGE.inspect}, then " if standing.free?}push it to #{remote.display}: " \

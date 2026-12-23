@@ -29,7 +29,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
 
     it { is_expected.to have_exit_status(78) }
     it { expect(stderr).to include("publishing failed: HTTP 502: Bad Gateway") }
-    it { expect(stderr).to include("the profile is committed in ~/.config/dot-agent/profile and nothing else changed here. To retry: gh repo create alan-turing/my-dot-agent-config --private && ") }
+    it { expect(stderr).to include("the profile is committed in ~/.config/dot-agent/profile and nothing else changed here. To retry: gh repo create github.com/alan-turing/my-dot-agent-config --private && ") }
     it { expect(stderr).to include("git -C #{profile} remote add origin git@github.com:alan-turing/my-dot-agent-config.git && git -C #{profile} push -u origin HEAD\n") }
     it("keeps the profile and its commit") { expect(local_log).to eq("Start my dot-agent profile\n") }
     its(:stdout) { is_expected.to eq("") }

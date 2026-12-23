@@ -5,6 +5,7 @@
 ---
 
 > [!IMPORTANT]
+>
 > If you run `dota concept explain -p` it will generate and open a PDF explaining how the gem works. You can also run `dota concept show` or `dota concept mermaid` to see the graphical representation of the workflow.
 >
 > Finally, the official site for this tool is <https://dota.gent>.
@@ -23,6 +24,7 @@ dota refresh        # later: move every source to its newest commit, update what
 ## Latest Release: Backwards Compatibility
 
 > [!WARNING]
+>
 > <details>
 > <summary><h4>Breaking changes since 1.0.1</h4></summary>
 >
@@ -30,7 +32,7 @@ dota refresh        # later: move every source to its newest commit, update what
 >
 > - `dota local generate NAME` sets `origin` to `git@github.com:OWNER/NAME.git`. It used to follow the protocol `gh` is set to, often https. Without an ssh key on GitHub, pass the https address instead of a name.
 > - The owner of a bare NAME is `git config github.user`, then `git config user.username`, then the account `gh` is signed in as. It used to be that account always.
-> - `dota local generate` asks before it pushes to a repository that exists. With nobody at a terminal, such as in a script, pass `-y`; without it, the command exits 64.
+> - `dota local generate` asks before it pushes to a repository that exists. With nobody at a terminal, such as in a script, pass `-y`; without it, the command exits 64. On a host other than github.com nobody can tell whether a repository is public, so `-y` is not enough there and the command exits 78.
 > - An address with no repository behind it is refused before anything is written, unless it is on github.com, where the repository is created.
 >
 > **Breaking changes between 1.0.1 → 1.1.0**
@@ -133,6 +135,7 @@ dota install
 ```
 
 > [!WARNING]
+>
 > `install` runs the installers your configuration lists, often `curl … | sh`. Read the file before you run it. `install` itself never deletes anything `dota` did not copy without saving it first, but the installers may.
 
 ## Usage
@@ -212,9 +215,9 @@ It looks at REPO before it writes anything, and what it finds decides what happe
 
 | REPO                                        | What `generate` does                                                                                       |
 | :------------------------------------------ | :--------------------------------------------------------------------------------------------------------- |
-| Does not exist, on github.com               | Creates it, private, with `gh repo create OWNER/NAME --private`, and pushes                                |
+| Does not exist, on github.com               | Creates it, private, with `gh repo create github.com/OWNER/NAME --private`, and pushes                     |
 | Does not exist, on another host             | Stops: create it there first                                                                               |
-| Exists and is blank                         | Asks, then pushes. `-y` agrees                                                                             |
+| Exists and is blank                         | Asks, then pushes. `-y` agrees when it is private or on this machine                                       |
 | Exists and holds a `dota` profile           | Asks whether to clone it to this machine. `-y` agrees                                                      |
 | Exists and holds something else             | Asks whether to overwrite its default branch with a force push. No is the default, and `-y` does not agree |
 | Exists on GitHub and is public, or internal | Stops, and prints the command that makes it private                                                        |
@@ -229,7 +232,8 @@ The rest of the rules:
 - It creates the directory private to you (mode 0700). It copies none of the gem's skills; those install through the profile's `bundled: true` source.
 - The repository is always private. There is no `--public`.
 - The owner of a bare NAME is your GitHub username: `git config github.user`, then `git config user.username`, then the account `gh` is signed in as. When none of them says, or git's setting cannot be a username, it exits 64 and asks for `USER/REPO`. `user.name` and `user.email` are never read for this.
-- Creating a repository on GitHub, and telling whether one is public, takes the GitHub CLI, signed in (`gh auth login`). When `gh` does not answer about a repository git can read, you are asked, with the reason, and `-y` does not agree. `dota` never asks for, reads or stores a token; `gh` and git use your own credentials. An address with a password or token in it is refused, as with `clone`. A path on this machine is made absolute first (a relative one would be read from inside the profile directory), so what it prints is what is pushed to.
+- Creating a repository on GitHub, and telling whether one is public, takes the GitHub CLI, signed in (`gh auth login`). When `gh` does not answer about a repository git can read, or it is on another host, where nobody can tell, you are asked, with the reason, and `-y` does not agree. A name your ssh configuration has for github.com counts as github.com. `dota` never asks for, reads or stores a token; `gh` and git use your own credentials. An address with a password or token in it is refused, as with `clone`. A path on this machine is made absolute first (a relative one would be read from inside the profile directory), so what it prints is what is pushed to.
+- When git's configuration (`pushurl`, `pushInsteadOf`) would send the push to a repository other than the one it looked at, it stops.
 - An overwrite replaces the default branch, and only while it is where it was when you were asked. Other branches and tags stay.
 - Without REPO the name is `dot-agent-$USER`; when `USER` is unset, or makes no valid name, it exits 64 and asks for a name. To choose a DIRECTORY and keep the default name, pass `--profile DIR`.
 - A REPO name is `name` or `owner/name`: letters, digits, `.`, `_` and `-`, at most 100 characters (39 for the owner). A name ending in `.git` is refused: it is a path typed without `./`.

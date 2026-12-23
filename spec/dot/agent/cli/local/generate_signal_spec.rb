@@ -24,7 +24,7 @@ RSpec.describe "dota local generate, signalled during git init" do # rubocop:dis
       before do
         FileUtils.mkdir_p(signalling_bin)
         git = File.join(signalling_bin, "git")
-        File.write(git, "#!/bin/sh\n#{ProfileRepository::GIT} \"$@\" || exit $?\n[ \"$1\" = init ] && kill -#{signal} $PPID && sleep 0.2\nexit 0\n")
+        File.write(git, "#!/bin/sh\n#{ProfileRepository::GIT} \"$@\" || exit $?\ncase \"$*\" in init*dot-agent/profile*) kill -#{signal} $PPID; sleep 0.2 ;; esac\nexit 0\n")
         File.chmod(0o755, git)
       end
 

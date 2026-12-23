@@ -82,9 +82,9 @@ RSpec.describe "dota local generate REPO, asking" do # rubocop:disable RSpec/Des
 
   describe "about a blank one gh cannot vouch for" do
     let(:switches) { ["view-broken"] }
-    let(:question) { %r{Push your profile there\? \(y/N\)} }
+    let(:question) { %r{exists and is blank, and dota cannot tell whether it is private\. Push your profile there\? \(y/N\)} }
 
-    it { expect(session.seen).to include("cannot tell whether alan-turing/my-dot-agent-config is public, because gh did not answer") }
+    it { expect(session.seen).to include("cannot tell whether alan-turing/my-dot-agent-config is public: gh did not answer") }
 
     it_behaves_like "no agreement", "Enter" => [["\r"], 0]
   end

@@ -47,7 +47,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#standing", type: :aruba do
         let(:arguments) { typed }
 
         it { is_expected.to have_exit_status(0) }
-        it { expect(creations).to contain_exactly("repo create alan-turing/my-dot-agent-config --private") }
+        it { expect(creations).to contain_exactly("repo create github.com/alan-turing/my-dot-agent-config --private") }
         it { expect(stderr).to include("~/.config/dot-agent/profile is a profile already, so it is published as it is") }
         it("publishes what is there and adds no commit") { expect(remote_subjects).to eq("My own work\n") }
         it("keeps the origin it had") { expect(HermeticGit.git(profile, "config", "remote.origin.url").strip).to(wired ? eq(wired) : start_with("git@github.com:")) }
@@ -86,8 +86,18 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#standing", type: :aruba do
     let(:arguments) { "#{address} -y" }
 
     it { is_expected.to have_exit_status(78) }
-    it { expect(stderr).to include("holds a profile too", "Nothing was changed") }
+    it { expect(stderr).to include("holds a profile with commits that ~/.config/dot-agent/profile does not have, so yours is not published there. To use", "Nothing was changed") }
     it { expect(HermeticGit.git(profile, "log", "--format=%s")).to eq("My own work\n") }
+  end
+
+  # Generated here, never pushed; generated again on another machine, and pushed.
+  describe "with a profile, and an unrelated one in the repository its origin names" do
+    let(:origin) { address }
+    let(:there) { { ".dot-agent.yml" => "type: personal-profile\n" } }
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(stderr).to include("yours is not published there. When it is this one with newer commits, run `dota local pull`") }
+    it { expect(stderr).not_to include("published to") }
   end
 
   describe "with a repository that is no profile" do

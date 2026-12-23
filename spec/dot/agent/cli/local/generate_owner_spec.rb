@@ -28,7 +28,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#owner", type: :aruba do
       let(:settings) { configured }
 
       it { is_expected.to have_exit_status(0) }
-      it { expect(gh_calls).to include("repo create grace-hopper/my-dot-agent-config --private") }
+      it { expect(gh_calls).to include("repo create github.com/grace-hopper/my-dot-agent-config --private") }
       it("does not ask gh") { expect(gh_calls.grep(/api user/)).to be_empty }
       it { expect(stderr).to include("created by dota", "published the profile to git@github.com:grace-hopper/my-dot-agent-config.git (private)") }
       it { expect(HermeticGit.git(profile, "config", "remote.origin.url").strip).to eq("git@github.com:grace-hopper/my-dot-agent-config.git") }
@@ -36,7 +36,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#owner", type: :aruba do
       describe "and no REPO" do
         let(:arguments) { "" }
 
-        it { expect(gh_calls).to include("repo create grace-hopper/dot-agent-alan --private") }
+        it { expect(gh_calls).to include("repo create github.com/grace-hopper/dot-agent-alan --private") }
       end
 
       describe "and --dry-run" do

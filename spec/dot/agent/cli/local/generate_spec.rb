@@ -159,7 +159,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
 
     before do
       FileUtils.mkdir_p(fake_bin)
-      File.write(File.join(fake_bin, "git"), "#!/bin/sh\ncase \"$*\" in *init*) echo 'init refused' >&2; exit 1 ;; esac\n" \
+      File.write(File.join(fake_bin, "git"), "#!/bin/sh\ncase \"$*\" in *init*dot-agent/profile*) echo 'init refused' >&2; exit 1 ;; esac\n" \
                                              "exec #{ProfileRepository::GIT} \"$@\"\n")
       File.chmod(0o755, File.join(fake_bin, "git"))
       run_command_and_stop("dota local generate -y #{bare}", fail_on_error: false)

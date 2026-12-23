@@ -15,7 +15,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#at_github", type: :aruba do
   let(:files) { nil }
   let(:stderr) { command.stderr }
   let(:creations) { FakeGh.calls(state).grep(/create/) }
-  let(:creation) { "repo create alan-turing/my-dot-agent-config --private" }
+  let(:creation) { "repo create github.com/alan-turing/my-dot-agent-config --private" }
   let(:push) { "git -C #{profile} remote add origin #{address} && git -C #{profile} push -u origin HEAD" }
 
   before do
@@ -100,11 +100,26 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#at_github", type: :aruba do
         let(:arguments) { "#{typed} -y" }
 
         it_behaves_like "a refusal", 78, "alan-turing/my-dot-agent-config is #{kind.upcase}, and a profile is private",
-                        "gh repo edit alan-turing/my-dot-agent-config --visibility private --accept-visibility-change-consequences"
+                        "gh repo edit github.com/alan-turing/my-dot-agent-config --visibility private --accept-visibility-change-consequences"
 
         it { expect(HermeticGit.git(remote_repository, "for-each-ref")).to eq("") }
       end
     end
+  end
+
+  # GitHub's HEAD names a branch that exists; a bare repository elsewhere need not.
+  describe "when the profile is on a branch HEAD does not name" do
+    let(:files) { { ".dot-agent.yml" => "type: personal-profile\n" } }
+    let(:arguments) { "#{address} -y" }
+
+    before do
+      FileUtils.rm_rf(profile)
+      HermeticGit.git(remote_repository, "symbolic-ref", "HEAD", "refs/heads/master")
+      run_command_and_stop("dota local generate #{arguments}", fail_on_error: false)
+    end
+
+    it { is_expected.to have_exit_status(0) }
+    it { expect(File).to exist(File.join(profile, ".dot-agent.yml")) }
   end
 
   # gh looks as one account and git as another.

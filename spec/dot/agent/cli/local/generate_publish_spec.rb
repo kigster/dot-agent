@@ -39,7 +39,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
     it { expect(stderr).to include("next: `dota configure`, to choose what the profile installs") }
     it { expect(stderr).to include("on another machine: `dota local clone git@github.com:alan-turing/my-dot-agent-config.git`") }
     it { expect(stderr).not_to include("commit it, then") }
-    it { expect(gh_calls).to include("repo create alan-turing/my-dot-agent-config --private") }
+    it { expect(gh_calls).to include("repo create github.com/alan-turing/my-dot-agent-config --private") }
     it { expect(gh_calls.grep(/--public|--internal/)).to be_empty }
     it { expect(File.stat(profile).mode & 0o777).to eq(0o700) }
     it { expect(local_log).to eq("Start my dot-agent profile\n") }
@@ -57,8 +57,8 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
     let(:name) { "alan-turing/my-dot-agent-config" }
 
     it { is_expected.to have_exit_status(0) }
-    it("never asks who the user is") { expect(gh_calls).not_to include("api user --jq .login") }
-    it { expect(gh_calls).to include("repo create alan-turing/my-dot-agent-config --private") }
+    it("never asks who the user is") { expect(gh_calls).not_to include("api user --hostname github.com --jq .login") }
+    it { expect(gh_calls).to include("repo create github.com/alan-turing/my-dot-agent-config --private") }
   end
 
   describe "with --dry-run" do
@@ -72,7 +72,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
     it { is_expected.to have_exit_status(0) }
     it { expect(stderr).to include("dry run: nothing committed, created or pushed, and the repository was not looked at") }
     it { expect(stderr).to include("push it to git@github.com:alan-turing/my-dot-agent-config.git: created on GitHub, private, when it does not exist; after asking you when it is blank or not a profile; cloned instead, after asking you, when it is a profile; refused when it is public") }
-    it("asks gh who the user is, and nothing else") { expect(gh_calls).to eq(["api user --jq .login"]) }
+    it("asks gh who the user is, and nothing else") { expect(gh_calls).to eq(["api user --hostname github.com --jq .login"]) }
     it("reads git's settings, and runs nothing else") { expect(File.readlines(git_log, chomp: true)).to all(match(/\A(?:--version|config --get (?:github\.user|user\.username))\z/)) }
     it { expect(File).not_to exist(File.join(home, ".config")) }
   end

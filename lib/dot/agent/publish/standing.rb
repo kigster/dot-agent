@@ -20,6 +20,9 @@ module Dot
         # @return [Boolean] whether there is no profile yet
         def free? = @free
 
+        # @return [Boolean] whether a profile is there and has an `origin`
+        def origin? = !free? && git.origin?
+
         # @return [void]
         # @raise [ConfigError] when something other than a committed profile is there
         def check!
@@ -37,7 +40,7 @@ module Dot
         # @return [Checkout::Repository] the address the profile has for it
         # @raise [ConfigError] when `origin` is another repository
         def settle(remote)
-          return remote if free? || !git.origin?
+          return remote unless origin?
 
           origin = Checkout.repository(git.origin_address)
           return origin if same?(origin.location, remote.location)
@@ -60,14 +63,15 @@ module Dot
 
         # @param target [Target] a repository that holds a profile
         # @return [void]
-        # @raise [ConfigError] when nothing says that it is this one
+        # @raise [ConfigError] when that is not this profile, as it is here
         def published!(target)
-          if git.origin?
+          if git.ancestor?(target.occupant.commit, "HEAD")
             return reporter.ok("#{label} is published to #{target.display} already; `dota local push` and `dota local pull` keep them the same")
           end
 
-          raise ConfigError, "#{label} exists, and #{target.display} holds a profile too. To use that one, move #{label} aside and run this again. " \
-                             "Nothing was changed"
+          pull = " When it is this one with newer commits, run `dota local pull`." if git.origin?
+          raise ConfigError, "#{target.display} holds a profile with commits that #{label} does not have, so yours is not published there.#{pull} " \
+                             "To use the one there, move #{label} aside and run this again. Nothing was changed"
         end
 
         private

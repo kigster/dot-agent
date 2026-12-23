@@ -61,7 +61,7 @@ RSpec.describe "dota local generate REPO, signalled" do # rubocop:disable RSpec/
 
         it_behaves_like "an interrupted publication"
 
-        it { expect(stderr).to include("gh repo create alan-turing/my-dot-agent-config --private") }
+        it { expect(stderr).to include("gh repo create github.com/alan-turing/my-dot-agent-config --private") }
       end
     end
   end

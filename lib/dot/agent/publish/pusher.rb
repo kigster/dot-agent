@@ -8,8 +8,10 @@ module Dot
       # stores no secret.
       class Pusher
         # @param git [Git] runs `git`
-        def initialize(git: Git.new)
+        # @param route [Route]
+        def initialize(git: Git.new, route: Route.new(git:))
           @git = git
+          @route = route
         end
 
         # @param directory [String] the profile
@@ -19,6 +21,7 @@ module Dot
         # @param directory [String] the profile
         # @param remote [Checkout::Repository]
         # @param occupant [Occupant, nil] what the push replaces; the profile then takes the name of its branch
+        # @raise [ConfigError] when git would push somewhere else
         # @return [Result] of the push; `origin` is added first, unless it is this address already
         def push(directory, remote, occupant: nil)
           unless git.call("-C", directory, "config", "--get", "remote.origin.url").out.strip == remote.location
@@ -26,6 +29,7 @@ module Dot
             return added unless added.success?
           end
 
+          route.verify!(remote, directory:)
           if occupant
             renamed = git.call("-C", directory, "branch", "-m", occupant.branch)
             return renamed unless renamed.success?
@@ -37,6 +41,9 @@ module Dot
 
         # @return [Git]
         attr_reader :git
+
+        # @return [Route]
+        attr_reader :route
       end
     end
   end

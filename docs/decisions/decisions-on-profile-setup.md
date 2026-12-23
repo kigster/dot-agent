@@ -21,7 +21,8 @@ flowchart LR
   - It holds a `dota` profile (its `.dot-agent.yml`, configured or not): ask, then clone it. `-y` agrees.
   - It holds anything else: ask, then overwrite its default branch with a force push that fails if the branch moved since. No is the default. `-y` does not agree, since what is lost cannot be brought back. Other branches and tags stay.
   - It is public, or internal to an enterprise: an error that prints the command that makes it private.
-- Only `gh` can tell whether a repository is public. When it does not answer and git can read the repository, a person at a terminal decides, and `-y` does not.
+- What was looked at is what is pushed to: every `gh` call names github.com, whatever `GH_HOST` says, and a push that git's `pushurl` or `pushInsteadOf` sends to another repository is refused before anything is written, and again right before the push.
+- Only `gh` can tell whether a repository is public, and only on github.com, which `ssh -G` finds behind an alias. When it does not answer, or the repository is on another host, a person at a terminal decides, and `-y` does not. A repository on this machine is not in doubt.
 - A profile that is in the directory already is published as it is, so the same command finishes a run that could not push. Anything else in the directory is refused.
 - REPO is an address when it holds a colon or starts with `/`, `./`, `../` or `~`. A name that ends in `.git` is refused, since it is a path typed without `./`.
 - DIRECTORY is optional and defaults to `${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile`. Passing it together with `--profile` is a usage error.

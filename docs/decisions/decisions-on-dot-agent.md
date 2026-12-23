@@ -63,7 +63,7 @@
 
 - `local generate [REPO]` creates the local profile, commits it (`Start my dot-agent profile`) and publishes it as a private repository. It writes no configuration.
 - The flow on a first machine is `gem install dot-agent`, `dota local generate`, `dota configure`, `dota install --dry-run`, `dota install`.
-- A REPO that is `name` or `owner/name` is `git@github.com:OWNER/NAME.git`. A repository missing on github.com is created with `gh repo create OWNER/NAME --private`; then git adds `origin` and pushes. What happens when it exists is in [decisions-on-profile-setup.md](decisions-on-profile-setup.md).
+- A REPO that is `name` or `owner/name` is `git@github.com:OWNER/NAME.git`. A repository missing on github.com is created with `gh repo create github.com/OWNER/NAME --private`; then git adds `origin` and pushes. What happens when it exists is in [decisions-on-profile-setup.md](decisions-on-profile-setup.md).
 - A REPO that holds a colon or starts with `/`, `./`, `../` or `~` is an address, and `origin` is what was typed. An address follows the rules of `local clone REPO`: no credentials, no leading `-`, no whitespace unless it is a path starting with `/`, `./`, `../` or `~/`.
 - The repository is always private. There is no `--public` flag.
 - dota never asks for, reads or stores a token. `gh` and git use the user's own credentials.

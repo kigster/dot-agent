@@ -15,7 +15,7 @@ RSpec.describe Dot::Agent::Publish::Gh do
   before { allow(command).to receive(:call).with("gh", *arguments).and_return(answer) }
 
   describe "#login" do
-    let(:arguments) { ["api", "user", "--jq", ".login"] }
+    let(:arguments) { ["api", "user", "--hostname", "github.com", "--jq", ".login"] }
     let(:out) { "alan-turing\n" }
 
     its(:login) { is_expected.to eq("alan-turing") }
@@ -37,7 +37,7 @@ RSpec.describe Dot::Agent::Publish::Gh do
   describe "#visibility" do
     subject(:visibility) { gh.visibility("alan-turing/x") }
 
-    let(:arguments) { %w[repo view alan-turing/x --json visibility --jq .visibility] }
+    let(:arguments) { %w[repo view github.com/alan-turing/x --json visibility --jq .visibility] }
     let(:out) { "PRIVATE\n" }
 
     it { is_expected.to eq("PRIVATE") }
@@ -76,7 +76,7 @@ RSpec.describe Dot::Agent::Publish::Gh do
   end
 
   describe "#create" do
-    let(:arguments) { %w[repo create alan-turing/x --private] }
+    let(:arguments) { %w[repo create github.com/alan-turing/x --private] }
 
     it("asks for a private repository and nothing more") { expect(gh.create("alan-turing/x")).to be(answer) }
   end

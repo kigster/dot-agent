@@ -17,12 +17,14 @@ module Dot
         # @param reporter [Reporter]
         # @param git [#clone]
         # @param configured [Boolean] whether the profile must have a configuration
-        def initialize(repository:, paths:, reporter:, git:, configured: true)
+        # @param branch [String, nil] the branch to check out; nil for the repository's default
+        def initialize(repository:, paths:, reporter:, git:, configured: true, branch: nil)
           @repository = repository
           @paths = paths
           @reporter = reporter
           @git = git
           @configured = configured
+          @branch = branch
           @parents = Parents.new(File.dirname(paths.profile))
         end
 
@@ -54,6 +56,9 @@ module Dot
         # @return [Boolean]
         attr_reader :configured
 
+        # @return [String, nil]
+        attr_reader :branch
+
         # @return [Parents]
         attr_reader :parents
 
@@ -76,7 +81,7 @@ module Dot
           placed = false
           parents.create
           scratch = make_scratch
-          git.clone(repository, into: scratch)
+          git.clone(repository, into: scratch, **{ branch: }.compact)
           ProfileCheck.new(paths: paths.with(profile: scratch)).verify!(repository, configured:)
           move_into_place(scratch)
           placed = true

@@ -10,6 +10,12 @@ module Dot
         #   any other "not found" (a missing user, a bad host) is an error, not permission to create
         NOT_FOUND = %r{Could not resolve to a Repository with the name|HTTP 404: Not Found \(https://[^/\s]+/(?:api/v3/)?repos/}
 
+        # The one host an address on GitHub names. Without it `gh` asks the
+        # host in `GH_HOST`, or its own default, about a repository of the same name.
+        #
+        # @return [String]
+        HOST = "github.com"
+
         # @param command [Command] runs `gh`
         def initialize(command: Command.new)
           @command = command
@@ -19,7 +25,7 @@ module Dot
         # @raise [UsageError] when `gh` is not installed
         # @raise [ConfigError] when `gh` cannot say
         def login
-          result = run("api", "user", "--jq", ".login")
+          result = run("api", "user", "--hostname", HOST, "--jq", ".login")
           return result.out.strip if result.success? && !result.out.strip.empty?
 
           raise ConfigError, "cannot read your GitHub login from gh (#{result.detail}); run `gh auth login`"
@@ -30,7 +36,7 @@ module Dot
         # @raise [UsageError] when `gh` is not installed
         # @raise [ConfigError] when `gh` fails for any reason other than the repository being absent
         def visibility(slug)
-          result = run("repo", "view", slug, "--json", "visibility", "--jq", ".visibility")
+          result = run("repo", "view", "#{HOST}/#{slug}", "--json", "visibility", "--jq", ".visibility")
           return if !result.success? && NOT_FOUND.match?(result.detail)
           return result.out.strip if result.success? && !result.out.strip.empty?
 
@@ -47,7 +53,7 @@ module Dot
 
         # @param slug [String]
         # @return [Array<String>] what {#create} runs after `gh`, also printed as the way to retry
-        def create_arguments(slug) = ["repo", "create", slug, "--private"]
+        def create_arguments(slug) = ["repo", "create", "#{HOST}/#{slug}", "--private"]
 
         private
 
