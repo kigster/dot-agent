@@ -42,13 +42,15 @@ module Dot
       end
 
       # Deletes what killed runs left beside these files, which git would take
-      # for new ones and a commit of everything would record.
+      # for new ones and a commit of everything would record. dota writes them
+      # as plain files, so a folder or a link of that name is not its own.
       #
       # @param profile [String] the profile directory
       # @return [void]
       def sweep(profile)
         KINDS.keys.map { File.dirname(it) }.uniq.each do |folder|
-          SafePath.sweep(File.join(File.realpath(profile), folder)) { leftover?(File.join(folder, it)) }
+          directory = File.join(File.realpath(profile), folder)
+          SafePath.sweep(directory) { leftover?(File.join(folder, it)) && File.lstat(File.join(directory, it)).file? }
         end
       end
 

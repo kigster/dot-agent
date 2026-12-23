@@ -50,6 +50,43 @@ RSpec.describe Dot::Agent::SharedFiles do
     it("takes a rule taken out of .gitattributes for the person's") { expect(described_class.ours?(".gitattributes", "#{path} merge=union\n", nil)).to be(false) }
   end
 
+  describe ".sweep" do
+    subject(:left) { Dir.children(File.join(profile, "config")).sort }
+
+    let(:profile) { Dir.mktmpdir("shared-files") }
+    let(:scratch) { ".file-manifest.csv.dot-agent-99999999" }
+
+    before { FileUtils.mkdir_p(File.join(profile, "config")) }
+    after { FileUtils.remove_entry(profile) }
+
+    context "with the file a killed run left" do
+      before do
+        File.write(File.join(profile, "config", scratch), "rows")
+        described_class.sweep(profile)
+      end
+
+      it { is_expected.to be_empty }
+    end
+
+    context "with a folder of that name" do
+      before do
+        FileUtils.mkdir_p(File.join(profile, "config", scratch, "mine"))
+        described_class.sweep(profile)
+      end
+
+      it { is_expected.to eq([scratch]) }
+    end
+
+    context "with a link of that name" do
+      before do
+        File.symlink("elsewhere", File.join(profile, "config", scratch))
+        described_class.sweep(profile)
+      end
+
+      it { is_expected.to eq([scratch]) }
+    end
+  end
+
   describe ".leftover?" do
     it { expect(described_class.leftover?("config/.file-manifest.csv.dot-agent-12")).to be(true) }
     it { expect(described_class.leftover?("..gitattributes.dot-agent-12")).to be(true) }

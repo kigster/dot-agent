@@ -493,8 +493,8 @@ Two machines may both change it. The profile's `.gitattributes` gives it git's `
 
 - `dota install` uses the recorded commits, however far upstream has moved. A source without one gets the commit it is at.
 - `dota refresh` moves every repository to its newest commit and records it.
-- `dota install --overwrite` brings what is already installed to the recorded commits. A plain `install` leaves it as it is, and says how many skills and plugins are behind.
-- `dota list` shows the commit of each source, and what to run when something is behind. It does not ask the network.
+- `dota install --overwrite` brings what is already installed to the recorded commits. A plain `install` leaves it as it is, and names the skills and plugins that are not at them.
+- `dota list` shows the commit of each source, and what to run when something installed is not at it. It does not ask the network.
 
 So after a `dota refresh` on one machine, commit and push its profile, then run on the others:
 
