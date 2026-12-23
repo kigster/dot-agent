@@ -2,6 +2,7 @@
 
 require "open3"
 require "rubygems/package"
+require_relative "support/quiet_gem"
 require "tmpdir"
 require_relative "../integration/permissions"
 
@@ -82,10 +83,7 @@ RSpec.describe BuildGem do
 
     # What `gem build` makes of the same checkout.
     let(:plain) do
-      File.join(root, "plain.gem").tap do |file|
-        spec = Gem::Specification.load(File.join(checkout, "dot-agent.gemspec"))
-        Gem::DefaultUserInteraction.use_ui(Gem::SilentUI.new) { Dir.chdir(checkout) { Gem::Package.build(spec, true, false, file) } }
-      end
+      QuietGem.build(Gem::Specification.load(File.join(checkout, "dot-agent.gemspec")), directory: checkout, file: File.join(root, "plain.gem"))
     end
 
     it "names every file of a gem built without the copy" do

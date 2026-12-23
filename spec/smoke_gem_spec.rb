@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "rubygems/package"
+require_relative "support/quiet_gem"
 require "stringio"
 require "tmpdir"
 
@@ -18,9 +18,7 @@ RSpec.describe SmokeGem do
   let(:scratch) { File.join(root, "scratch") }
   let(:elsewhere) { File.join(root, "elsewhere") }
   let(:out) { StringIO.new }
-  let(:gem_file) do
-    File.join(root, "dot-agent-1.0.0.gem").tap { |file| Dir.chdir(root) { Gem::Package.build(stand_in("1.0.0"), true, false, file) } }
-  end
+  let(:gem_file) { QuietGem.build(stand_in("1.0.0"), directory: root, file: File.join(root, "dot-agent-1.0.0.gem")) }
 
   # @param version [String]
   # @return [Gem::Specification] a dot-agent whose executables are empty

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "rubygems/package"
+require_relative "../support/quiet_gem"
 require "stringio"
 require_relative "../../integration/clean_room"
 
@@ -14,7 +14,7 @@ RSpec.describe Integration::CleanRoom do
   let(:elsewhere) { File.join(root, "elsewhere") }
   let(:out) { StringIO.new }
   let(:executables) { %w[dota pr-review-labels] }
-  let(:gem_file) { File.join(root, "dot-agent-1.0.0.gem").tap { |file| Dir.chdir(root) { Gem::Package.build(stand_in, true, false, file) } } }
+  let(:gem_file) { QuietGem.build(stand_in, directory: root, file: File.join(root, "dot-agent-1.0.0.gem")) }
   let(:stand_in) do
     Gem::Specification.new("dot-agent", "1.0.0") do |spec|
       spec.summary = "stand-in"
