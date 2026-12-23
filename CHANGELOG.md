@@ -1,6 +1,6 @@
 # Changelog
 
-## [v1.1.0](https://github.com/kigster/dot-agent/tree/v1.1.0) (2026-12-22)
+## [v1.1.0](https://github.com/kigster/dot-agent/tree/v1.1.0) (2026-12-23)
 
 [Full Changelog](https://github.com/kigster/dot-agent/compare/v0.0.1...v1.1.0)
 
@@ -21,6 +21,8 @@
 
 **Merged pull requests:**
 
+- Add the static-site skill [\#89](https://github.com/kigster/dot-agent/pull/89) ([kigster](https://github.com/kigster))
+- Release with rake release, ship the Rakefile [\#87](https://github.com/kigster/dot-agent/pull/87) ([kigster](https://github.com/kigster))
 - Let only RubyGems stop a release [\#85](https://github.com/kigster/dot-agent/pull/85) ([kigster](https://github.com/kigster))
 - Package files every user can read [\#83](https://github.com/kigster/dot-agent/pull/83) ([kigster](https://github.com/kigster))
 - Pull past the files dota itself writes [\#80](https://github.com/kigster/dot-agent/pull/80) ([kigster](https://github.com/kigster))
