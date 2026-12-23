@@ -61,7 +61,7 @@ RSpec.describe "dota local generate REPO, signalled" do # rubocop:disable RSpec/
 
         it_behaves_like "an interrupted publication"
 
-        it { expect(stderr).to include("gh repo create alan-turing/my-dot-agent-config --private") }
+        it { expect(stderr).to include("gh repo create github.com/alan-turing/my-dot-agent-config --private") }
       end
     end
   end
@@ -71,7 +71,7 @@ RSpec.describe "dota local generate REPO, signalled" do # rubocop:disable RSpec/
   describe "while git pushes to a remote" do
     let(:hang_in_gh) { false }
     let(:backup) { File.join(root, "backup.git") }
-    let(:arguments) { [backup] }
+    let(:arguments) { [backup, "-y"] }
     let(:pid_file) { File.join(root, "push.pid") }
     let(:world_environment) do
       super().merge("PATH" => "#{LoggingGit.install(File.join(root, "logging-bin"), log: File.join(root, "git.log"),

@@ -6,7 +6,7 @@ require "tmpdir"
 # The messages and the choices of one publication, with git and gh replaced:
 # the real ones are exercised through the CLI.
 RSpec.describe Dot::Agent::Publish::Run do
-  subject(:run) { described_class.new(plan:, paths:, reporter:, github_cli:, committer:, pusher:).call { create_profile } }
+  subject(:run) { described_class.new(plan:, paths:, reporter:, consent:, github_cli:, committer:, pusher:, contents:, env: {}).call { create_profile } }
 
   let(:err) { StringIO.new }
   let(:reporter) { Dot::Agent::Reporter.new(err:, color: false) }
@@ -14,15 +14,16 @@ RSpec.describe Dot::Agent::Publish::Run do
   let(:profile) { File.join(scratch, "my profile") }
   let(:paths) { Dot::Agent::Paths.default(env: {}, home: "/work").with(profile:) }
   let(:remote) { "git@git.example.com:alan/config.git" }
-  let(:plan) { Dot::Agent::Publish::Plan.parse(repo: remote || "config") }
+  let(:plan) { Dot::Agent::Publish::Plan.parse(repo: remote) }
   let(:created) { [] }
   let(:succeeded) { instance_double(Process::Status, success?: true) }
   let(:failed) { instance_double(Process::Status, success?: false) }
   let(:pushed) { Dot::Agent::Publish::Result.new(status: failed, out: "", err: "fatal: no route\n") }
-  let(:origin) { false }
+  let(:contents) { instance_double(Dot::Agent::Publish::Contents, read: nil) }
+  let(:consent) { instance_double(Dot::Agent::Publish::Consent, given?: true) }
   let(:github_cli) { instance_double(Dot::Agent::Publish::Gh) }
   let(:committer) { instance_double(Dot::Agent::Publish::Committer, identity!: nil, commit: nil, file_count: 3, branch: "main") }
-  let(:pusher) { instance_double(Dot::Agent::Publish::Pusher, push: pushed, origin?: origin) }
+  let(:pusher) { instance_double(Dot::Agent::Publish::Pusher, push: pushed, origin?: false) }
 
   after { FileUtils.rm_rf(scratch) }
 
@@ -40,7 +41,7 @@ RSpec.describe Dot::Agent::Publish::Run do
   end
 
   describe "when the push fails after origin was added" do
-    let(:origin) { true }
+    let(:pusher) { instance_double(Dot::Agent::Publish::Pusher, push: pushed, origin?: true) }
 
     it { expect { run }.to raise_error(Dot::Agent::ConfigError, %r{To retry: git -C \S+/my\\ profile push -u origin HEAD\z}) }
     it { expect { run }.to raise_error(Dot::Agent::ConfigError, /fatal: no route/) }
@@ -58,31 +59,24 @@ RSpec.describe Dot::Agent::Publish::Run do
     it { expect(err.string).not_to include("(private)") }
   end
 
-  describe "when gh cannot say the URL of the repository it created" do
-    let(:remote) { nil }
-    let(:github_cli) do
-      instance_double(Dot::Agent::Publish::Gh, signed_in!: nil, login: "alan-turing", exists?: false, url: nil,
-                                               create: Dot::Agent::Publish::Result.new(status: succeeded, out: "", err: ""))
+  describe "when an overwrite is refused by git" do
+    let(:contents) do
+      instance_double(Dot::Agent::Publish::Contents, read: Dot::Agent::Publish::Occupant.new(branch: "trunk", commit: "abc123", problems: ["no .dot-agent.yml"]))
     end
+
+    it "retries under the name of the branch, and only over the commit that was seen" do
+      expect { run }.to raise_error(Dot::Agent::ConfigError, %r{branch -m trunk && git -C \S+/my\\ profile push -u --force-with-lease\\=trunk:abc123 origin HEAD\z})
+    end
+  end
+
+  describe "when the owner gives up" do
+    let(:consent) { instance_double(Dot::Agent::Publish::Consent, given?: false) }
 
     before { run }
 
-    it { expect(err.string).to include("on another machine: `dota local clone URL` (URL: see `gh repo view alan-turing/config`)") }
-    it { expect(err.string).to include("published the profile to alan-turing/config (private)") }
-  end
-
-  describe "when the create fails and gh cannot say whether the repository exists" do
-    let(:remote) { nil }
-    let(:github_cli) do
-      instance_double(Dot::Agent::Publish::Gh, signed_in!: nil, login: "alan-turing", create: pushed,
-                                               create_arguments: %w[repo create alan-turing/config --private]).tap do |cli|
-        allow(cli).to receive(:exists?).and_invoke(->(_slug) { false }, ->(_slug) { raise Dot::Agent::ConfigError, "offline" })
-      end
-    end
-
-    it "falls back to the create command" do
-      expect { run }.to raise_error(Dot::Agent::ConfigError, %r{To retry: gh repo create alan-turing/config --private})
-    end
+    it { expect(created).to be_empty }
+    it { expect(err.string).to include("nothing was created, cloned or pushed\n") }
+    it { expect(pusher).not_to have_received(:push) }
   end
 
   describe "when a signal arrives before anything is published" do
@@ -107,16 +101,17 @@ RSpec.describe Dot::Agent::Publish::Run do
     end
   end
 
-  describe "when a signal arrives while gh creates the repository" do
-    let(:remote) { nil }
+  describe "when a signal arrives while gh creates the repository at an address" do
+    let(:remote) { "git@github.com:alan-turing/config" }
+    let(:contents) { instance_double(Dot::Agent::Publish::Contents).tap { allow(it).to receive(:read).and_raise(Dot::Agent::Publish::Unreachable, "no") } }
     let(:github_cli) do
-      instance_double(Dot::Agent::Publish::Gh, signed_in!: nil, login: "alan-turing", exists?: false,
-                                               create_arguments: %w[repo create alan-turing/config --private]).tap do |cli|
-        allow(cli).to receive(:create).and_raise(Interrupt)
-      end
+      instance_double(Dot::Agent::Publish::Gh, visibility: nil, create_arguments: %w[repo create github.com/alan-turing/config --private])
+        .tap { allow(it).to receive(:create).and_raise(Interrupt) }
     end
 
-    it { expect { run }.to raise_error(Dot::Agent::Interrupted, %r{run `gh repo create alan-turing/config --private`.*If gh had already created}) }
+    it "names all three steps" do
+      expect { run }.to raise_error(Dot::Agent::Interrupted, %r{run `gh repo create github.com/alan-turing/config --private` \(skip it if the repository is there\), `git -C .* remote add origin .* push -u origin HEAD`})
+    end
   end
 
   describe "when the commit fails" do

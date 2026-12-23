@@ -22,12 +22,13 @@ module Dot
 
         # @param repository [Repository]
         # @param into [String] an existing empty directory
+        # @param branch [String, nil] the branch to check out; nil for the repository's default
         # @return [void]
         # @raise [ConfigError] when git cannot be run or the clone fails
         # @raise [SignalException] when dota is signalled, after git has been stopped
-        def clone(repository, into:)
+        def clone(repository, into:, branch: nil)
           Tempfile.create("dot-agent-git") do |log|
-            status = run(["git", "clone", "--quiet", "--", repository.location, into], log)
+            status = run(["git", "clone", "--quiet", *(["--branch", branch] if branch), "--", repository.location, into], log)
             next if status.success?
 
             log.rewind

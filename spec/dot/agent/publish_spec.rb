@@ -6,10 +6,10 @@ require_relative "../../support/fake_gh"
 require_relative "checkout/profile_repository"
 
 # The whole publication through its facade, with the real generator, real
-# git, and a fake gh. Nothing is asked: running generate is the consent.
+# git, and a fake gh.
 RSpec.describe Dot::Agent::Publish do
   subject(:publish) do
-    described_class.call(repo:, paths:, reporter:, dry_run:) { Dot::Agent::Generator.new(paths:, reporter:).call(dry_run:) }
+    described_class.call(repo:, paths:, reporter:, yes: true, dry_run:) { Dot::Agent::Generator.new(paths:, reporter:).call(dry_run:) }
   end
 
   include_context "with a fake gh"
@@ -50,10 +50,10 @@ RSpec.describe Dot::Agent::Publish do
   describe "to GitHub" do
     before { publish }
 
-    it { expect(gh_calls).to include(%r{\Arepo create alan-turing/my-dot-agent-config --private }) }
+    it { expect(gh_calls).to include("repo create github.com/alan-turing/my-dot-agent-config --private") }
     it { expect(log_of(remote_repository)).to eq("Start my dot-agent profile\n") }
-    it { expect(err.string).to include("published the profile to alan-turing/my-dot-agent-config (private)") }
-    it { expect(err.string).to include("private GitHub repository alan-turing/my-dot-agent-config, created by dota") }
+    it { expect(err.string).to include("published the profile to git@github.com:alan-turing/my-dot-agent-config.git (private)") }
+    it { expect(err.string).to include("private GitHub repository git@github.com:alan-turing/my-dot-agent-config.git, created by dota") }
   end
 
   describe "to a remote" do
@@ -66,7 +66,7 @@ RSpec.describe Dot::Agent::Publish do
 
     it { expect(gh_calls).to be_empty }
     it { expect(log_of(repo)).to eq("Start my dot-agent profile\n") }
-    it { expect(err.string).to include("push to #{repo}; dota creates nothing there") }
+    it { expect(err.string).to include("push to #{repo}, which is blank") }
   end
 
   describe "as a dry run" do
@@ -74,7 +74,7 @@ RSpec.describe Dot::Agent::Publish do
 
     before { publish }
 
-    it { expect(gh_calls).to be_empty }
+    it { expect(gh_calls).to eq(["api user --hostname github.com --jq .login"]) }
     it { expect(File).not_to exist(profile) }
     it { expect(err.string).to include("would commit the profile as \"Start my dot-agent profile\"") }
   end

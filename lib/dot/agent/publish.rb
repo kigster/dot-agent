@@ -4,13 +4,13 @@ module Dot
   module Agent
     # Publishes a freshly generated profile as a PRIVATE repository, so the
     # profile reaches the owner's other machines through `dota local clone`.
-    # `dota local generate REPO` always publishes: running it is the consent, so
-    # nothing is asked.
+    # `dota local generate REPO` always publishes. A repository that is missing
+    # is created; one that exists gets the profile only when the owner agrees.
     #
     # The owner's GitHub account is reached through the `gh` CLI, which keeps
-    # its own login: dota never asks for, reads or stores a token. A remote
-    # given as an address skips `gh` and is pushed to with plain git, as the
-    # user. Nothing is ever created public; there is no flag for it.
+    # its own login: dota never asks for, reads or stores a token. git reads and
+    # pushes, as the user. Nothing is ever created public; there is no flag for
+    # it, and a repository that is public already is refused.
     #
     # @example
     #   Dot::Agent::Publish.call(repo: "my-dot-agent-config", paths:, reporter:) do
@@ -39,17 +39,19 @@ module Dot
       # repository and pushes. A failure after the commit leaves
       # the profile and its commit in place and names the one command to retry.
       #
-      # @param repo [String] a repository name, `owner/name`, or the address of an existing empty repository
+      # @param repo [String] a repository name, `owner/name`, or the address of a repository
       # @param paths [Paths] `profile` is the repository to publish
       # @param reporter [Reporter]
+      # @param prompt [#yes?, nil] asks at a terminal; nil when there is none
+      # @param yes [Boolean] push to a blank repository without asking
       # @param dry_run [Boolean] check the arguments, run the block as a dry run, say what would happen
       # @yield creates the profile in `paths.profile`; nothing has been written when it runs
       # @return [void]
       # @raise [UsageError] when REPO is wrong, or `gh` is missing or signed out
-      # @raise [ConfigError] when `gh` or git cannot do what is asked, or the repository exists
+      # @raise [ConfigError] when `gh` or git cannot do what is asked, or the repository is public or a profile already
       # @raise [Interrupted] when a signal arrives
-      def call(repo:, paths:, reporter:, dry_run: false, &)
-        Run.new(plan: Plan.parse(repo:), paths:, reporter:).call(dry_run:, &)
+      def call(repo:, paths:, reporter:, prompt: nil, yes: false, dry_run: false, &)
+        Run.new(plan: Plan.parse(repo:), paths:, reporter:, consent: Consent.new(reporter:, prompt:, yes:)).call(dry_run:, &)
       end
     end
   end

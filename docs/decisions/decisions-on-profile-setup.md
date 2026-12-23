@@ -13,12 +13,22 @@ flowchart LR
 ## `dota local generate [REPO] [DIRECTORY]`
 
 - Without REPO it creates the private GitHub repository `dot-agent-${USER}`. When `USER` is unset, or that is not a repository name, it is a usage error that asks for a name.
-- REPO is `NAME` or `OWNER/NAME`, created as a private GitHub repository through `gh`, or a git address of an existing empty repository, pushed to instead.
+- REPO is `NAME` or `OWNER/NAME`, which is `git@github.com:OWNER/NAME.git`, or a git address. Both take one path from there. An https address stays https.
+- The owner of a bare `NAME` is `git config github.user`, then `git config user.username`, then the account `gh` is signed in as, never `user.name` or `user.email`. When none of them says, it is a usage error (64) that asks for `USER/REPO`; a value in git's settings that cannot be a username is named as the cause and not skipped.
+- What REPO is decides what happens, and it is looked at before anything is written:
+  - It does not exist: on github.com it is created, private, through `gh`. On another host, which `dota` cannot create it on, that is an error.
+  - It is blank: ask, then push. `-y` agrees.
+  - It holds a `dota` profile (its `.dot-agent.yml`, configured or not): ask, then clone it. `-y` agrees.
+  - It holds anything else: ask, then overwrite its default branch with a force push that fails if the branch moved since. No is the default. `-y` does not agree, since what is lost cannot be brought back. Other branches and tags stay.
+  - It is public, or internal to an enterprise: an error that prints the command that makes it private.
+- What was looked at is what is pushed to: every `gh` call names github.com, whatever `GH_HOST` says, and a push that git's `pushurl` or `pushInsteadOf` sends to another repository is refused before anything is written, and again right before the push.
+- Only `gh` can tell whether a repository is public, and only on github.com, which `ssh -G` finds behind an alias. When it does not answer, or the repository is on another host, a person at a terminal decides, and `-y` does not. A repository on this machine is not in doubt.
+- A profile that is in the directory already is published as it is, so the same command finishes a run that could not push. Anything else in the directory is refused.
 - REPO is an address when it holds a colon or starts with `/`, `./`, `../` or `~`. A name that ends in `.git` is refused, since it is a path typed without `./`.
 - DIRECTORY is optional and defaults to `${XDG_CONFIG_HOME:-~/.config}/dot-agent/profile`. Passing it together with `--profile` is a usage error.
 - It creates the profile repository and nothing else: `git init`, the files of `resources/profile/`, the schema, one commit (`Start my dot-agent profile`), then the remote, and a push. It writes no `config/configuration.yml`.
-- It asks nothing. Running it is the consent, so it has no `-y`. `-n` prints what it would create, commit and push, and touches nothing.
-- It keeps its guarantees: it never writes over anything but an empty directory, needs a git identity and a signed-in `gh` (for a GitHub REPO) before it writes, and removes what it made when a step before the commit, or the commit itself, fails. When creating the repository or pushing fails after the commit, the committed profile stays (the repository may already exist on GitHub), and it prints the one command that finishes the publication.
+- It asks only about a repository that exists. Creating one asks nothing: running the command is the consent. `-n` prints where it would push and what depends on what is there, and does not look at the repository.
+- It keeps its guarantees: it never writes over anything but an empty directory, needs a git identity before it writes, and removes what it made when a step before the commit, or the commit itself, fails. When creating the repository or pushing fails after the commit, the committed profile stays (the repository may already exist on GitHub), and it prints the one command that finishes the publication, and its https form when only the push over ssh failed.
 - Its last lines name the next step, `dota configure`.
 
 ## `dota configure`

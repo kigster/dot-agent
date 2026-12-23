@@ -13,10 +13,11 @@ module Dot
       # @!attribute [r] paths
       #   @return [Paths] its `profile` is the directory to check
       ProfileCheck = Data.define(:paths) do
+        # @param configured [Boolean] whether the configuration has to be there; a new profile has none
         # @return [Array<String>] what is wrong with each required file, relative to the profile;
         #   empty when the directory is a profile
-        def problems
-          [paths.marker, paths.config_file].filter_map do |file|
+        def problems(configured: true)
+          [paths.marker, *(paths.config_file if configured)].filter_map do |file|
             name = file.delete_prefix("#{paths.profile}/")
             folder = File.dirname(name)
             next "#{folder} as a symbolic link" if folder != "." && kind(File.dirname(file)) == :link
@@ -31,10 +32,11 @@ module Dot
         end
 
         # @param repository [Repository] named in the message
+        # @param configured [Boolean] as {#problems} takes it
         # @return [void]
         # @raise [ConfigError] naming each problem
-        def verify!(repository)
-          found = problems
+        def verify!(repository, configured: true)
+          found = problems(configured:)
           return if found.empty?
 
           raise ConfigError, "#{repository.display} is not a dot-agent profile: it has #{found.join(" and ")}. " \

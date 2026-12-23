@@ -16,11 +16,15 @@ module Dot
         # @param paths [Paths] `profile` is the destination
         # @param reporter [Reporter]
         # @param git [#clone]
-        def initialize(repository:, paths:, reporter:, git:)
+        # @param configured [Boolean] whether the profile must have a configuration
+        # @param branch [String, nil] the branch to check out; nil for the repository's default
+        def initialize(repository:, paths:, reporter:, git:, configured: true, branch: nil)
           @repository = repository
           @paths = paths
           @reporter = reporter
           @git = git
+          @configured = configured
+          @branch = branch
           @parents = Parents.new(File.dirname(paths.profile))
         end
 
@@ -49,6 +53,12 @@ module Dot
         # @return [#clone]
         attr_reader :git
 
+        # @return [Boolean]
+        attr_reader :configured
+
+        # @return [String, nil]
+        attr_reader :branch
+
         # @return [Parents]
         attr_reader :parents
 
@@ -71,8 +81,8 @@ module Dot
           placed = false
           parents.create
           scratch = make_scratch
-          git.clone(repository, into: scratch)
-          ProfileCheck.new(paths: paths.with(profile: scratch)).verify!(repository)
+          git.clone(repository, into: scratch, **{ branch: }.compact)
+          ProfileCheck.new(paths: paths.with(profile: scratch)).verify!(repository, configured:)
           move_into_place(scratch)
           placed = true
         rescue SignalException
@@ -123,6 +133,8 @@ module Dot
         # @return [Array<String>] the commands that follow a clone
         def steps
           flag = paths.default_profile? ? "" : " --profile #{Shellwords.escape(target)}"
+          return ["`dota configure#{flag}`"] unless File.exist?(paths.config_file)
+
           ["dota config validate#{flag}", "dota install --dry-run#{flag}", "dota install#{flag}"].map { "`#{it}`" }
         end
       end

@@ -9,6 +9,7 @@ RSpec.describe Dot::Agent::Publish::Plan do
     its(:name) { is_expected.to eq("my-dot-agent-config") }
     its(:remote) { is_expected.to be_nil }
     its(:owner) { is_expected.to be_nil }
+    it("asks for the owner") { expect(plan.address { "alan-turing" }.location).to eq("git@github.com:alan-turing/my-dot-agent-config.git") }
     it { is_expected.to be_github }
   end
 
@@ -16,6 +17,7 @@ RSpec.describe Dot::Agent::Publish::Plan do
     let(:repo) { "alan-turing/my.dot_agent-config" }
 
     its(:owner) { is_expected.to eq("alan-turing") }
+    it("asks nothing") { expect(plan.address { raise "asked" }.location).to eq("git@github.com:alan-turing/my.dot_agent-config.git") }
   end
 
   describe "with an address" do
@@ -82,6 +84,45 @@ RSpec.describe Dot::Agent::Publish::Plan do
         let(:repo) { address }
 
         its("remote.location") { is_expected.to eq(address) }
+      end
+    end
+  end
+
+  describe "with an address on github.com" do
+    %w[
+      git@github.com:alan-turing/config git@github.com:alan-turing/config.git git@github.com:/alan-turing/config.git github.com:alan-turing/config
+      https://github.com/alan-turing/config https://github.com/alan-turing/config.git https://github.com/alan-turing/config/
+      https://www.github.com/alan-turing/config http://github.com/alan-turing/config https://GitHub.com/alan-turing/config
+      ssh://git@github.com/alan-turing/config.git ssh://git@github.com:22/alan-turing/config ssh://git@ssh.github.com:443/alan-turing/config.git
+      git+ssh://git@github.com/alan-turing/config ssh+git://git@github.com/alan-turing/config git://github.com/alan-turing/config
+      org-1234@github.com:alan-turing/config
+    ].each do |address|
+      describe address.inspect do
+        let(:repo) { address }
+
+        it { expect(described_class.slug(plan.address.location)).to eq("alan-turing/config") }
+        its("remote.location") { is_expected.to eq(address) }
+        it { is_expected.not_to be_github }
+      end
+    end
+
+    describe "whose repository has a dot in its name" do
+      let(:repo) { "git@github.com:alan-turing/my.config.git" }
+
+      it { expect(described_class.slug(plan.address.location)).to eq("alan-turing/my.config") }
+    end
+  end
+
+  describe "with an address that is no repository on github.com" do
+    %w[
+      git@git.example.com:alan/config.git https://github.com.example.com/alan/config https://notgithub.com/alan/config
+      https://git.example.com/github.com/alan/config git@github-work:alan/config https://github.com/alan https://github.com/alan/config/tree/main
+      https://gist.github.com/alan/config git@github.com:alan/-config /srv/github.com/alan/config
+    ].each do |address|
+      describe address.inspect do
+        let(:repo) { address }
+
+        it { expect(described_class.slug(plan.address.location)).to be_nil }
       end
     end
   end

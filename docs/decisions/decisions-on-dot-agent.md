@@ -63,12 +63,12 @@
 
 - `local generate [REPO]` creates the local profile, commits it (`Start my dot-agent profile`) and publishes it as a private repository. It writes no configuration.
 - The flow on a first machine is `gem install dot-agent`, `dota local generate`, `dota configure`, `dota install --dry-run`, `dota install`.
-- A REPO that is `name` or `owner/name` is created through the `gh` CLI: `gh repo create OWNER/NAME --private --source DIR --remote origin --push`.
-- A REPO that holds a colon or starts with `/`, `./`, `../` or `~` is the address of an existing empty repository, and skips `gh`: `git remote add origin REPO`, `git push -u origin HEAD`. An address follows the rules of `local clone REPO`: no credentials, no leading `-`, no whitespace unless it is a path starting with `/`, `./`, `../` or `~/`.
+- A REPO that is `name` or `owner/name` is `git@github.com:OWNER/NAME.git`. A repository missing on github.com is created with `gh repo create github.com/OWNER/NAME --private`; then git adds `origin` and pushes. What happens when it exists is in [decisions-on-profile-setup.md](decisions-on-profile-setup.md).
+- A REPO that holds a colon or starts with `/`, `./`, `../` or `~` is an address, and `origin` is what was typed. An address follows the rules of `local clone REPO`: no credentials, no leading `-`, no whitespace unless it is a path starting with `/`, `./`, `../` or `~/`.
 - The repository is always private. There is no `--public` flag.
-- dota never asks for, reads or stores a token. `gh` and git use the user's own credentials; `gh` must be installed and signed in, and a missing or signed-out `gh` is a usage error (64) that says to run `gh auth login`.
-- `generate` asks nothing: running it is the consent, so it has no `-y`. It prints the repository, that it is private, the number of files and the branch before it pushes. `-n` prints the plan and does nothing.
-- Before anything is written it checks REPO (a name of at most 100 characters, 39 for the owner, or an address), git's identity, `gh`, and that the repository does not exist. An existing repository is refused (exit 78) with a pointer to `dota local clone`. `-n` runs the pure checks on REPO and nothing else: no commit, no `gh`, no network.
+- dota never asks for, reads or stores a token. `gh` and git use the user's own credentials.
+- `generate` asks before it pushes to, overwrites or clones a repository that exists, and creates a missing one without asking. It prints the address, that it is private, the number of files and the branch before it pushes. `-n` prints the plan and does nothing.
+- Before anything is written it checks REPO (a name of at most 100 characters, 39 for the owner, or an address), git's identity, and what the repository holds. `-n` looks at no repository; it asks `gh` who the user is only when git's configuration does not say.
 - An address that is a local path is made absolute before it is shown or used.
 - dota sets no git identity and accepts none that git would guess: it asks git with `user.useConfigOnly`, before writing and again inside the new repository, and with none configured it stops and points at `git config --global`.
 - A commit that git refuses (a hook, signing) removes the generated profile, so the same command can be run again. Only what the run made is removed: the profile and the parent directories created for it, or, for an empty directory that was there, its contents, and its mode is restored. A failed step or a signal before the commit does the same.

@@ -29,20 +29,36 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
 
     it { is_expected.to have_exit_status(78) }
     it { expect(stderr).to include("publishing failed: HTTP 502: Bad Gateway") }
-    it { expect(stderr).to include("the profile is committed in ~/.config/dot-agent/profile and nothing else changed here") }
-    it { expect(stderr).to include("To retry: gh repo create alan-turing/my-dot-agent-config --private --source #{profile} --remote origin --push") }
+    it { expect(stderr).to include("the profile is committed in ~/.config/dot-agent/profile and nothing else changed here. To retry: gh repo create github.com/alan-turing/my-dot-agent-config --private && ") }
+    it { expect(stderr).to include("git -C #{profile} remote add origin git@github.com:alan-turing/my-dot-agent-config.git && git -C #{profile} push -u origin HEAD\n") }
     it("keeps the profile and its commit") { expect(local_log).to eq("Start my dot-agent profile\n") }
     its(:stdout) { is_expected.to eq("") }
   end
 
-  describe "when the push to a remote fails" do
-    let(:arguments) { File.join(root, "nowhere.git") }
+  describe "when git refuses the push" do
+    let(:remote) { File.join(root, "backup.git") }
+    let(:arguments) { "#{remote} -y" }
+
+    around do |example|
+      ProfileRepository.git(root, "init", "--quiet", "--bare", remote)
+      File.write(File.join(remote, "hooks", "pre-receive"), "#!/bin/sh\necho 'not today' >&2\nexit 1\n", perm: 0o755)
+      example.run
+    end
 
     it { is_expected.to have_exit_status(78) }
-    it { expect(stderr).to match(/publishing failed: .*nowhere\.git/) }
+    it { expect(stderr).to match(/publishing failed: .*not today/m) }
     it { expect(stderr).to include("To retry: git -C #{profile} push -u origin HEAD") }
     it { expect(gh_calls).to be_empty }
     it("keeps the profile and its commit") { expect(local_log).to eq("Start my dot-agent profile\n") }
+  end
+
+  describe "when there is no repository at an address dota cannot create one at" do
+    let(:arguments) { File.join(root, "nowhere.git") }
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(stderr).to include("cannot read #{arguments}", "dota creates repositories on github.com only; create this one, then try again. Nothing was changed") }
+    it { expect(gh_calls).to be_empty }
+    it { expect(File).not_to exist(File.join(home, ".config")) }
   end
 
   describe "when git does not know who the user is" do
@@ -52,18 +68,6 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
     it { expect(stderr).to include("no user.name and user.email configured", "git config --global user.name", "git config --global user.email") }
     it { expect(File).not_to exist(File.join(home, ".config")) }
     it { expect(gh_calls).to be_empty }
-  end
-
-  # `gh repo create` that timed out after GitHub made the repository: it
-  # exists now, so the retry must not create it again.
-  describe "when gh creates the repository and then fails" do
-    let(:switches) { ["create-half"] }
-
-    it { is_expected.to have_exit_status(78) }
-    it { expect(stderr).to include("HTTP 504", "alan-turing/my-dot-agent-config exists, so retry by pushing to it, not by creating it") }
-    it { expect(stderr).to include(%(To retry: git -C #{profile} remote add origin "$(gh repo view alan-turing/my-dot-agent-config --json url --jq .url)" && git -C #{profile} push -u origin HEAD)) }
-    it { expect(stderr).not_to include("To retry: gh repo create") }
-    it("keeps the profile and its commit") { expect(local_log).to eq("Start my dot-agent profile\n") }
   end
 
   # A commit that git refuses must not strand the generated profile: a
@@ -89,7 +93,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
 
       describe "and then the same command, with git fixed" do
         before do
-          File.write(git_config, "[init]\n\tdefaultBranch = main\n[user]\n\tname = Alan Turing\n\temail = alan.turing@manchester.edu\n")
+          File.write(git_config, "#{github_config}[init]\n\tdefaultBranch = main\n[user]\n\tname = Alan Turing\n\temail = alan.turing@manchester.edu\n")
           run_command_and_stop("dota local generate #{arguments}", fail_on_error: false)
         end
 

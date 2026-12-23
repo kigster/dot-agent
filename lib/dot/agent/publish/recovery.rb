@@ -8,12 +8,12 @@ module Dot
       # How to finish a publication that did not finish: the one command to
       # run, worked out from what is on disk and, for a repository, on GitHub.
       class Recovery
-        # @param plan [Plan]
+        # @param target [Target] as it is now: not missing once the repository was created
         # @param directory [String] the committed profile
         # @param github_cli [Gh]
         # @param pusher [Pusher]
-        def initialize(plan:, directory:, github_cli:, pusher:)
-          @plan = plan
+        def initialize(target:, directory:, github_cli:, pusher:)
+          @target = target
           @directory = directory
           @github_cli = github_cli
           @pusher = pusher
@@ -22,36 +22,32 @@ module Dot
         # Asks git whether `origin` is set, so it must not run while a signal
         # is being turned into a message; {#hint} is for that.
         #
-        # @param slug [String, nil] `owner/name` of the GitHub repository
-        # @param repository_exists [Boolean] whether it exists now, so creating it again would fail
         # @return [String] the one command that publishes the committed profile
-        def command(slug, repository_exists: false)
-          return push if pusher.origin?(directory)
-          return "#{add_origin(%("$(gh repo view #{slug} --json url --jq .url)"))} && #{push}" if plan.github? && repository_exists
-          return "gh #{github_cli.create_arguments(slug, directory).shelljoin}" if plan.github?
+        def command
+          [(create if target.missing), (add_origin unless pusher.origin?(directory)), push].compact.join(" && ")
+        end
 
-          "#{add_origin(plan.remote.display.shellescape)} && #{push}"
+        # @return [String, nil] the same over https, for somebody without an ssh key; nil when that is no
+        #   alternative, or `origin` is not set yet
+        def over_https
+          return if target.missing || target.over_https.nil? || !pusher.origin?(directory)
+
+          "git -C #{directory.shellescape} remote set-url origin #{target.over_https} && #{push}"
         end
 
         # What to say when a signal ends the run and nothing may be spawned to
         # find out how far it got.
         #
-        # @param slug [String, nil]
         # @return [String]
-        def hint(slug)
-          if plan.github?
-            "To publish it, run `gh #{github_cli.create_arguments(slug, directory).shelljoin}`. If gh had already created " \
-              "the repository, run `#{add_origin(%("$(gh repo view #{slug} --json url --jq .url)"))}` (skip it if origin is set) " \
-              "and then `#{push}`"
-          else
-            "To publish it, run `#{add_origin(plan.remote.display.shellescape)}` (skip it if origin is set) and then `#{push}`"
-          end
+        def hint
+          creation = "`#{create}` (skip it if the repository is there), " if target.missing
+          "To publish it, run #{creation}`#{add_origin}` (skip it if origin is set) and then `#{push}`"
         end
 
         private
 
-        # @return [Plan]
-        attr_reader :plan
+        # @return [Target]
+        attr_reader :target
 
         # @return [String]
         attr_reader :directory
@@ -63,11 +59,18 @@ module Dot
         attr_reader :pusher
 
         # @return [String]
-        def push = "git -C #{directory.shellescape} push -u origin HEAD"
+        def create = "gh #{github_cli.create_arguments(target.slug).shelljoin}"
 
-        # @param address [String] already escaped for a shell
         # @return [String]
-        def add_origin(address) = "git -C #{directory.shellescape} remote add origin #{address}"
+        def push
+          at = "git -C #{directory.shellescape}"
+          return "#{at} push -u origin HEAD" unless target.occupant
+
+          "#{at} branch -m #{target.occupant.branch.shellescape} && #{at} push -u #{target.occupant.lease.shellescape} origin HEAD"
+        end
+
+        # @return [String]
+        def add_origin = "git -C #{directory.shellescape} remote add origin #{target.display.shellescape}"
       end
     end
   end

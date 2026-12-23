@@ -35,7 +35,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
   end
 
   describe "into the default directory" do
-    before { run_command_and_stop("dota local generate #{arguments}", fail_on_error: false) }
+    before { run_command_and_stop("dota local generate -y #{arguments}", fail_on_error: false) }
 
     it { is_expected.to have_exit_status(0) }
     it { expect(File.stat(profile).mode & 0o777).to eq(0o700) }
@@ -58,10 +58,11 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
     end
 
     describe "and then generate again" do
-      before { run_command_and_stop("dota local generate #{bare}", fail_on_error: false) }
+      before { run_command_and_stop("dota local generate -y #{bare}", fail_on_error: false) }
 
-      it { is_expected.to have_exit_status(78) }
-      it { is_expected.to have_output(/already exists; generate never writes over it/) }
+      it { is_expected.to have_exit_status(0) }
+      it { is_expected.to have_output(%r{~/\.config/dot-agent/profile is published to #{Regexp.escape(bare)} already; `dota local push`}) }
+      it("changes nothing") { expect(git_output(bare, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n") }
     end
   end
 
@@ -74,7 +75,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
     end
 
     it { is_expected.to have_exit_status(0) }
-    it { expect(stderr).to include("published the profile to alan-turing/dot-agent-alan (private)") }
+    it { expect(stderr).to include("published the profile to git@github.com:alan-turing/dot-agent-alan.git (private)") }
 
     describe "when USER is empty" do
       let(:user) { "" }
@@ -94,7 +95,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
   end
 
   describe "--dry-run" do
-    before { run_command_and_stop("dota local generate #{bare} --dry-run", fail_on_error: false) }
+    before { run_command_and_stop("dota local generate -y #{bare} --dry-run", fail_on_error: false) }
 
     it { is_expected.to have_exit_status(0) }
     it { expect(stderr).to include("dry run: nothing written", "config/configuration.schema.json", "push it to #{bare}") }
@@ -104,7 +105,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
   describe "with a DIRECTORY" do
     let(:elsewhere) { File.join(root, "my profile") }
 
-    before { run_command_and_stop("dota local generate #{bare} '#{elsewhere}'", fail_on_error: false) }
+    before { run_command_and_stop("dota local generate -y #{bare} '#{elsewhere}'", fail_on_error: false) }
 
     it { is_expected.to have_exit_status(0) }
     it { expect(File).to exist(File.join(elsewhere, ".dot-agent.yml")) }
@@ -113,7 +114,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
   end
 
   describe "with a DIRECTORY and --profile" do
-    before { run_command_and_stop("dota local generate #{bare} a --profile b", fail_on_error: false) }
+    before { run_command_and_stop("dota local generate -y #{bare} a --profile b", fail_on_error: false) }
 
     it { is_expected.to have_exit_status(64) }
     it { is_expected.to have_output(/pass one/) }
@@ -122,7 +123,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
   describe "into an empty directory" do
     before do
       FileUtils.mkdir_p(profile)
-      run_command_and_stop("dota local generate #{bare}", fail_on_error: false)
+      run_command_and_stop("dota local generate -y #{bare}", fail_on_error: false)
     end
 
     it { is_expected.to have_exit_status(0) }
@@ -133,7 +134,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
     before do
       FileUtils.mkdir_p([File.dirname(profile), File.join(root, "target")])
       File.symlink(File.join(root, "target"), profile)
-      run_command_and_stop("dota local generate #{bare}", fail_on_error: false)
+      run_command_and_stop("dota local generate -y #{bare}", fail_on_error: false)
     end
 
     it { is_expected.to have_exit_status(78) }
@@ -143,7 +144,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
   describe "without git" do
     let(:world_environment) { super().merge("PATH" => File.join(root, "empty-bin")) }
 
-    before { run_command_and_stop("dota local generate #{bare}", fail_on_error: false) }
+    before { run_command_and_stop("dota local generate -y #{bare}", fail_on_error: false) }
 
     it { is_expected.to have_exit_status(78) }
     it { expect(File).not_to exist(config_home) }
@@ -158,10 +159,10 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
 
     before do
       FileUtils.mkdir_p(fake_bin)
-      File.write(File.join(fake_bin, "git"), "#!/bin/sh\ncase \"$*\" in *init*) echo 'init refused' >&2; exit 1 ;; esac\n" \
+      File.write(File.join(fake_bin, "git"), "#!/bin/sh\ncase \"$*\" in *init*dot-agent/profile*) echo 'init refused' >&2; exit 1 ;; esac\n" \
                                              "exec #{ProfileRepository::GIT} \"$@\"\n")
       File.chmod(0o755, File.join(fake_bin, "git"))
-      run_command_and_stop("dota local generate #{bare}", fail_on_error: false)
+      run_command_and_stop("dota local generate -y #{bare}", fail_on_error: false)
     end
 
     it { is_expected.to have_exit_status(78) }

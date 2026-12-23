@@ -13,8 +13,9 @@ RSpec.describe "dota local generate, signalled during git init" do # rubocop:dis
   let(:stderr_file) { File.join(root, "dota.err") }
   let(:signalling_bin) { File.join(root, "signalling-bin") }
   let(:environment) { world_environment.merge("PATH" => "#{signalling_bin}#{File::PATH_SEPARATOR}#{world_environment.fetch("PATH")}") }
+  let(:bare) { File.join(root, "backup.git").tap { ProfileRepository.git(root, "init", "--quiet", "--bare", it) } }
   let(:status) do
-    Process.wait2(Process.spawn(environment, RbConfig.ruby, exe, "local", "generate", File.join(root, "backup.git"),
+    Process.wait2(Process.spawn(environment, RbConfig.ruby, exe, "local", "generate", "-y", bare,
                                 in: File::NULL, out: File::NULL, err: stderr_file)).last
   end
 
@@ -23,7 +24,7 @@ RSpec.describe "dota local generate, signalled during git init" do # rubocop:dis
       before do
         FileUtils.mkdir_p(signalling_bin)
         git = File.join(signalling_bin, "git")
-        File.write(git, "#!/bin/sh\n#{ProfileRepository::GIT} \"$@\" || exit $?\n[ \"$1\" = init ] && kill -#{signal} $PPID && sleep 0.2\nexit 0\n")
+        File.write(git, "#!/bin/sh\n#{ProfileRepository::GIT} \"$@\" || exit $?\ncase \"$*\" in init*dot-agent/profile*) kill -#{signal} $PPID; sleep 0.2 ;; esac\nexit 0\n")
         File.chmod(0o755, git)
       end
 

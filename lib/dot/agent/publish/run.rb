@@ -5,8 +5,8 @@ require "shellwords"
 module Dot
   module Agent
     module Publish
-      # One publication: preconditions, the block that creates the profile,
-      # the commit, the push, the way on. Whatever fails after
+      # One publication: what REPO is, whether the owner agrees, the block that
+      # creates the profile, the commit, the push, the way on. Whatever fails after
       # the commit leaves the profile and its commit where they are, and the
       # message names the one command that finishes the job.
       class Run
@@ -16,13 +16,25 @@ module Dot
         # @param github_cli [Gh]
         # @param committer [Committer]
         # @param pusher [Pusher]
-        def initialize(plan:, paths:, reporter:, github_cli: Gh.new, committer: Committer.new, pusher: Pusher.new)
+        # @param contents [Contents]
+        # @param consent [Consent]
+        # @param owner [Owner]
+        # @param route [Route]
+        # @param env [Hash{String => String}] read for a token `gh` would use
+        def initialize(plan:, paths:, reporter:, consent:, github_cli: Gh.new, committer: Committer.new, pusher: Pusher.new,
+                       contents: Contents.new(paths:), owner: Owner.new(github_cli:), route: Route.new, env: ENV)
           @plan = plan
           @paths = paths
           @reporter = reporter
           @github_cli = github_cli
           @committer = committer
           @pusher = pusher
+          @contents = contents
+          @consent = consent
+          @owner = owner
+          @route = route
+          @env = env
+          @standing = Standing.new(paths:, reporter:)
         end
 
         # @param dry_run [Boolean]
@@ -32,24 +44,57 @@ module Dot
         def call(dry_run: false, &)
           return preview(&) if dry_run
 
-          slug = before_commit { prepare(&) }
-          after_commit(slug) do
-            describe(summarize(slug))
-            publish(slug)
-            announce(slug)
+          case before_commit { prepare(&) }
+          when :declined then reporter.note("nothing was created, cloned or pushed")
+          when :clone then Checkout.call(repo: target.remote.location, paths:, reporter:, configured: false, branch: target.occupant.branch)
+          when :prepared
+            after_commit do
+              describe(summarize)
+              publish
+              announce
+            end
           end
         end
 
         private
 
         # @yield creates the profile
-        # @return [String, nil] the repository to create, nil when pushing to a remote
-        def prepare
-          slug = Preconditions.new(plan:, github_cli:, committer:).check!
+        # @return [Symbol] what comes next: `:prepared` to publish, `:clone`, `:declined` when the owner
+        #   gave up, `:published` when there is nothing to do
+        def prepare(&)
+          standing.check!
+          committer.identity! if standing.free?
+          remote = standing.settle(address)
+          route.verify!(remote, directory: (directory if standing.origin?))
+          @target = Survey.new(github_cli:, contents:, route:).call(remote)
+          return meet_profile if target.profile?
+
+          standing.report
+          return :declined unless consent.given?(target)
+
+          generate(&) if standing.free?
+          :prepared
+        end
+
+        # @return [Checkout::Repository]
+        # @raise [UsageError] when REPO is a name without an owner, and nothing says who the user is on GitHub
+        def address = plan.address { owner.of(it) }
+
+        # @return [Symbol]
+        # @raise [ConfigError] when another profile is in the directory
+        def meet_profile
+          return consent.clone?(target) ? :clone : :declined if standing.free?
+
+          standing.published!(target)
+          :published
+        end
+
+        # @yield creates the profile
+        # @return [void]
+        def generate
           destination = NewDirectory.new(directory)
           yield
           commit_or_undo(destination)
-          slug
         end
 
         # A profile that cannot be committed is taken back, so the same
@@ -80,14 +125,13 @@ module Dot
         # A signal after the commit becomes {Interrupted}, which says where the
         # profile is and how to go on. It spawns nothing: the message is text.
         #
-        # @param slug [String, nil]
         # @yield the steps from the commit to the last line printed
         # @return [Object] what the block returns
         # @raise [Interrupted]
-        def after_commit(slug)
+        def after_commit
           yield
         rescue SignalException
-          raise Interrupted, "interrupted; the profile is committed in #{label} and may not be published. #{recovery.hint(slug)}"
+          raise Interrupted, "interrupted; the profile is committed in #{label} and may not be published. #{recovery.hint}"
         end
 
         # @return [Plan]
@@ -108,8 +152,29 @@ module Dot
         # @return [Pusher]
         attr_reader :pusher
 
+        # @return [Route]
+        attr_reader :route
+
+        # @return [Owner]
+        attr_reader :owner
+
+        # @return [Standing]
+        attr_reader :standing
+
+        # @return [Contents]
+        attr_reader :contents
+
+        # @return [Consent]
+        attr_reader :consent
+
+        # @return [Hash{String => String}]
+        attr_reader :env
+
+        # @return [Target] where the profile goes; known once {#prepare} has looked
+        attr_reader :target
+
         # @return [Recovery]
-        def recovery = Recovery.new(plan:, directory:, github_cli:, pusher:)
+        def recovery = Recovery.new(target:, directory:, github_cli:, pusher:)
 
         # @return [String] the local profile
         def directory = paths.profile
@@ -120,80 +185,91 @@ module Dot
         # @yield creates the profile as a dry run
         # @return [void]
         def preview
-          yield
-          reporter.note("dry run: no commit, no network, no `gh` call")
-          reporter.note("would commit the profile as #{Committer::MESSAGE.inspect}, then #{plan.github? ? github_intent : remote_intent}")
+          standing.check!
+          remote = standing.settle(address)
+          route.verify!(remote, directory:) if standing.origin?
+          standing.free? ? yield : reporter.note("#{label} is a profile already, so it is published as it is")
+          reporter.note("dry run: nothing committed, created or pushed, and the repository was not looked at")
+          reporter.note("would #{"commit the profile as #{Committer::MESSAGE.inspect}, then " if standing.free?}push it to #{remote.display}: " \
+                        "#{outcomes(on_github: !Plan.slug(remote.location).nil?)}")
         end
 
-        # @return [String]
-        def github_intent
-          "create the private GitHub repository #{plan.name} " \
-            "#{"under your signed-in account " unless plan.owner}and push"
+        # @param on_github [Boolean]
+        # @return [String] what depends on what REPO turns out to be
+        def outcomes(on_github:)
+          [("created on GitHub, private, when it does not exist" if on_github), "after asking you when it is blank or not a profile",
+           (standing.free? ? "cloned instead, after asking you, when it is a profile" : "left alone when it is a profile"),
+           ("refused when it is public" if on_github)].compact.join("; ")
         end
 
-        # @return [String]
-        def remote_intent = "push it to #{plan.remote.display}"
-
-        # @param slug [String, nil]
         # @return [Summary]
-        def summarize(slug)
-          Summary.new(destination: slug || plan.remote.display, github: plan.github?, files: committer.file_count(directory),
-                      branch: committer.branch(directory), directory: label)
+        def summarize
+          action = :create if target.missing
+          action ||= target.occupant ? :overwrite : :push
+          Summary.new(destination: target.display, action:, files: committer.file_count(directory),
+                      branch: target.occupant&.branch || committer.branch(directory), directory: label)
         end
 
-        # Says what was committed and where it goes. Running generate was the
-        # consent, so nothing is asked.
+        # Says what was committed and where it goes.
         #
         # @param summary [Summary]
         # @return [void]
         def describe(summary)
-          reporter.ok("committed the profile in #{label}")
+          reporter.ok("committed the profile in #{label}") if standing.free?
           summary.lines.each { reporter.note(it) }
         end
 
-        # @param slug [String, nil]
         # @return [void]
-        # @raise [ConfigError]
-        def publish(slug)
-          result = plan.github? ? github_cli.create(slug, directory) : pusher.push(directory, plan.remote)
+        # @raise [ConfigError] saying how far it got, and the command that finishes it
+        def publish
+          to_create = target.missing
+          result = deliver
           return if result.success?
 
-          exists = repository_exists?(slug)
-          raise ConfigError, "publishing failed: #{result.detail}\n" \
-                             "the profile is committed in #{label} and nothing else changed here. " \
-                             "#{"#{slug} exists, so retry by pushing to it, not by creating it. " if exists}" \
-                             "To retry: #{recovery.command(slug, repository_exists: exists)}"
+          @target = target.created if target.missing && exists_now?
+          raise ConfigError, [
+            "publishing failed: #{result.detail}",
+            (Account.new(github_cli:, env:).advice(target.slug) if target.missing),
+            ("#{target.slug} exists on GitHub now, and your profile is not in it yet" if to_create && !target.missing),
+            "the profile is committed in #{label} and nothing else changed here. To retry: #{recovery.command}",
+            recovery.over_https&.then { "without an ssh key on GitHub, push over https: #{it}" }
+          ].compact.join("\n")
         end
 
-        # @param slug [String, nil]
-        # @return [Boolean] whether the GitHub repository exists now; false when that cannot be told
-        def repository_exists?(slug)
-          plan.github? && github_cli.exists?(slug)
+        # Creates the repository when it is missing, and pushes.
+        #
+        # @return [Result] of the step that failed, or of the push
+        def deliver
+          if target.missing
+            creation = github_cli.create(target.slug)
+            return creation unless creation.success?
+
+            @target = target.created
+          end
+          pusher.push(directory, target.remote, occupant: target.occupant)
+        end
+
+        # @return [Boolean] whether the repository is there after a failure to create it; false when that cannot be told
+        def exists_now?
+          !github_cli.visibility(target.slug).nil?
         rescue ConfigError
           false
         end
 
-        # @param slug [String, nil]
         # @return [void]
-        def announce(slug)
-          where = slug || plan.remote.display
-          reporter.ok("published the profile to #{where}#{" (private)" if plan.github?}")
-          reporter.note("on another machine: #{checkout_step(slug)}")
+        def announce
+          reporter.ok("published the profile to #{target.display}#{" (private)" if target.private}")
+          reporter.note("on another machine: `dota local clone #{target.display}`")
           reporter.say
-          reporter.note("next: `#{next_step}`, to choose what the profile installs")
+          reporter.note("next: #{next_step}")
         end
 
-        # @return [String] the command that writes the profile's configuration
+        # @return [String] the command that comes next, and what for
         def next_step
           flag = paths.default_profile? ? "" : " --profile #{directory.shellescape}"
-          "dota configure#{flag}"
-        end
+          return "`dota install#{flag}`" if File.exist?(paths.config_file)
 
-        # @param slug [String, nil]
-        # @return [String] how another machine fetches this profile
-        def checkout_step(slug)
-          address = plan.github? ? github_cli.url(slug) : plan.remote.display
-          "`dota local clone #{address || "URL"}`#{" (URL: see `gh repo view #{slug}`)" unless address}"
+          "`dota configure#{flag}`, to choose what the profile installs"
         end
       end
     end
