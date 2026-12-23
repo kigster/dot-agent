@@ -15,4 +15,10 @@ RSpec.describe Dot::Agent::Publish::Result do
 
     its(:detail) { is_expected.to eq("fatal: could not read from https://***@git.example.com/x") }
   end
+
+  describe "when what it said is no UTF-8" do
+    let(:err) { "fatal: \xFF\n" }
+
+    its(:detail) { is_expected.to eq("fatal: ?") }
+  end
 end
