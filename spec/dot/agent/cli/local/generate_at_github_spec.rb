@@ -40,7 +40,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#at_github", type: :aruba do
       it("creates it, private, and nothing more") { expect(creations).to eq([creation]) }
       it { expect(stderr).to include("private GitHub repository #{typed}, created by dota") }
       it { expect(stderr).to include("published the profile to #{typed} (private)", "`dota local clone #{typed}`") }
-      it("keeps the address as it was typed") { expect(git_output(profile, "config", "remote.origin.url").strip).to eq(typed) }
+      it("keeps the address as it was typed") { expect(HermeticGit.git(profile, "config", "remote.origin.url").strip).to eq(typed) }
       it { expect(remote_subjects).to eq("Start my dot-agent profile\n") }
     end
   end
@@ -86,7 +86,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#at_github", type: :aruba do
           let(:arguments) { "#{typed} -y" }
 
           it { is_expected.to have_exit_status(0) }
-          it("clones it") { expect(git_output(profile, "log", "--format=%s")).to eq("Something else\n") }
+          it("clones it") { expect(HermeticGit.git(profile, "log", "--format=%s")).to eq("Something else\n") }
           it("pushes nothing") { expect(remote_subjects).to eq("Something else\n") }
           it { expect(stderr).to include(configuration.empty? ? "Next: `dota configure`" : "`dota install`") }
         end
@@ -102,7 +102,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#at_github", type: :aruba do
         it_behaves_like "a refusal", 78, "alan-turing/my-dot-agent-config is #{kind.upcase}, and a profile is private",
                         "gh repo edit alan-turing/my-dot-agent-config --visibility private --accept-visibility-change-consequences"
 
-        it { expect(git_output(remote_repository, "for-each-ref")).to eq("") }
+        it { expect(HermeticGit.git(remote_repository, "for-each-ref")).to eq("") }
       end
     end
   end

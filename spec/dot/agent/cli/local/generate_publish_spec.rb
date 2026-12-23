@@ -50,7 +50,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
     it { expect(git_output(profile, "ls-files")).not_to include("config/configuration.yml") }
     it { expect(git_output(profile, "ls-files")).not_to include("configuration.schema.json") }
     it { expect(git_output(profile, "status", "--porcelain")).to eq("") }
-    it { expect(git_output(profile, "config", "remote.origin.url").strip).to eq("git@github.com:alan-turing/my-dot-agent-config.git") }
+    it { expect(HermeticGit.git(profile, "config", "remote.origin.url").strip).to eq("git@github.com:alan-turing/my-dot-agent-config.git") }
   end
 
   describe "with owner/name" do

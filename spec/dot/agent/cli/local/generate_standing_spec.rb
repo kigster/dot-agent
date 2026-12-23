@@ -50,7 +50,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#standing", type: :aruba do
         it { expect(creations).to contain_exactly(match(%r{\Arepo create alan-turing/my-dot-agent-config --private\z}i)) }
         it { expect(stderr).to include("~/.config/dot-agent/profile is a profile already, so it is published as it is") }
         it("publishes what is there and adds no commit") { expect(remote_subjects).to eq("My own work\n") }
-        it("keeps the origin it had") { expect(git_output(profile, "config", "remote.origin.url").strip).to(wired ? eq(wired) : start_with("git@github.com:")) }
+        it("keeps the origin it had") { expect(HermeticGit.git(profile, "config", "remote.origin.url").strip).to(wired ? eq(wired) : start_with("git@github.com:")) }
       end
     end
   end
@@ -87,7 +87,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#standing", type: :aruba do
 
     it { is_expected.to have_exit_status(78) }
     it { expect(stderr).to include("holds a profile too", "Nothing was changed") }
-    it { expect(git_output(profile, "log", "--format=%s")).to eq("My own work\n") }
+    it { expect(HermeticGit.git(profile, "log", "--format=%s")).to eq("My own work\n") }
   end
 
   describe "with a repository that is no profile" do
@@ -98,7 +98,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#standing", type: :aruba do
     it { is_expected.to have_exit_status(78) }
     it { expect(stderr).to include("already exists; generate never writes over it") }
     it("asks GitHub nothing") { expect(FakeGh.calls(state)).to be_empty }
-    it { expect(git_output(profile, "log", "--format=%s")).to eq("My own work\n") }
+    it { expect(HermeticGit.git(profile, "log", "--format=%s")).to eq("My own work\n") }
   end
 
   describe "with a profile, as a dry run" do
