@@ -109,6 +109,8 @@ RSpec.describe Dot::Agent::Concept::Page do
     it("are capitals, by style alone") { expect(rule).to include("text-transform: uppercase;") }
     it("are yellow on a dark band of their own") { expect(colors).to eq(["#1d3136", "#ffd91a"]) }
     it("meet WCAG AA") { expect(contrast(*colors)).to be >= 4.5 }
+
+    it("go to paper on the page of their chart") { is_expected.to match(/^@media print {\n(?:(?!^}).*\n)*?  section { break-inside: avoid; }$/) }
   end
 
   describe "the kinds of boxes" do
