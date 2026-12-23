@@ -26,7 +26,7 @@ module Integration
     STEPS = %w[
       generate configure install reinstall invalid_configuration commit push
       clone pull refresh edited_skill catch_up recorded_commits
-      pull_past_manifest gather purge concept hooks remove
+      pull_past_manifest dropped_commit gather purge concept hooks remove
     ].freeze
 
     # Called by a file in `integration/steps`.
