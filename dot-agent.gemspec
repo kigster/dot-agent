@@ -17,12 +17,15 @@ Gem::Specification.new do |spec|
     ~/.agents/AGENTS.md. It also ships pr-review-labels, a helper that sets
     review-verdict labels on a GitHub pull request.
   DESCRIPTION
-  spec.homepage = "https://github.com/kigster/dot-agent"
+  spec.homepage = "https://dota.gent"
+
+  spec.metadata["homepage_uri"] = spec.homepage
+  spec.metadata["source_code_uri"] = "https://github.com/kigster/dot-agent"
+
   spec.license = "MIT"
   spec.required_ruby_version = ">= 4.0"
 
   spec.metadata["allowed_push_host"] = "https://rubygems.org"
-  spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["bug_tracker_uri"] = "https://github.com/kigster/dot-agent/issues"
   spec.metadata["changelog_uri"] = "https://github.com/kigster/dot-agent/blob/main/CHANGELOG.md"
   spec.metadata["rubygems_mfa_required"] = "true"
