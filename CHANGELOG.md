@@ -1,5 +1,9 @@
 # Changelog
 
+## [v1.1.1](https://github.com/kigster/dot-agent/tree/v1.1.1) (2026-12-23)
+
+[Full Changelog](https://github.com/kigster/dot-agent/compare/v1.1.0...v1.1.1)
+
 ## [v1.1.0](https://github.com/kigster/dot-agent/tree/v1.1.0) (2026-12-23)
 
 [Full Changelog](https://github.com/kigster/dot-agent/compare/v0.0.1...v1.1.0)
