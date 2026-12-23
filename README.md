@@ -249,7 +249,7 @@ dota configure                        # at a terminal: ask which configuration t
 dota configure --flow ruby            # start from that one; see the table below
 dota configure --flow manual          # one question per block of the complete configuration, then the agents you use
 dota configure -y                     # take the complete configuration as it is, then open it in your editor
-dota configure --flow curated         # every block kept as shipped, no questions
+dota configure --flow curated         # every block kept as shipped; asks only for your agents
 dota configure --flow minimal         # every block dropped; add what you want later
 dota configure --answers answers.yml  # answers from a file, or a whole configuration to use as it is
 dota configure -n                     # ask and check, then print the configuration; write nothing
