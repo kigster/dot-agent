@@ -481,7 +481,7 @@ Every file it copies and every link it makes is recorded in `~/.agents/.dot-agen
 `install` and `refresh` also write `config/file-manifest.csv` in the profile: each file's path, SHA-256 and source, the same list for every machine. Commit it with the profile; `install` offers to. It blocks nothing, since the configuration alone decides what is installed. It tells you two things:
 
 - A skill or plugin that is not in it gets a bold yellow warning, is installed, and is added. That is how something new upstream comes to your notice.
-- An installed skill that is not what it lists is named at the end of `install`: this machine differs from the others, or you edited it here. `install` also says how many are behind the recorded commits (see below), and how many updates of command sources and of the gem's own skills are waiting for `dota refresh`.
+- An installed skill that is not what it lists is named at the end of `install`: this machine differs from the others, or you edited it here. `install` also names those not at the recorded commits (see below), and how many updates of command sources and of the gem's own skills are waiting for `dota refresh`.
 
 Machines may differ, in the version of the gem for one. So each changes only the rows of what it installed or updated in that run. Files the profile's git ignores are not listed.
 

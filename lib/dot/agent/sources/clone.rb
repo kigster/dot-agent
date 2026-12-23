@@ -37,7 +37,12 @@ module Dot
         def current_address?
           return true unless checkout.repo? && own?
 
-          [ADDRESS, "remote.origin.url"].filter_map { read("config", "--local", "--get", it) }.first == checkout.source.repo
+          wanted = checkout.source.repo
+          kept = read("config", "--local", "--get", ADDRESS)
+          return kept == wanted if kept
+
+          origin = read("config", "--local", "--get", "remote.origin.url").to_s
+          origin == wanted || made_absolute?(origin, wanted)
         end
 
         # @param commit [String, nil] the recorded one; nil keeps the clone where it is, a new one at the newest
@@ -92,6 +97,15 @@ module Dot
           here("update-ref", NEWEST, "HEAD")
           true
         end
+
+        # A clone made before {ADDRESS} has only what git wrote for a relative
+        # path: the directory it ran in, a slash, and the path as given. Asks
+        # no network, and holds wherever dota runs now.
+        #
+        # @param origin [String] `remote.origin.url`
+        # @param wanted [String] the address in the configuration
+        # @return [Boolean] whether git made that address absolute
+        def made_absolute?(origin, wanted) = !wanted.start_with?("/") && origin.start_with?("/") && origin.end_with?("/#{wanted}")
 
         # @param wanted [String]
         # @return [Boolean] whether the clone is at that commit now

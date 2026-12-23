@@ -35,6 +35,10 @@ module Dot
         # @return [String, nil] the commit it is to be at; nil when none is recorded for its address
         def of(source) = row(source)&.commit
 
+        # The new row takes the place of the source's others, which {#save}
+        # would drop all the same: after a row of the last second it can have
+        # it is only as late, and must not lose on its commit.
+        #
         # @param source [Source]
         # @param commit [String]
         # @return [void]
@@ -42,6 +46,7 @@ module Dot
           previous = row(source)
           return if previous&.commit == commit
 
+          rows.reject! { it.for?(source) }
           rows << Row.after(previous, source: source.name, repo: Agent::Checkout.mask(source.repo), commit:)
         end
 

@@ -8,8 +8,8 @@ Integration::Journey.step "the second machine catches up with a refresh of the f
   laptop.dota("local", "pull")
   output = laptop.dota("install")
   expect "install leaves a skill of another repository as it is", laptop.read(".agents/skills/bombe/SKILL.md") == first
-  expect("and says that it is behind, and what brings it up to date",
-         output.include?("1 installed skill or plugin is behind the recorded commits: `dota install --overwrite` installs those"))
+  expect("and names what is not at the recorded commit, and what brings it there",
+         output.include?("installed, and not at the recorded commits: skills/bombe. `dota install --overwrite` installs those"))
 
   laptop.dota("install", "--overwrite")
   expect "install --overwrite gives both machines the same skills", laptop.snapshot(".agents/skills") == desk.snapshot(".agents/skills")

@@ -499,9 +499,9 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
 
     it("installs what the configuration says on the second") { expect([skills_in(second), installed("tidy", root: second)]).to eq([%w[mine tidy], "second"]) }
 
-    it "tells the first that it is behind, and leaves the manifest alone", :aggregate_failures do
+    it "names on the first what is not at the recorded commit, and leaves the manifest alone", :aggregate_failures do
       expect { dota("install") }.not_to(change { File.read(manifest) })
-      expect(last_command_started.stderr).to include("1 installed skill or plugin is behind the recorded commits")
+      expect(last_command_started.stderr).to include("installed, and not at the recorded commits: skills/tidy.")
     end
 
     it "is over once the first refreshes", :aggregate_failures do
