@@ -125,7 +125,7 @@ module Dot
       # @raise [ConfigError] when there is no valid profile
       def list
         work = resolved
-        Listing.new(reporter:, runner:, staging: work.staging, behind: Behind.new(paths: work, manifest:))
+        Listing.new(reporter:, runner:, staging: work.staging, divergent: Divergent.new(paths: work, manifest:))
                .render(file.load.sources, manifest, commits: Commits.load(work.profile), config_label: file.label)
       end
 

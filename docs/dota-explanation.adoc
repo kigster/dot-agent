@@ -116,7 +116,7 @@ dota install
 
 When another machine reset `origin` to an older commit and force-pushed it, `dota local pull` and `dota local push` stop, and name the commits `origin` dropped. They print the git command that drops them here too, and the one that publishes them again.
 
-If machine #1 ran `dota refresh` and pushed the profile, run `dota local pull` and then `dota install --overwrite` on machine #2 to get the same versions. A plain `dota install` leaves the older skills in place and says how many are behind.
+If machine #1 ran `dota refresh` and pushed the profile, run `dota local pull` and then `dota install --overwrite` on machine #2 to get the same versions. A plain `dota install` leaves the older skills in place and names those not at the recorded commits.
 
 == The skills you already have
 

@@ -10,9 +10,9 @@ module Dot
         # @param reporter [Reporter] for colour
         # @param runner [Runner] asks git which commit a clone is on
         # @param staging [String] the staging directory
-        # @param behind [Behind]
-        def initialize(reporter:, runner:, staging:, behind:)
-          @behind = behind
+        # @param divergent [Divergent]
+        def initialize(reporter:, runner:, staging:, divergent:)
+          @divergent = divergent
           @reporter = reporter
           @runner = runner
           @staging = staging
@@ -44,8 +44,8 @@ module Dot
         # @return [String]
         attr_reader :staging
 
-        # @return [Behind]
-        attr_reader :behind
+        # @return [Divergent]
+        attr_reader :divergent
 
         # @return [Commits]
         attr_reader :commits
@@ -95,8 +95,8 @@ module Dot
           return "recorded #{recorded[0, 8]}: run `dota install#{" --overwrite" if commit}`" if recorded && recorded != commit
           return unless commit
 
-          count = behind.count(source)
-          return "#{count} installed #{count == 1 ? "item" : "items"} behind it: run `dota install --overwrite`" if count.positive?
+          keys = divergent.keys(source)
+          return "#{keys.join(", ")} not at the recorded commit: run `dota install --overwrite`" if keys.any?
 
           waiting = clone.waiting
           "#{waiting} newer #{waiting == 1 ? "commit" : "commits"} at the last fetch: run `dota refresh`" if waiting.positive?
