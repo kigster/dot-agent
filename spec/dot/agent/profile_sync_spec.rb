@@ -225,6 +225,61 @@ RSpec.describe Dot::Agent::ProfileSync do
     it { expect(err.string).not_to include("committed") }
   end
 
+  # Two commits pushed from here, then origin moved back by one from another
+  # machine, the way a commit is taken out again.
+  describe "when origin dropped a commit this profile still has" do
+    let(:edited) { false }
+    let(:other) { File.join(root, "other-machine") }
+
+    before do
+      File.write(File.join(profile, "config", "secret.md"), "s3cret\n")
+      HermeticGit.commit_all(profile, "Add a secret")
+      HermeticGit.git(profile, "push", "--quiet", "origin", "HEAD")
+      HermeticGit.git(root, "clone", "--quiet", "--branch", "main", bare, other)
+      HermeticGit.git(other, "reset", "--quiet", "--hard", "HEAD~1")
+      HermeticGit.git(other, "push", "--quiet", "--force", "origin", "HEAD")
+    end
+
+    describe "and a pull has seen that" do
+      let(:prompt) { instance_double(TTY::Prompt, yes?: true) }
+
+      before do
+        HermeticGit.git(profile, "fetch", "--quiet", "origin")
+        sync
+      end
+
+      it("asks nothing") { expect(prompt).not_to have_received(:yes?) }
+      it { expect(log_of(bare)).to eq("Start my dot-agent profile\n") }
+      it { expect(err.string).to include("origin dropped a commit that your profile still has", "Add a secret", "so your profile was not pushed") }
+    end
+
+    describe "and a pull has seen that, with changes to commit" do
+      let(:prompt) { instance_double(TTY::Prompt, yes?: true) }
+
+      before do
+        HermeticGit.git(profile, "fetch", "--quiet", "origin")
+        File.write(File.join(profile, "config", "configuration.yml"), "agents: []\n")
+        sync
+      end
+
+      it("offers the commit alone") { expect(prompt).to have_received(:yes?).with("Commit your profile as \"Update my dot-agent profile\"?", default: true) }
+      it { expect(log_of(profile)).to start_with("Update my dot-agent profile\nAdd a secret\n") }
+      it { expect(log_of(bare)).to eq("Start my dot-agent profile\n") }
+    end
+
+    describe "and nothing here knows yet, with -y and changes to commit" do
+      let(:yes) { true }
+
+      before { File.write(File.join(profile, "config", "configuration.yml"), "agents: []\n") }
+
+      it "refuses to push, after the commit", :aggregate_failures do
+        expect { sync }.to raise_error(Dot::Agent::ConfigError, /your files are installed, but nothing was pushed, because origin dropped a commit/)
+        expect(log_of(bare)).to eq("Start my dot-agent profile\n")
+        expect(log_of(profile)).to start_with("Update my dot-agent profile\n")
+      end
+    end
+  end
+
   describe "when the push fails" do
     let(:yes) { true }
 

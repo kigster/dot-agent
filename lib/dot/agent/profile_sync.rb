@@ -7,7 +7,8 @@ module Dot
     # commits `origin` does not, it offers to commit them
     # (`Update my dot-agent profile`) and push. At a terminal it asks; `-y`
     # accepts; a dry run, or a run with nobody at a terminal, prints the
-    # commands and runs none.
+    # commands and runs none. It never offers to push commits `origin`
+    # dropped.
     class ProfileSync
       # @return [Integer] how many changed paths are listed before the question; the rest are counted
       SHOWN = 20
@@ -47,6 +48,9 @@ module Dot
         reporter.say
         reporter.note("your profile #{changes.any? ? "has changes that are not committed" : "has commits that are not pushed"}")
         show(changes)
+        steps -= [:push] if steps.include?(:push) && dropped?
+        return if steps.empty?
+
         reporter.note("origin is #{git.destination}") if steps.include?(:push)
         return refuse(steps) if suspicious?(steps)
         return print_commands(steps) if dry_run || !(yes || prompt)
@@ -103,6 +107,23 @@ module Dot
       # @raise [ConfigError] when git cannot tell
       def suspicious?(steps)
         [(suspects.in_changes?(git, *only) if steps.include?(:commit)), (suspects.in_unpushed?(git) if steps.include?(:push))].any?
+      rescue ConfigError => e
+        raise ConfigError, "#{finished}, but #{e.message}"
+      end
+
+      # What origin dropped stays off it unless a person sends it by hand,
+      # and `-y` was not said about that either. Judged from what git saw of
+      # origin last, without asking it; the push asks again.
+      #
+      # @return [Boolean] whether a push would send origin commits it dropped; each is named
+      # @raise [ConfigError] when git cannot tell
+      def dropped?
+        git.refuse_republishing!(git.tracked)
+        false
+      rescue ProfileGit::Dropped => e
+        reporter.warn(e.message)
+        reporter.warn("so your profile was not pushed, and `-y` does not change that")
+        true
       rescue ConfigError => e
         raise ConfigError, "#{finished}, but #{e.message}"
       end

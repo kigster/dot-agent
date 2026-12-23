@@ -16,7 +16,10 @@ module Dot
 
           reunion.sweep
           before = git.head
-          target = target(git.fetch_branch, files)
+          theirs = git.fetch_branch
+          target = target(theirs, files)
+          # Up to date, or a merge the next push would share: neither may keep what origin dropped.
+          git.refuse_republishing!(theirs)
           return reporter.ok("your profile is up to date with origin") if target.commit == before || git.ancestor?(target.commit, before)
 
           both = reunion.move(target.commit, files, retry_with: files.empty? && target.merged.empty? ? git.command(:pull) : plain("local pull"))
@@ -68,14 +71,19 @@ module Dot
           reporter.note("next: #{dota("install")}#{", and #{dota("local push")} to share the merge" if merged.any?}")
         end
 
+        # Says what a pull would do, from what git saw of origin last.
+        #
         # @param files [Array<String>]
         # @return [void]
         def preview(files)
           reporter.note("dry run: would run `#{git.command(:pull)}`")
           reporter.note("dry run: would keep the rows of both sides in #{files.join(", ")}") if files.any?
+          git.refuse_republishing!(git.tracked)
           return unless git.unpushed? && git.upstream
 
           reporter.note("dry run: would merge your commits with origin's when both have new ones") if reunion.committed(git.upstream)
+        rescue ProfileGit::Dropped => e
+          reporter.note("dry run: would stop: #{e.message}")
         rescue Foreign => e
           reporter.note("dry run: would stop if origin has new commits too, since yours change #{e.message}")
         end
