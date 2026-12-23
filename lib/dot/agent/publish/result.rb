@@ -17,8 +17,8 @@ module Dot
 
         # @return [String] what the command said, credentials masked: STDERR, else STDOUT
         def detail
-          text = err.strip.empty? ? out.strip : err.strip
-          Checkout.redact(text)
+          said = Checkout.redact(err).strip
+          said.empty? ? Checkout.redact(out).strip : said
         end
       end
     end
