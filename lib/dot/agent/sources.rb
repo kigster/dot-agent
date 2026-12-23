@@ -257,12 +257,16 @@ module Dot
       # @return [Paths]
       def resolved = paths.with(**%i[work resources profile].to_h { [it, SafePath.real(paths.public_send(it))] })
 
-      # What to do about an empty block. Only a manual selection asks about
-      # the executables one by one.
+      # What to do about an empty block. Minimal lists no agent without asking,
+      # and Claude Code, Codex and Gemini Neon name their own. Only a manual
+      # selection asks about the executables one by one.
       #
       # @return [Hash{String => Array(String, String)}] kind => what it lists, and the command that asks about them
-      ASKING = { "agents" => ["coding agents", "`dota configure` asks which ones you use"],
-                 "executables" => ["executables", "`dota configure --flow manual` asks about each one"] }.freeze
+      ASKING = {
+        "agents" => ["coding agents",
+                     "`dota configure` asks which ones you use, unless you start from Minimal, Claude Code, Codex or Gemini Neon"],
+        "executables" => ["executables", "`dota configure --flow manual` asks about each one dot-agent ships"]
+      }.freeze
       private_constant :ASKING
 
       # Says that there is nothing to report, install or update, and what to do.
@@ -274,7 +278,7 @@ module Dot
         what, command = ASKING.fetch(kind)
         reporter.say
         reporter.note(configuration.block?(kind) ? "no #{what} are listed yet in #{file.label}" : "#{file.label} has no #{kind}: block")
-        reporter.note("#{command}, and `dota configure --edit` opens the file")
+        reporter.note("#{command}; `dota configure --edit` opens the file")
       end
 
       # @param kind [String]

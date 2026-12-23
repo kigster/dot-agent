@@ -53,8 +53,10 @@ RSpec.describe Dot::Agent::CLI::Tools, type: :aruba do
   end
 
   # What the shipped configuration holds before anybody chooses, then a file without the block.
-  { "agents" => ["no coding agents are listed yet in", "`dota configure` asks which ones you use"],
-    "executables" => ["no executables are listed yet in", "`dota configure --flow manual` asks about each one"] }.each do |kind, (empty, step)|
+  { "agents" => ["no coding agents are listed yet in",
+                 "`dota configure` asks which ones you use, unless you start from Minimal, Claude Code, Codex or Gemini Neon"],
+    "executables" => ["no executables are listed yet in",
+                      "`dota configure --flow manual` asks about each one dot-agent ships"] }.each do |kind, (empty, step)|
     ["list", "install", "update", "install fake-agent"].each do |verb|
       describe "#{kind} #{verb}, with nothing listed" do
         let(:arguments) { "#{kind} #{verb}" }
@@ -62,7 +64,7 @@ RSpec.describe Dot::Agent::CLI::Tools, type: :aruba do
         let(:said) { command.stdout + command.stderr }
 
         it { is_expected.to have_exit_status(0) }
-        it { expect(said).to include("#{empty} ~/.config/dot-agent/profile/config/configuration.yml", step, "`dota configure --edit` opens the file") }
+        it { expect(said).to include("#{empty} ~/.config/dot-agent/profile/config/configuration.yml", "#{step}; `dota configure --edit` opens the file") }
         it { expect(said).not_to include("block") }
 
         context "without the block" do
