@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../configuration.schema.json
+#
+# C++: the language of C++20, 23 and 26, compiler hardening and sanitizers, and
+# the C++ Core Guidelines. It names no coding agent, so `dota configure` asks
+# which ones you use.
+
+agents: []
+
+executables: []
+
+sources:
+  # A justfile with the same recipes in every repository.
+  - name: bundled
+    type: skills
+    bundled: true
+    include_skills: /\Aproject-justfile\z/
+
+  # Concepts, ranges, std::expected and std::span in place of what they
+  # replace, hardening flags and sanitizers, from Trail of Bits (CC BY-SA 4.0).
+  # https://github.com/trailofbits/skills
+  - name: trailofbits
+    type: skills
+    repo: https://github.com/trailofbits/skills
+    path: plugins/modern-cpp/skills
+
+  # The ISO C++ Core Guidelines, condensed: ownership, lifetimes, interfaces,
+  # errors and concurrency, from SpecterOps (Apache-2.0).
+  # https://github.com/SpecterOps/skills
+  - name: specterops
+    type: skills
+    repo: https://github.com/SpecterOps/skills
+    path: plugins/code-review-and-qa/skills
+    include_skills: /\Acpp-core-guidelines\z/
+
+  # CPU, memory and GPU profiles of compiled programs on a Mac, recorded with
+  # Xcode's xctrace and summed up by the skill's scripts. A third party's
+  # repository (MIT). It needs Xcode and Python 3, and asks for your password
+  # to profile a process that is not yours. Remove the `# ` to install it.
+  # https://github.com/Kr1sso/xtrace-skill
+  # - name: instruments
+  #   type: skills
+  #   repo: https://github.com/Kr1sso/xtrace-skill
+
+  # Skills you check into the profile itself.
+  - name: private-skills
+    type: skills
+    local: src/skills

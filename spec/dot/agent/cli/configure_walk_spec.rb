@@ -37,7 +37,7 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
 
   describe "with nobody at a terminal and nothing to go on" do
     it { is_expected.to have_exit_status(64) }
-    it { expect(command.stderr).to include("-y", "--flow ruby, python, javascript, claude-code, codex, gemini-neon, minimal or curated", "--answers FILE") }
+    it { expect(command.stderr).to include("-y", "--flow ruby, python, javascript, rust, go, cpp, claude-code, codex, gemini-neon, minimal or curated", "--answers FILE") }
     it("suggests no flow that would ask") { expect(command.stderr).not_to include("manual") }
     it { expect(File).not_to exist(config_file) }
   end

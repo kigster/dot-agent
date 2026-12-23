@@ -39,7 +39,7 @@ RSpec.describe Dot::Agent::Configure do
   end
 
   describe ".flows" do
-    it { expect(described_class.flows).to eq(%w[ruby python javascript claude-code codex gemini-neon minimal curated manual]) }
+    it { expect(described_class.flows).to eq(%w[ruby python javascript rust go cpp claude-code codex gemini-neon minimal curated manual]) }
   end
 
   describe "the editor that runs" do

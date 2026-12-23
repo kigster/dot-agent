@@ -264,6 +264,9 @@ dota configure --edit --with vscode   # skip the questions: edit the configurati
 | `ruby`        | Ruby            | The gem's Ruby skills, and one for Active Record                                                  |
 | `python`      | Python          | `uv`, the gem's Python skill, and skills for uv, ruff, ty (Astral) and Pydantic                   |
 | `javascript`  | JS/TS           | Skills for React and interface review (Vercel), and browser tests (Anthropic)                     |
+| `rust`        | Rust            | `rustup`, and skills for idiomatic Rust and for avoiding unsafe code (Google)                     |
+| `go`          | Go              | Skills for current Go, concurrency, and debugging with pprof                                      |
+| `cpp`         | C++             | Skills for C++20 to 26 (Trail of Bits) and the C++ Core Guidelines                                |
 | `claude-code` | Claude Code     | Claude Code, `agent-lock`, and skills for sub-agents, reviews, and writing skills and MCP servers |
 | `codex`       | Codex           | Codex CLI, and skills for pull requests, Markdown and OpenAI's Agents SDK                         |
 | `gemini-neon` | Gemini Neon     | Google's Antigravity CLI (`agy`), and a skill for the Gemini API                                  |
@@ -271,7 +274,7 @@ dota configure --edit --with vscode   # skip the questions: edit the configurati
 | `curated`     | Complete        | Everything in [`configuration.example.yml`](resources/configuration.example.yml)                  |
 | `manual`      | Select manually | What you choose from the complete one, block by block                                             |
 
-The first six are the files in [`resources/configurations`](resources/configurations), and each also installs the skills you keep in the profile's `src/skills`. Ruby, Python, JS/TS and Complete name no coding agent, so at a terminal `configure` asks which ones you use; without one, or with `--flow NAME -y`, it keeps the ones you chose last time and says so. `-y` alone takes Complete exactly as it ships. No configuration needs a credential to install.
+The first nine are the files in [`resources/configurations`](resources/configurations), and each also installs the skills you keep in the profile's `src/skills`. Ruby, Python, JS/TS, Rust, Go, C++ and Complete name no coding agent, so at a terminal `configure` asks which ones you use; without one, or with `--flow NAME -y`, it keeps the ones you chose last time and says so. `-y` alone takes Complete exactly as it ships. No configuration needs a credential to install.
 
 A configuration cannot choose an agent's model. `agy` starts on Gemini Neon when your plan includes it (Free and Plus do not); `/model` inside `agy` changes it. `agy` reads the skills in `~/.agents/skills`, and your instructions through `~/.gemini/AGENTS.md`, which `install` links. It cuts off a rule file after 24,000 bytes.
 
@@ -292,7 +295,7 @@ At a terminal, `configure` ends by offering to open your context files in the ed
 - If your editor returns at once anyway, the files stay where they are for it to open, and `configure` prints the command that commits them later.
 - If the editor cannot be found or fails, your configuration and the files you saved stay, and `configure` tells you.
 
-An answers file names a choice (`keep`, `unfilter` or `drop`; `true` and `false` mean keep and drop) for any block, and the agents. Whatever it leaves out is asked, or taken from the flow. With one of the first six configurations it may name only the agents:
+An answers file names a choice (`keep`, `unfilter` or `drop`; `true` and `false` mean keep and drop) for any block, and the agents. Whatever it leaves out is asked, or taken from the flow. With one of the first nine configurations it may name only the agents:
 
 ```yaml
 flow: manual

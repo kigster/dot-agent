@@ -11,7 +11,7 @@ module Dot
       # executables are not asked about, only the agents may be replaced.
       class Starting
         # @return [Array<String>] the configurations, in the order they are offered
-        NAMES = %w[ruby python javascript claude-code codex gemini-neon].freeze
+        NAMES = %w[ruby python javascript rust go cpp claude-code codex gemini-neon].freeze
 
         # @param directory [String] where the files are
         # @param topics [Topics]

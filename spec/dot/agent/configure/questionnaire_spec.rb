@@ -50,7 +50,7 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
     describe "when the last run saved one" do
       let(:saved) { parsed("flow" => "codex") }
 
-      it { expect(prompt).to have_received(:select).with(anything, menu, default: 5, per_page: menu.size) }
+      it { expect(prompt).to have_received(:select).with(anything, menu, default: menu.values.index("codex") + 1, per_page: menu.size) }
     end
   end
 

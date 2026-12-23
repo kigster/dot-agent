@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../configuration.schema.json
+#
+# Go: current idioms and standard library, concurrency, and debugging with the
+# race detector and pprof. It names no coding agent, so `dota configure` asks
+# which ones you use.
+
+agents: []
+
+executables: []
+
+sources:
+  # A justfile with the same recipes in every repository, Go included.
+  - name: bundled
+    type: skills
+    bundled: true
+    include_skills: /\Aproject-justfile\z/
+
+  # Idiomatic Go up to 1.27, each feature with the version it needs: iterators,
+  # slog, errors, generics, synctest. From the author of Cobra and Viper
+  # (Apache-2.0). https://github.com/spf13/go-skills
+  - name: spf13
+    type: skills
+    repo: https://github.com/spf13/go-skills
+    include_skills: /\Ago\z/
+
+  # Goroutines and channels, and finding the cause of a race, a leak or a slow
+  # program. A third party's repository (MIT); the two skills name others from
+  # it, which you can add to the filter.
+  # https://github.com/samber/cc-skills-golang
+  - name: samber
+    type: skills
+    repo: https://github.com/samber/cc-skills-golang
+    path: skills
+    include_skills: /\Agolang-(concurrency|troubleshooting)\z/
+
+  # Skills you check into the profile itself.
+  - name: private-skills
+    type: skills
+    local: src/skills
