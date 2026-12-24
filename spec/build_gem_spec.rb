@@ -60,16 +60,18 @@ RSpec.describe BuildGem do
   # @return [Hash{String => Integer}]
   def checkout_modes = Dir.glob("**/*", base: checkout).to_h { [it, File.stat(File.join(checkout, it)).mode] }
 
-  it { expect(modes).to eq("exe/dota" => "755", "lib/deep/er.rb" => "644", "lib/run.sh" => "755") }
-  it("leaves the checkout alone") { expect { outcome }.not_to(change { checkout_modes }) }
-  it("prints the path alone on STDOUT") { expect(outcome.first).to eq("#{File.join(root, "pkg", "dot-agent-1.0.0.gem")}\n") }
-  it("says nothing of permissions, which are right") { expect(outcome[1]).not_to match(/world-readable|not executable/) }
+  # Each expectation reads the same build, which takes a second.
+  it "packages readable files, leaves the checkout alone, and prints the path alone on STDOUT", :aggregate_failures do
+    expect { outcome }.not_to(change { checkout_modes })
+    expect(modes).to eq("exe/dota" => "755", "lib/deep/er.rb" => "644", "lib/run.sh" => "755")
+    expect(outcome.first).to eq("#{File.join(root, "pkg", "dot-agent-1.0.0.gem")}\n")
+    expect(outcome[1]).not_to match(/world-readable|not executable/)
+  end
 
   describe "a gem RubyGems warns about" do
     let(:license) { "" }
 
-    it("shows the warning") { expect(outcome[1]).to match(/WARNING:.*licenses is empty/m) }
-    it { expect(outcome.last).to be_success }
+    it("shows the warning, and builds it") { expect(outcome).to match([anything, /WARNING:.*licenses is empty/m, be_success]) }
   end
 
   describe "a tracked file that is gone" do

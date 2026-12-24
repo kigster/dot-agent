@@ -22,6 +22,7 @@ group :test do
   gem "coverage-badge", ">= 0.1.1"
   gem "rspec"
   gem "rspec-its", ">= 2.0"
+  # Not in the gemspec: dota installs it by itself and works without it (Libgit::Loader).
   gem "rugged", ">= 1.9.8"
   gem "simplecov", ">= 1.3"
 end
