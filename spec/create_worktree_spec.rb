@@ -390,7 +390,7 @@ RSpec.describe "resources/bin/create-worktree" do
         git(main, "commit", "-qm", "diverge")
       end
 
-      it "prints the path", :aggregate_failures do
+      it "says so and prints the path", :aggregate_failures do
         expect(result.err).to match(/could not fast-forward main: (?!hint:).+/)
         expect(result.out).to eq("#{worktree}\n")
       end
@@ -399,7 +399,7 @@ RSpec.describe "resources/bin/create-worktree" do
     context "when the fetch fails" do
       before { git(main, "remote", "set-url", "origin", File.join(root, "gone.git")) }
 
-      it "prints the path", :aggregate_failures do
+      it "says the base may be stale and prints the path", :aggregate_failures do
         expect(result.err).to match(/could not fetch origin.*gone\.git.*may be stale/m)
         expect(result.out).to eq("#{worktree}\n")
       end

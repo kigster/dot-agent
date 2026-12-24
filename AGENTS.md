@@ -44,7 +44,7 @@ just install                      # dota install
 just refresh                      # dota refresh
 ```
 
-Test suite: 10 min 40 s, 5336 examples, 2026-12-23, local
+Test suite: 10 min 52 s, 5338 examples, 2026-12-23, local
 
 To try the CLI without touching your home directory, point `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR`, `HOME`, `CODEX_HOME`, `GROK_HOME`, `PI_CODING_AGENT_DIR` and `XDG_CONFIG_HOME` at scratch directories.
 

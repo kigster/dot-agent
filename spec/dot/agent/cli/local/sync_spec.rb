@@ -339,7 +339,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
         local("commit")
       end
 
-      it "exits 0", :aggregate_failures do
+      it "commits as that person", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(HermeticGit.git(profile, "log", "-1", "--format=%ae")).to eq("ada.lovelace@example.com\n")
       end
