@@ -63,10 +63,10 @@ module Dot
       # @return [String, nil] the short name of the branch that is checked out; nil on a detached HEAD
       def branch(&git)
         ask(git) do |repository|
-          next if repository.head_detached?
-
           file = File.join(repository.path, "HEAD")
+          # As old gits made it. libgit2 takes it for a detached one.
           raise Unsure if File.symlink?(file)
+          next if repository.head_detached?
 
           text = File.read(file)
           text[/\Aref: #{BRANCHES}(.+)\n?\z/o, 1] || raise(Unsure)

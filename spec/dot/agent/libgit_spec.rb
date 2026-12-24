@@ -80,6 +80,11 @@ RSpec.describe Dot::Agent::Libgit do
       HermeticGit.commit_all(directory, "main")
       HermeticGit.run(directory, "merge", "side")
     },
+    "with a HEAD that is a link, as old gits made it" => lambda {
+      head = File.join(directory, ".git/HEAD")
+      File.delete(head)
+      File.symlink("refs/heads/main", head)
+    },
     "with packed references" => lambda {
       git("tag", "light")
       git("pack-refs", "--all")
