@@ -46,7 +46,10 @@ RSpec.describe Dot::Agent::Libgit do
   end
 
   # @return [Array(Hash, Hash)] rugged's answers and git's
+  # @raise [RuntimeError] when rugged does not answer, and git would be compared with itself
   def both
+    described_class.available = nil
+    described_class.new(directory).head { raise "rugged did not answer" }
     [true, false].map do |available|
       described_class.available = available
       answers
@@ -100,6 +103,30 @@ RSpec.describe Dot::Agent::Libgit do
   it "has git answer when the repository cannot be read" do
     described_class.available = true
     expect(described_class.new(File.join(root, "nowhere")).head { "from git" }).to eq("from git")
+  end
+
+  # Git reports a commit that is gone, so it has to be asked.
+  it "has git answer when the commit checked out is missing", :aggregate_failures do
+    head = git("rev-parse", "HEAD")
+    FileUtils.rm_rf(File.join(directory, ".git/objects", head[0, 2], head[2..]))
+    expect(described_class.new(directory).head { "from git" }).to eq("from git")
+  end
+
+  it "has git answer when a branch follows two others" do
+    git("config", "--add", "branch.main.merge", "refs/heads/other")
+    expect(described_class.new(directory).upstream { "from git" }).to eq("from git")
+  end
+
+  describe "when Ctrl-C ends the installation" do
+    let(:loader) { instance_double(described_class::Loader) }
+
+    it "looks for rugged once", :aggregate_failures do
+      allow(described_class::Loader).to receive(:new).and_return(loader)
+      allow(loader).to receive(:call).and_raise(Interrupt)
+      described_class.available = nil
+      expect { described_class.new(directory).head { "from git" } }.to raise_error(Interrupt)
+      expect(loader).to have_received(:call).once
+    end
   end
 
   it "counts what the first reaches and the second does not", :aggregate_failures do

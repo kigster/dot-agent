@@ -27,24 +27,20 @@ module Dot
         # @param memo [String] the file that remembers a failure
         # @param install [Boolean] whether it may be installed
         # @param reporter [Reporter]
-        # @param load [#call] loads rugged, or raises LoadError
-        # @param installer [#call] installs it, and returns the load paths of what it installed
+        # @param library [#load, #install] where rugged comes from
         # @param quiet [Numeric] as {QUIET}
         # @param slow [Numeric] as {SLOW}
-        def initialize(memo:, install:, reporter: Reporter.new, load: method(:load_gem), installer: method(:install_gem), quiet: QUIET, slow: SLOW)
+        def initialize(memo:, install:, reporter: Reporter.new, library: Library.new(VERSIONS), quiet: QUIET, slow: SLOW)
           @memo = memo
           @install = install
           @reporter = reporter
-          @load = load
-          @installer = installer
+          @library = library
           @quiet = quiet
           @slow = slow
         end
 
         # @return [Boolean] whether rugged is loaded
-        def call
-          loaded? || (install && !failed_before? && installed? && loaded?)
-        end
+        def call = library.load || (install && !failed_before? && alone { installed? }) || false
 
         private
 
@@ -57,11 +53,8 @@ module Dot
         # @return [Reporter]
         attr_reader :reporter
 
-        # @return [#call]
-        attr_reader :load
-
-        # @return [#call]
-        attr_reader :installer
+        # @return [#load, #install]
+        attr_reader :library
 
         # @return [Numeric]
         attr_reader :quiet
@@ -69,23 +62,24 @@ module Dot
         # @return [Numeric]
         attr_reader :slow
 
-        # @return [Boolean]
-        def loaded?
-          load.call
-          true
-        rescue LoadError
+        # Two builds at once break each other. Whoever comes second uses git.
+        #
+        # @yield installs
+        # @return [Object, false] what the block returns; false when another dota is at it
+        def alone
+          FileUtils.mkdir_p(File.dirname(memo))
+          File.open("#{memo}.lock", File::RDWR | File::CREAT) { |lock| lock.flock(File::LOCK_EX | File::LOCK_NB) && yield }
+        rescue SystemCallError
           false
         end
 
         # @return [Boolean]
         def installed?
           start = now
-          paths = announced { installer.call }
-          # Bundler fixed the load path when it started, without the new gem.
-          $LOAD_PATH.unshift(*(paths - $LOAD_PATH)) if defined?(Bundler)
-          true
+          announced { library.install }
+          library.load || give_up("it is installed and does not load")
         rescue StandardError, LoadError => e
-          give_up(e) if now - start > slow
+          give_up(e.class) if now - start > slow
           false
         end
 
@@ -101,11 +95,11 @@ module Dot
           notice.kill
         end
 
-        # @param error [Exception]
-        # @return [void]
-        def give_up(error)
-          remember
-          reporter.note("rugged could not be installed (#{error.class}), so dota uses git, which is slower. To try again: gem install rugged")
+        # @param reason [#to_s]
+        # @return [nil]
+        def give_up(reason)
+          File.write(memo, circumstances)
+          reporter.note("rugged could not be installed (#{reason}), so dota uses git, which is slower. To try again: gem install rugged")
         end
 
         # @return [Float]
@@ -116,31 +110,6 @@ module Dot
 
         # @return [Boolean]
         def failed_before? = File.file?(memo) && File.read(memo) == circumstances
-
-        # @return [void]
-        def remember
-          FileUtils.mkdir_p(File.dirname(memo))
-          File.write(memo, circumstances)
-        rescue SystemCallError
-          nil
-        end
-
-        # @return [void]
-        # @raise [LoadError]
-        def load_gem
-          gem "rugged", VERSIONS
-          require "rugged"
-        end
-
-        # What RubyGems prints would land among what dota prints.
-        #
-        # @return [Array<String>]
-        def install_gem
-          require "rubygems/dependency_installer"
-          specs = Gem::DefaultUserInteraction.use_ui(Gem::SilentUI.new) { Gem::DependencyInstaller.new(document: []).install("rugged", VERSIONS) }
-          Gem.clear_paths
-          specs.flat_map(&:full_require_paths)
-        end
       end
     end
   end

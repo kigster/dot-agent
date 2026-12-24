@@ -52,11 +52,12 @@ module Dot
         @directory = directory
       end
 
-      # The commit that is checked out.
+      # The commit that is checked out. It is read, so that one that is
+      # missing or damaged is git's to report.
       #
       # @yieldreturn [String, nil] git's answer
       # @return [String, nil] nil when there is no commit yet
-      def head(&git) = ask(git) { |repository| repository.head_unborn? ? nil : repository.head.target_id }
+      def head(&git) = ask(git) { |repository| repository.head_unborn? ? nil : repository.head.target.oid }
 
       # @yieldreturn [String, nil] git's answer
       # @return [String, nil] the short name of the branch that is checked out; nil on a detached HEAD
@@ -64,7 +65,10 @@ module Dot
         ask(git) do |repository|
           next if repository.head_detached?
 
-          text = File.read(File.join(repository.path, "HEAD"))
+          file = File.join(repository.path, "HEAD")
+          raise Unsure if File.symlink?(file)
+
+          text = File.read(file)
           text[/\Aref: #{BRANCHES}(.+)\n?\z/o, 1] || raise(Unsure)
         end
       end
@@ -80,7 +84,7 @@ module Dot
       # @return [String, nil] the commit of the branch the checked-out one follows
       def upstream(&git)
         ask(git) do |repository|
-          raise Unsure if repository.head_unborn? || repository.head_detached?
+          raise Unsure if repository.head_unborn? || repository.head_detached? || follows_several?(repository)
 
           repository.branches[repository.head.name]&.upstream&.target_id
         end
@@ -186,8 +190,18 @@ module Dot
         fallback.call
       end
 
+      # Ruby asks this about every exception that passes, a Ctrl-C while
+      # rugged is being installed included, so it must not look for rugged.
+      #
       # @return [Array<Class>] what rugged raises
-      def errors = self.class.available? ? [Rugged::Error, TypeError, ArgumentError, IOError] : []
+      def errors = defined?(Rugged::Error) ? [Rugged::Error, TypeError, ArgumentError, IOError] : []
+
+      # @param repository [Rugged::Repository]
+      # @return [Boolean] whether the branch checked out is set to follow more than one
+      def follows_several?(repository)
+        name = "branch.#{repository.head.name.delete_prefix(BRANCHES)}.merge"
+        repository.config.get_all(name).to_a.size > 1
+      end
 
       # @param repository [Rugged::Repository]
       # @param revision [String]
