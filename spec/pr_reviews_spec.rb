@@ -487,7 +487,7 @@ RSpec.describe "resources/skills/pr-review-cycle/scripts/pr-reviews" do
     end
 
     context "when the interval is as long as the idle window" do
-      let(:options) { %w[--interval 5 --idle 5] }
+      let(:options) { %w[--interval 1 --idle 1] }
 
       it { expect(result).to nothing_new }
     end

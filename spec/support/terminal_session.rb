@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "io/console"
 require "pty"
 require "rbconfig"
 require "timeout"
@@ -33,7 +34,7 @@ class TerminalSession
     self
   end
 
-  # A pause follows each key, so the program is reading again before the next.
+  # The program is reading again before each next key.
   #
   # @param keys [Array<String>]
   # @return [self]
@@ -71,8 +72,8 @@ class TerminalSession
   def finish
     Timeout.timeout(PATIENCE, Timeout::Error, "still running, after:\n#{seen}") do
       read while running?
+      nil while read
     end
-    settle
     status
   end
 
@@ -115,9 +116,21 @@ class TerminalSession
     sleep(0.05) && false
   end
 
+  # Waits until the program has dealt with a key. It turns the echo off for
+  # as long as it reads one, so the echo tells when it reads the next.
+  #
   # @return [void]
   def settle
-    sleep 0.15
+    sleep 0.04
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 2
+    read until reading? || !running? || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
     nil while read
+  end
+
+  # @return [Boolean]
+  def reading?
+    !output.echo?
+  rescue IOError, SystemCallError
+    true
   end
 end
