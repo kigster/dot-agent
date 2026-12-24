@@ -149,7 +149,7 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
         sources.install
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "checks the installed skills, installed plugins", :aggregate_failures do
         expect(installed_skills).to eq(%w[alpha beta])
         expect(installed_plugins).to eq(%w[one])
       end
@@ -196,7 +196,7 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
       sources.install
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "checks the installed plugins", :aggregate_failures do
       expect(output).to include("plugins/one comes from no source, and dota has no record of making it; left alone. Delete #{File.join(paths.plugins, "one")}")
       expect(installed_plugins).to eq(%w[one])
       expect(output).not_to include("skills/alpha comes from no source")
@@ -288,7 +288,7 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
         sources.install
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "checks the installed skills, installed plugins", :aggregate_failures do
         expect(installed_skills).to eq(all_skills)
         expect(installed_plugins).to eq(%w[one])
         expect(output).not_to match(/already exists|no longer installed/)

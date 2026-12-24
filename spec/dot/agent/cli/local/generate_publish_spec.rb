@@ -32,7 +32,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
   end
 
   describe "with a name" do
-    it "gives the whole result", :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+    it "exits 0, says 'published the profile to'", :aggregate_failures do # rubocop:disable RSpec/ExampleLength
       expect(command).to have_exit_status(0)
       expect(command.stdout).to eq("")
       expect(stderr).to include("published the profile to git@github.com:alan-turing/my-dot-agent-config.git (private)")
@@ -114,7 +114,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
   describe "when gh is not signed in" do
     let(:switches) { ["signed-out"] }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 64, says 'run gh auth login'", :aggregate_failures do
       expect(command).to have_exit_status(64)
       expect(stderr).to include("run `gh auth login`")
       expect(File).not_to exist(profile)
@@ -124,7 +124,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
   describe "when gh cannot tell whether the repository exists" do
     let(:switches) { ["view-broken"] }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 78, says 'cannot check whether alan-turing/my-dot-agent-config'", :aggregate_failures do
       expect(command).to have_exit_status(78)
       expect(stderr).to include("cannot check whether alan-turing/my-dot-agent-config exists: error connecting")
       expect(File).not_to exist(profile)
@@ -152,7 +152,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
       example.run
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0, checks the gh calls, git output", :aggregate_failures do
       expect(command).to have_exit_status(0)
       expect(gh_calls).to be_empty
       expect(stderr).to include("published the profile to #{remote}")
@@ -174,7 +174,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
       example.run
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0, checks the origin", :aggregate_failures do
       expect(command).to have_exit_status(0)
       expect(stderr).to include("published the profile to #{backup}")
       expect(git_output(profile, "remote", "get-url", "origin").strip).to eq(backup)

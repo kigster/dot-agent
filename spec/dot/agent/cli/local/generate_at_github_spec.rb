@@ -26,7 +26,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#at_github", type: :aruba do
   end
 
   shared_examples "a refusal" do |status, *said|
-    it "gives the whole result", :aggregate_failures do
+    it "exits as expected, creates nothing", :aggregate_failures do
       expect(subject).to have_exit_status(status)
       expect(stderr).to include(*said, "Nothing was changed")
       expect(File).not_to exist(File.join(home, ".config"))
@@ -60,7 +60,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#at_github", type: :aruba do
       describe "with -y" do
         let(:arguments) { "#{typed} -y" }
 
-        it "gives the whole result", :aggregate_failures do
+        it "exits 0, checks the creations, remote subjects", :aggregate_failures do
           expect(command).to have_exit_status(0)
           expect(creations).to be_empty
           expect(stderr).to match(/push to \S+, which is blank$/)
@@ -126,7 +126,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#at_github", type: :aruba do
       run_command_and_stop("dota local generate #{arguments}", fail_on_error: false)
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0, checks the files", :aggregate_failures do
       expect(command).to have_exit_status(0)
       expect(File).to exist(File.join(profile, ".dot-agent.yml"))
     end
@@ -139,7 +139,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#at_github", type: :aruba do
     let(:files) { {} }
     let(:arguments) { "#{address} -y" }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0, checks the creations, remote subjects", :aggregate_failures do
       expect(command).to have_exit_status(0)
       expect(creations).to be_empty
       expect(remote_subjects).to eq("Start my dot-agent profile\n")
@@ -166,7 +166,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#at_github", type: :aruba do
     describe "because of a token in the environment" do
       let(:tokens) { { "GH_TOKEN" => "s3cret", "GITHUB_TOKEN" => "" } }
 
-      it "gives the whole result", :aggregate_failures do
+      it "says 'gh is signed in as alan-turing'", :aggregate_failures do
         expect(stderr).to include("gh is signed in as alan-turing (GH_TOKEN is set, and gh uses it instead of its own login)")
         expect(stderr).not_to include("s3cret")
       end
@@ -187,7 +187,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#at_github", type: :aruba do
         run_command_and_stop("dota local generate #{arguments}", fail_on_error: false)
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, checks the remote subjects", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(remote_subjects).to eq("Start my dot-agent profile\n")
       end

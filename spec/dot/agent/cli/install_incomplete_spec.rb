@@ -104,7 +104,7 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
       run_command_and_stop("dota install -y", fail_on_error: false)
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 1", :aggregate_failures do
       expect(command).to have_exit_status(1)
       expect(command.stderr.lines.last(12).join).to include("dota: the install is incomplete: sources: broken", "git could not push your profile")
     end

@@ -55,7 +55,7 @@ RSpec.describe Dot::Agent::Publish::Committer do
   describe "#commit" do
     before { committer.commit(directory) }
 
-    it "gives the whole result", :aggregate_failures do
+    it "checks the file count, branch, checks the files", :aggregate_failures do
       expect(committer.file_count(directory)).to eq(2)
       expect(committer.branch(directory)).to eq("main")
       expect(File.read(File.join(directory, ".git", "logs", "HEAD"))).to include("Start my dot-agent profile")

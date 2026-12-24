@@ -184,7 +184,7 @@ RSpec.describe "exe/pr-review-labels" do
     context "and the reviewer who rejected it lifts the block with --clear-blocking" do
       let(:argv) { ["--clear-blocking", url, "verdict", "passed"] }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, checks the labels after", :aggregate_failures do
         expect(result.code).to eq(0)
         expect(labels_after).to contain_exactly("review-passed", "review-opsec-issue")
       end
@@ -356,7 +356,7 @@ RSpec.describe "exe/pr-review-labels" do
 
     before { result }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0, checks the labels after", :aggregate_failures do
       expect(result.code).to eq(0)
       expect(labels_after).to eq(["review-approved"])
     end

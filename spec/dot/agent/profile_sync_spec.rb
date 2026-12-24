@@ -44,7 +44,7 @@ RSpec.describe Dot::Agent::ProfileSync do
 
     before { sync }
 
-    it "gives the whole result", :aggregate_failures do
+    it "says 'committed your profile as', checks the log", :aggregate_failures do
       expect(log_of(bare)).to eq("Update my dot-agent profile\nStart my dot-agent profile\n")
       expect(err.string).to include("committed your profile as \"Update my dot-agent profile\"", "origin is #{bare}", "pushed your profile to origin (#{bare})")
     end
@@ -130,7 +130,7 @@ RSpec.describe Dot::Agent::ProfileSync do
 
     before { sync }
 
-    it "gives the whole result", :aggregate_failures do
+    it "checks the prompt, log", :aggregate_failures do
       expect(prompt).to have_received(:yes?).with("Commit your profile as \"Update my dot-agent profile\" and push it to origin?", default: true)
       expect(log_of(bare)).to start_with("Update my dot-agent profile\n")
     end
@@ -167,7 +167,7 @@ RSpec.describe Dot::Agent::ProfileSync do
 
     before { sync }
 
-    it "gives the whole result", :aggregate_failures do
+    it "says 'has commits that are not pushed', checks the prompt, log", :aggregate_failures do
       expect(prompt).to have_received(:yes?).with("Push your profile to origin?", default: true)
       expect(err.string).to include("has commits that are not pushed")
       expect(log_of(bare)).to eq("Start my dot-agent profile\n")
@@ -240,7 +240,7 @@ RSpec.describe Dot::Agent::ProfileSync do
       ENV.delete("GIT_DIR")
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "checks the log", :aggregate_failures do
       expect(log_of(unrelated)).to eq("Unrelated\n")
       expect(log_of(bare)).to start_with("Update my dot-agent profile\n")
     end

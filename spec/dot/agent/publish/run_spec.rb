@@ -52,7 +52,7 @@ RSpec.describe Dot::Agent::Publish::Run do
 
     before { run }
 
-    it "gives the whole result", :aggregate_failures do
+    it "says 'published the profile to', checks the created", :aggregate_failures do
       expect(created).to eq([true])
       expect(err.string).to include("published the profile to git@git.example.com:alan/config.git\n")
       expect(err.string).to include("next: `dota configure --profile #{profile.shellescape}`")

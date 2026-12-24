@@ -62,7 +62,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#standing", type: :aruba do
     let(:there) { {} }
     let(:arguments) { "#{address} -y" }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0, says 'next: dota install'", :aggregate_failures do
       expect(command).to have_exit_status(0)
       expect(remote_subjects).to eq("My own work\n")
       expect(stderr.lines.last).to include("next: `dota install`")
@@ -73,7 +73,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#standing", type: :aruba do
     let(:there) { { "README.md" => "Mine\n" } }
     let(:arguments) { "#{address} -y" }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 78, checks the remote subjects", :aggregate_failures do
       expect(command).to have_exit_status(78)
       expect(remote_subjects).to eq("Something else\n")
     end
@@ -91,7 +91,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#standing", type: :aruba do
     let(:there) { { ".dot-agent.yml" => "type: personal-profile\n" } }
     let(:arguments) { "#{address} -y" }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 78, says 'holds a profile with commits'", :aggregate_failures do
       expect(command).to have_exit_status(78)
       expect(stderr).to include("holds a profile with commits that ~/.config/dot-agent/profile does not have, so yours is not published there. To use", "Nothing was changed")
       expect(HermeticGit.git(profile, "log", "--format=%s")).to eq("My own work\n")
@@ -103,7 +103,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#standing", type: :aruba do
     let(:origin) { address }
     let(:there) { { ".dot-agent.yml" => "type: personal-profile\n" } }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 78, says 'yours is not published there'", :aggregate_failures do
       expect(command).to have_exit_status(78)
       expect(stderr).to include("yours is not published there. When it is this one with newer commits, run `dota local pull`")
       expect(stderr).not_to include("published to")

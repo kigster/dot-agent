@@ -82,7 +82,7 @@ RSpec.describe Dot::Agent::Sources, "#install from a profile" do
       sources.install
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "says 'up: no longer in the profile, removing .sources/up', checks the installed skills, manifest", :aggregate_failures do
       expect(installed_skills).to eq(%w[notes])
       expect(File).not_to exist(File.join(paths.staging, "up"))
       expect(manifest.fetch("checkouts")).to eq({})

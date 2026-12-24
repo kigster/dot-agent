@@ -40,12 +40,6 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
   let(:outcomes) { {} }
   let(:snapshots) { {} }
   let(:real_home) { Etc.getpwuid.dir }
-  # What a real home would show if a command had written there: the places `install` touches.
-  let(:real_home_places) do
-    %w[.agents .config/dot-agent .local/share/dot-agent AGENTS.md .claude/CLAUDE.md .codex/AGENTS.md .config/AGENTS.md]
-      .to_h { |place| [place, lstat_of(File.join(real_home, place))] }
-  end
-
   let!(:real_home_before) { real_home_places }
 
   before do
@@ -86,6 +80,15 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
 
     stat = File.lstat(path)
     [stat.mtime, stat.ftype, (File.readlink(path) if stat.symlink?), (Dir.children(path).sort if stat.directory?)]
+  end
+
+  # What a real home would show if a command had written there: the places
+  # `install` touches. A method, because it has to look again each time.
+  #
+  # @return [Hash{String => Array, nil}]
+  def real_home_places
+    %w[.agents .config/dot-agent .local/share/dot-agent AGENTS.md .claude/CLAUDE.md .codex/AGENTS.md .config/AGENTS.md]
+      .to_h { |place| [place, lstat_of(File.join(real_home, place))] }
   end
 
   # Runs one `dota` command and keeps what it did under `name`.

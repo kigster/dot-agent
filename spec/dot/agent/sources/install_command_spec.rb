@@ -101,7 +101,7 @@ RSpec.describe Dot::Agent::Sources, "#install" do
         sources.install
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "checks the installed skills, runs", :aggregate_failures do
         expect(installed_skills).to eq(%w[alpha])
         expect(runs).to eq(2)
       end

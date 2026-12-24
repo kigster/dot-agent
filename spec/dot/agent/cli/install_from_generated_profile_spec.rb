@@ -53,7 +53,7 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     describe "and its configuration is unchanged" do
       before { run_command_and_stop("dota install --no-agents-md", fail_on_error: false) }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(command).not_to have_output(warning)
       end
@@ -65,7 +65,7 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
         run_command_and_stop("dota install --no-agents-md", fail_on_error: false)
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, warns", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(command).to have_output(warning)
       end

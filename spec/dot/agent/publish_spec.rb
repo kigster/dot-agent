@@ -50,7 +50,7 @@ RSpec.describe Dot::Agent::Publish do
   describe "to GitHub" do
     before { publish }
 
-    it "gives the whole result", :aggregate_failures do
+    it "says 'published the profile to', checks the gh calls, log", :aggregate_failures do
       expect(gh_calls).to include("repo create github.com/alan-turing/my-dot-agent-config --private")
       expect(log_of(remote_repository)).to eq("Start my dot-agent profile\n")
       expect(err.string).to include("published the profile to git@github.com:alan-turing/my-dot-agent-config.git (private)")
@@ -66,7 +66,7 @@ RSpec.describe Dot::Agent::Publish do
       publish
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "checks the gh calls, log", :aggregate_failures do
       expect(gh_calls).to be_empty
       expect(log_of(repo)).to eq("Start my dot-agent profile\n")
       expect(err.string).to include("push to #{repo}, which is blank")
@@ -78,7 +78,7 @@ RSpec.describe Dot::Agent::Publish do
 
     before { publish }
 
-    it "gives the whole result", :aggregate_failures do
+    it "says 'would commit the profile as', checks the gh calls", :aggregate_failures do
       expect(gh_calls).to eq(["api user --hostname github.com --jq .login"])
       expect(File).not_to exist(profile)
       expect(err.string).to include("would commit the profile as \"Start my dot-agent profile\"")

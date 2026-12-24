@@ -84,7 +84,7 @@ RSpec.describe Dot::Agent::Sources, "#install, recorded commit" do
     describe "and refresh runs" do
       before { sources.refresh }
 
-      it "gives the whole result", :aggregate_failures do
+      it "checks the sources", :aggregate_failures do
         expect([head(clone), recorded, installed_skills]).to eq([latest, latest, %w[alpha beta]])
         expect(sources.list).to include("[#{latest[0, 8]}]")
       end

@@ -106,7 +106,7 @@ RSpec.describe "resources/bin/create-worktree" do
   end
 
   describe "the happy path" do
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0, prints the path", :aggregate_failures do
       expect(result.out).to eq("#{worktree}\n")
       expect(result).to be_success
     end
@@ -171,7 +171,7 @@ RSpec.describe "resources/bin/create-worktree" do
 
       before { git(main, "worktree", "add", "-q", "-b", "other", File.join(root, "other")) }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, prints the path", :aggregate_failures do
         expect(result.exitstatus).to eq(0)
         expect(result.out).to eq("#{worktree}\n")
       end
@@ -390,7 +390,7 @@ RSpec.describe "resources/bin/create-worktree" do
         git(main, "commit", "-qm", "diverge")
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "prints the path", :aggregate_failures do
         expect(result.err).to match(/could not fast-forward main: (?!hint:).+/)
         expect(result.out).to eq("#{worktree}\n")
       end
@@ -399,7 +399,7 @@ RSpec.describe "resources/bin/create-worktree" do
     context "when the fetch fails" do
       before { git(main, "remote", "set-url", "origin", File.join(root, "gone.git")) }
 
-      it "gives the whole result", :aggregate_failures do
+      it "prints the path", :aggregate_failures do
         expect(result.err).to match(/could not fetch origin.*gone\.git.*may be stale/m)
         expect(result.out).to eq("#{worktree}\n")
       end
@@ -428,7 +428,7 @@ RSpec.describe "resources/bin/create-worktree" do
     context "with words that make a name over 50 characters" do
       let(:words) { %w[a very long description of the work that goes well past the limit of fifty] }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 1, says 'could not derive a branch name'", :aggregate_failures do
         expect(result.err).to include('could not derive a branch name')
         expect(result.exitstatus).to eq(1)
       end
@@ -577,7 +577,7 @@ RSpec.describe "resources/bin/create-worktree" do
 
     before { push_from_another_clone }
 
-    it "gives the whole result", :aggregate_failures do
+    it "says 'alan/fix-login-bug'", :aggregate_failures do
       expect(result.out).to eq("")
       expect(result.err).to include("alan/fix-login-bug", worktree, "origin/main", "would add .worktrees/", "would fetch origin and fast-forward main")
     end
@@ -603,7 +603,7 @@ RSpec.describe "resources/bin/create-worktree" do
     context "when the branch exists" do
       before { git(main, "branch", "alan/fix-login-bug") }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 1, says 'branch already exists'", :aggregate_failures do
         expect(result.err).to include('branch already exists')
         expect(result.exitstatus).to eq(1)
       end
@@ -616,7 +616,7 @@ RSpec.describe "resources/bin/create-worktree" do
     context "when the path exists" do
       before { FileUtils.mkdir_p(worktree) }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 1, says 'path already exists'", :aggregate_failures do
         expect(result.err).to include('path already exists')
         expect(result.exitstatus).to eq(1)
       end
@@ -685,7 +685,7 @@ RSpec.describe "resources/bin/create-worktree" do
       File.chmod(0o755, hook)
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0, says 'post-checkout hook failed'", :aggregate_failures do
       expect(result.exitstatus).to eq(0)
       expect(result.out).to eq("#{worktree}\n")
       expect(result.err).to include('post-checkout hook failed')
@@ -702,7 +702,7 @@ RSpec.describe "resources/bin/create-worktree" do
 
     before { File.write(gitignore, ".env\n.worktrees/\n") }
 
-    it "gives the whole result", :aggregate_failures do
+    it "prints the path", :aggregate_failures do
       expect(result.err).to eq("")
       expect(result.out).to eq("#{worktree}\n")
     end
@@ -777,7 +777,7 @@ RSpec.describe "resources/bin/create-worktree" do
   context "without an origin remote" do
     let(:with_origin) { false }
 
-    it "gives the whole result", :aggregate_failures do
+    it "says 'no origin remote', prints the path", :aggregate_failures do
       expect(result.out).to eq("#{worktree}\n")
       expect(result.err).to include("no origin remote")
     end

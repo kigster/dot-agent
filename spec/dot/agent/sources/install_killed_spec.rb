@@ -46,7 +46,7 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
       describe "then run normally" do
         before { sources.refresh }
 
-        it "gives the whole result", :aggregate_failures do
+        it "checks the version, installed skills, leftovers", :aggregate_failures do
           expect(version).to eq(2)
           expect(installed_skills).to eq(%w[one-skill])
           expect(leftovers).to be_empty
@@ -58,7 +58,7 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
       describe "then run at the recorded commit" do
         before { sources.install }
 
-        it "gives the whole result", :aggregate_failures do
+        it "checks the version, leftovers", :aggregate_failures do
           expect(version).to eq(1)
           expect(leftovers).to be_empty
         end
@@ -70,7 +70,7 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
           sources.refresh
         end
 
-        it "gives the whole result", :aggregate_failures do
+        it "checks the version", :aggregate_failures do
           expect(version).to eq(3)
           expect(output).not_to include("already exists")
         end
@@ -82,7 +82,7 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
           sources.refresh
         end
 
-        it "gives the whole result", :aggregate_failures do
+        it "checks the version, leftovers, checks the files", :aggregate_failures do
           expect(version).to eq(%i[copying set_aside].include?(step) ? 1 : 2)
           expect(File).to exist(File.join(paths.skills, "one-skill", "SKILL.md"))
           expect(leftovers).to be_empty
@@ -169,7 +169,7 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
           install_and_copy
         end
 
-        it "gives the whole result", :aggregate_failures do
+        it "checks the copied version, hidden", :aggregate_failures do
           expect(copied_version).to eq(latest)
           expect(hidden).to be_empty
           expect(output).not_to include("not as dot-agent left it")
@@ -204,7 +204,7 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
         install_and_copy
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "says 'plugins/one: its source could not supply it in this run', checks the copied version", :aggregate_failures do
         expect(copied_version).to eq(1)
         expect(output).not_to include("the profile no longer installs it")
         expect(output).to include("plugins/one: its source could not supply it in this run; what was installed before stays")

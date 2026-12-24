@@ -52,7 +52,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
     describe "with changes" do
       before { local("commit") }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, says 'configuration.yml is valid'", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(log_of(profile)).to eq(["Update my dot-agent profile", "Seed the profile"])
         expect(log_of(bare)).to eq(["Seed the profile"])
@@ -141,7 +141,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
         local("commit")
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 78, says 'unresolved merge conflicts: config/AGENTS.md'", :aggregate_failures do
         expect(command).to have_exit_status(78)
         expect(command.stderr).to include("unresolved merge conflicts: config/AGENTS.md")
         expect(log_of(profile).first).to eq("Main")
@@ -160,7 +160,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
         local("commit -n")
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 78, says 'unresolved merge conflicts: config/AGENTS.md'", :aggregate_failures do
         expect(command).to have_exit_status(78)
         expect(command.stderr).to include("unresolved merge conflicts: config/AGENTS.md")
         expect(command.stderr).not_to include("would commit")
@@ -214,7 +214,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
     # @return [void]
     def prepare = nil
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 78, says 'src/skills/borrowed: a git repository of its own'", :aggregate_failures do
       expect(command).to have_exit_status(78)
       expect(command.stderr).to include("src/skills/borrowed: a git repository of its own", "Move its .git directory out", "`repo:` source")
       expect(HermeticGit.git(profile, "diff", "--cached", "--name-only")).to eq("")
@@ -293,7 +293,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
     describe "commit, then push" do
       before { %w[commit push].each { local(it) } }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, checks the log, unrelated log", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(log_of(bare)).to eq(["Update my dot-agent profile", "Seed the profile"])
         expect(unrelated_log).to eq(["Unrelated"])
@@ -318,7 +318,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
         local("pull")
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "checks the log, unrelated log", :aggregate_failures do
         expect(log_of(profile).first).to eq("Written elsewhere")
         expect(unrelated_log).to eq(["Unrelated"])
       end
@@ -339,7 +339,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
         local("commit")
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(HermeticGit.git(profile, "log", "-1", "--format=%ae")).to eq("ada.lovelace@example.com\n")
       end
@@ -393,7 +393,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
         local("commit")
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, lists the note", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(command.stderr).to include("    ?? context/note.md\n")
         expect(command.stderr).not_to include("## main")
@@ -444,7 +444,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
     describe "with a commit origin lacks" do
       before { local("push") }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, checks the log", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(log_of(bare)).to eq(["Add a note", "Seed the profile"])
         expect(command.stderr).to include("pushed your profile to origin (#{bare})")
@@ -458,7 +458,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
         local("push")
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, says 'not committed stay here'", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(command.stderr).to include("not committed stay here; commit them with `dota local commit`")
       end
@@ -499,7 +499,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
     describe "as a dry run" do
       before { local("push -n") }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, checks the log", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(log_of(bare)).to eq(["Seed the profile"])
         expect(command.stderr).to include("would run `git -C #{profile} push -u origin HEAD`")
@@ -512,7 +512,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
         local("push")
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 78, checks the log", :aggregate_failures do
         expect(command).to have_exit_status(78)
         expect(command.stderr).to include("to retry: git -C #{profile} pull --rebase origin main && git -C #{profile} push -u origin HEAD")
         expect(log_of(bare).first).to eq("Written elsewhere")
@@ -538,7 +538,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
     describe "when origin is ahead" do
       before { local("pull") }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, says 'updated your profile from origin'", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(log_of(profile).first).to eq("Written elsewhere")
         expect(command.stderr).to include("updated your profile from origin", "next: `dota install`")
@@ -568,7 +568,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
         local("pull")
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 78, says 'run dota local commit first'", :aggregate_failures do
         expect(command).to have_exit_status(78)
         expect(command.stderr).to include("run `dota local commit` first")
         expect(log_of(profile)).to eq(["Seed the profile"])
@@ -584,7 +584,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
         local("pull")
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 78, says 'yours change context/note.md'", :aggregate_failures do
         expect(command).to have_exit_status(78)
         expect(log_of(profile)).to eq(["Add a note", "Seed the profile"])
         expect(command.stderr).to include("yours change context/note.md", "run: git -C #{profile} pull --rebase origin main")
@@ -603,7 +603,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
         local("pull")
       end
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 78, says '.env'", :aggregate_failures do
         expect(command).to have_exit_status(78)
         expect(File.read(env_file)).to eq("KEY=mine\n")
         expect(command.stderr).to include(".env", "to retry: git -C #{profile} fetch origin main")
@@ -613,7 +613,7 @@ RSpec.describe "dota local commit, push and pull", type: :aruba do
     describe "as a dry run" do
       before { local("pull -n") }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, checks the log", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(log_of(profile)).to eq(["Seed the profile"])
         expect(command.stderr).to include("would run `git -C #{profile} fetch origin main && git -C #{profile} merge --ff-only --no-overwrite-ignore FETCH_HEAD`")

@@ -65,13 +65,11 @@ RSpec.describe "resources/bin/setup-worktree" do
       # keeps the key's mode rather than widening it to the default
       mode = File.stat(File.join(tree, "config/credentials/test.key")).mode & 0o777
       expect(mode).to eq(0o600)
-      # leaves a tracked .env.example alone, matching name notwithstanding
+      # The safety property: a tracked .env.example stays, matching name
+      # notwithstanding. Only ignored files are candidates, so the script never
+      # shadows tracked content with a stale copy from somewhere else.
       expect(File.read(File.join(tree, ".env.example"))).to eq("TRACKED_SAMPLE=1\n")
     end
-
-    # The safety property. Only ignored files are candidates, so the script can
-    # add what a checkout was missing and can never shadow tracked content with
-    # a stale copy carried over from somewhere else.
   end
 
   describe "when git lists the worktrees slowly" do
@@ -79,7 +77,6 @@ RSpec.describe "resources/bin/setup-worktree" do
 
     it "still copies the .env", :aggregate_failures do
       expect(status.exitstatus).to eq(0)
-      status
       expect(File.read(File.join(tree, ".env"))).to eq("SECRET=from-main\n")
     end
   end

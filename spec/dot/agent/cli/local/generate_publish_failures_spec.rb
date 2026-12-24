@@ -59,7 +59,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
   describe "when there is no repository at an address dota cannot create one at" do
     let(:arguments) { File.join(root, "nowhere.git") }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 78, checks the gh calls", :aggregate_failures do
       expect(command).to have_exit_status(78)
       expect(stderr).to include("cannot read #{arguments}", "dota creates repositories on github.com only; create this one, then try again. Nothing was changed")
       expect(gh_calls).to be_empty
@@ -105,7 +105,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
           run_command_and_stop("dota local generate #{arguments}", fail_on_error: false)
         end
 
-        it "gives the whole result", :aggregate_failures do
+        it "exits 0, checks the local log", :aggregate_failures do
           expect(command).to have_exit_status(0)
           expect(local_log).to eq("Start my dot-agent profile\n")
         end

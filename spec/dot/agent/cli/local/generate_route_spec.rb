@@ -119,7 +119,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#route", type: :aruba do
     describe "that is the same repository over https" do
       let(:pushurls) { ["https://github.com/alan-turing/my-dot-agent-config"] }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, checks the remote subjects", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(remote_subjects).to eq("Start my dot-agent profile\n")
       end

@@ -63,7 +63,7 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
     describe "concept explain #{flag}" do
       let(:argv) { "concept explain #{flag}" }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, checks the arguments", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(arguments_of("less").first).to eq("-R")
       end
@@ -74,7 +74,7 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
     describe "concept explain #{flag}" do
       let(:argv) { "concept explain #{flag}" }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, checks what was opened", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(opened).to match([end_with(extension)])
         expect(File).to exist(opened.first)
@@ -108,7 +108,7 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
   describe "concept explain --pdf -o -" do
     let(:argv) { "concept explain --pdf -o -" }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0", :aggregate_failures do
       expect(command).to have_exit_status(0)
       expect(command.stdout).to start_with("%PDF-")
       expect(command.stderr).to be_empty

@@ -59,7 +59,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#owner", type: :aruba do
         let(:switches) { markers }
         let(:settings) { configured }
 
-        it "gives the whole result", :aggregate_failures do
+        it "exits 64, says 'cannot tell your GitHub username'", :aggregate_failures do
           expect(command).to have_exit_status(64)
           expect(stderr).to include("cannot tell your GitHub username", cause, "name the repository as USER/REPO: `dota local generate USER/#{name}`", "`git config --global github.user USER`")
           expect(File).not_to exist(File.join(home, ".config"))
@@ -74,7 +74,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#owner", type: :aruba do
       let(:arguments) { typed }
       let(:settings) { { "github.user" => "Grace Hopper" } }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, checks the gh calls", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(gh_calls.grep(/api user/)).to be_empty
       end

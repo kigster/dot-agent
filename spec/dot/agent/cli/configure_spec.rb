@@ -44,7 +44,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     describe "--with #{name}" do
       let(:flags) { "--with #{name}" }
 
-      it "gives the whole result", :aggregate_failures do
+      it "exits 0, checks the arguments", :aggregate_failures do
         expect(command).to have_exit_status(0)
         expect(command.stdout).to eq("")
         expect(arguments_of(program_and_flags.first)).to eq([*program_and_flags.drop(1), config_file])
@@ -200,7 +200,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
       "sources:\n  - name: bad\n    type: skills\n    repo: git@example.com:x.git\n    include_skills: \"/(unclosed/\"\n"
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 78, says 'not a valid regular expression'", :aggregate_failures do
       expect(command).to have_exit_status(78)
       expect(command.stdout).to eq("")
       expect(command.stderr).to include("not a valid regular expression", "stays as you edited it")
@@ -212,7 +212,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:flags) { "--with vim" }
     let(:replacement) { "sources: [unclosed\n" }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 78, says 'is not valid YAML'", :aggregate_failures do
       expect(command).to have_exit_status(78)
       expect(command.stderr).to include("is not valid YAML", "stays as you edited it")
       expect(command.stdout).to eq("")
@@ -224,7 +224,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:flags) { "--with vim" }
     let(:signal) { "INT" }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 130, says 'interrupted while vim was open'", :aggregate_failures do
       expect(command).to have_exit_status(130)
       expect(command.stderr).to include("interrupted while vim was open", "not validated")
       expect(command.stdout).to eq("")
@@ -235,7 +235,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:flags) { "--with vim" }
     let(:replacement) { invalid_config }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 78, says 'breaks the schema'", :aggregate_failures do
       expect(command).to have_exit_status(78)
       expect(command.stdout).to eq("")
       expect(command.stderr).to include("breaks the schema", "stays as you edited it")
@@ -256,7 +256,7 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:replacement) { invalid_config }
     let(:status) { 3 }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 1, says 'vim exited with status 3'", :aggregate_failures do
       expect(command).to have_exit_status(1)
       expect(command.stdout).to eq("")
       expect(command.stderr).to include("vim exited with status 3", "not validated")

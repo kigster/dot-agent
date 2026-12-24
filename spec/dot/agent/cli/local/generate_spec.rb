@@ -81,7 +81,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
       run_command_and_stop("dota local generate", fail_on_error: false)
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0, says 'published the profile to'", :aggregate_failures do
       expect(command).to have_exit_status(0)
       expect(stderr).to include("published the profile to git@github.com:alan-turing/dot-agent-alan.git (private)")
     end
@@ -116,7 +116,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
 
     before { run_command_and_stop("dota local generate -y #{bare} '#{elsewhere}'", fail_on_error: false) }
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0, checks the files", :aggregate_failures do
       expect(command).to have_exit_status(0)
       expect(File).to exist(File.join(elsewhere, ".dot-agent.yml"))
       expect(File).not_to exist(profile)
@@ -137,7 +137,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
       run_command_and_stop("dota local generate -y #{bare}", fail_on_error: false)
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 0, checks the files", :aggregate_failures do
       expect(command).to have_exit_status(0)
       expect(File).to exist(File.join(profile, ".dot-agent.yml"))
     end
@@ -178,7 +178,7 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
       run_command_and_stop("dota local generate -y #{bare}", fail_on_error: false)
     end
 
-    it "gives the whole result", :aggregate_failures do
+    it "exits 78, checks the files", :aggregate_failures do
       expect(command).to have_exit_status(78)
       expect(command).to have_output(/git init .* failed: init refused/)
       expect(File).not_to exist(profile)
