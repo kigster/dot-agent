@@ -28,6 +28,7 @@ module Dot
       def execute!
         # Under LC_ALL=C Ruby takes file names for ASCII, and the first `é` in one stops a command half way.
         Encoding.default_external = Encoding::UTF_8 if Encoding.default_external == Encoding::US_ASCII
+        Libgit.install = !argv.intersect?(%w[-n --dry-run])
         kernel.exit(run)
       end
 

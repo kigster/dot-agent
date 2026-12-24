@@ -57,10 +57,10 @@ module Dot
         end
 
         # @return [String, nil] the commit checked out; nil when the clone is not a repository of its own
-        def commit = checkout.repo? && own? ? read("rev-parse", "--verify", "--quiet", "HEAD^{commit}") : nil
+        def commit = checkout.repo? && own? ? libgit.head { read("rev-parse", "--verify", "--quiet", "HEAD^{commit}") } : nil
 
         # @return [Integer] how many commits the last fetch saw that are not checked out; asks no network
-        def waiting = read("rev-list", "--count", "HEAD..#{NEWEST}").to_i
+        def waiting = libgit.count(NEWEST, without: "HEAD") { read("rev-list", "--count", "HEAD..#{NEWEST}").to_i }
 
         private
 
@@ -154,7 +154,7 @@ module Dot
 
         # @param wanted [String]
         # @return [Boolean]
-        def has?(wanted) = !read("rev-parse", "--verify", "--quiet", "#{wanted}^{commit}").nil?
+        def has?(wanted) = !libgit.commit_named(wanted) { read("rev-parse", "--verify", "--quiet", "#{wanted}^{commit}") }.nil?
 
         # Asked before anything moves, a dry run included: the clone sits under
         # the home directory, which may be in git itself.
@@ -179,6 +179,9 @@ module Dot
         # @return [void]
         # @raise [ConfigError]
         def verify! = OwnRepository.verify!(checkout.dir, runner:, remedy: "`dota install --refetch` clones it again")
+
+        # @return [Libgit] for a question that needs no git process
+        def libgit = Libgit.new(checkout.dir)
 
         # @param args [Array<String>] after `git -C DIR`
         # @return [String, nil] what it printed; nil when it failed

@@ -134,7 +134,7 @@ module Dot
 
         # @param revision [String]
         # @return [Boolean] whether origin has every commit it reaches
-        def pushed?(revision) = git.read("rev-list", "--count", revision, "--not", "--remotes=origin").strip == "0"
+        def pushed?(revision) = (revision == "--all" ? git.read("rev-list", "--count", "--all", "--not", "--remotes=origin").to_i : git.count(revision, without: "refs/remotes/origin/*")).zero?
 
         # @return [Array<String>] the files that are only {BACKUP}s
         def given_back!

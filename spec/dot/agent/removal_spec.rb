@@ -714,7 +714,12 @@ RSpec.describe Dot::Agent::Removal do
   end
 
   # Everything after the last question to origin happens with the profile set aside.
+  # The change is made when git is asked for the tags, so git has to be asked.
   describe "a profile that changes when it has been checked for the second time" do
+    before { Dot::Agent::Libgit.available = false }
+
+    after { Dot::Agent::Libgit.available = nil }
+
     let(:change) { -> { write(File.join(profile, "context/late.md"), "late\n") } }
     let(:runner) do
       act = change

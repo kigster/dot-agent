@@ -78,7 +78,7 @@ module Dot
       def origin_address = read("config", "--get", "remote.origin.url").strip
 
       # @return [Boolean] whether `origin` is set
-      def origin? = git("remote", "get-url", "origin").last.success?
+      def origin? = here.remote?("origin") { git("remote", "get-url", "origin").last.success? }
 
       # Where a push goes, as git's whole configuration has it, `insteadOf`
       # and `pushurl` included.
@@ -94,8 +94,8 @@ module Dot
       def unpushed?
         return false unless head
 
-        out, _err, status = git("rev-list", "--count", "@{upstream}..HEAD")
-        !status.success? || out.to_i.positive?
+        theirs = upstream
+        theirs.nil? || here.count("HEAD", without: theirs) { read("rev-list", "--count", "HEAD", "--not", theirs).to_i }.positive?
       end
 
       # One version of a file, in a commit `origin` does not have.
@@ -143,10 +143,7 @@ module Dot
       end
 
       # @return [String, nil] the commit HEAD names; nil before the first one
-      def head
-        out, _err, status = git("rev-parse", "--verify", "--quiet", "HEAD")
-        out.strip if status.success?
-      end
+      def head = here.head { answer("rev-parse", "--verify", "--quiet", "HEAD") }
 
       # Refuses what a commit would record wrongly without git failing: a
       # merge left unresolved, since `git add --all` marks it as resolved,
@@ -228,26 +225,24 @@ module Dot
       # @param older [String] a commit
       # @param newer [String] a commit
       # @return [Boolean] whether newer has everything older has
-      def ancestor?(older, newer) = git("merge-base", "--is-ancestor", older, newer).last.success?
+      def ancestor?(older, newer)
+        here.ancestor?(older, newer) { git("merge-base", "--is-ancestor", older, newer).last.success? }
+      end
 
       # @param one [String] a commit
       # @param other [String] a commit
       # @return [String, nil] the last commit both have
       def merge_base(one, other)
-        out, _err, status = git("merge-base", one, other)
-        out.strip if status.success?
+        here.merge_base(one, other) { answer("merge-base", one, other) }
       end
 
       # @return [String, nil] the commit of the upstream branch, as of the last push or pull
-      def upstream
-        out, _err, status = git("rev-parse", "--verify", "--quiet", "@{upstream}")
-        out.strip if status.success?
-      end
+      def upstream = here.upstream { answer("rev-parse", "--verify", "--quiet", "@{upstream}") }
 
       # @return [void]
       # @raise [ConfigError] when the index holds unmerged paths
       def refuse_conflicts!
-        unmerged = index_entries("--unmerged").map { it.split("\t", 2).last }.uniq
+        unmerged = here.conflicts { index_entries("--unmerged").map { it.split("\t", 2).last }.uniq }
         return if unmerged.empty?
 
         raise ConfigError, "your profile has unresolved merge conflicts: #{unmerged.join(", ")}; resolve them first"
@@ -260,7 +255,7 @@ module Dot
       # @raise [ConfigError] naming what is unfinished
       def settled!(next_step)
         refuse_conflicts!
-        unfinished = UNFINISHED.find { |ref, _| git("rev-parse", "--verify", "--quiet", ref).last.success? }
+        unfinished = UNFINISHED.find { |ref, _| here.reference(ref) { answer("rev-parse", "--verify", "--quiet", ref) } }
         raise ConfigError, "your profile has an unfinished #{unfinished.last}; finish it first, #{next_step}" if unfinished
       end
 
@@ -312,8 +307,7 @@ module Dot
         name = checked_out or return
         ref = "refs/remotes/origin/#{name}"
         git("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "origin", "+refs/heads/#{name}:#{ref}") if ask
-        out, _err, status = git("rev-parse", "--verify", "--quiet", "#{ref}^{commit}")
-        out.strip if status.success?
+        here.reference(ref) { answer("rev-parse", "--verify", "--quiet", "#{ref}^{commit}") }
       end
 
       # The command that puts local commits on top of `origin`'s. After a
@@ -364,7 +358,15 @@ module Dot
 
       # @return [Array<String>] a line per tag: the object it names, a tab, its full name
       # @raise [ConfigError] when git cannot tell
-      def tags = read("for-each-ref", "--format=%(objectname)%09%(refname)", "refs/tags").lines(chomp: true)
+      def tags = here.tags { read("for-each-ref", "--format=%(objectname)%09%(refname)", "refs/tags").lines(chomp: true) }
+
+      # @param revision [String]
+      # @param without [String] a pattern of references
+      # @return [Integer] how many commits it reaches and they do not
+      # @raise [ConfigError] when git cannot tell
+      def count(revision, without:)
+        here.count(revision, without:) { read("rev-list", "--count", revision, "--not", "--glob=#{without}").to_i }
+      end
 
       # @param minimum [String] such as `2.29`
       # @return [void]
@@ -416,6 +418,25 @@ module Dot
       def git(*, **)
         own_repository!
         runner.capture("git", "-C", directory, *, **)
+      rescue Errno::ENOENT
+        raise ConfigError, "git is not on PATH"
+      end
+
+      # The profile's repository, for a question that is answered without
+      # starting git. Each is asked with git's own way to answer it.
+      #
+      # @return [Libgit]
+      # @raise [ConfigError] when git would use another repository
+      def here
+        own_repository!
+        @here ||= Libgit.new(directory)
+      end
+
+      # @param arguments [Array<String>] a question to git
+      # @return [String, nil] what it printed; nil when it says no
+      def answer(*)
+        out, _err, status = git(*)
+        out.strip if status.success?
       end
 
       # @return [void]
@@ -429,10 +450,7 @@ module Dot
       end
 
       # @return [String, nil] the checked-out branch; nil on a detached HEAD
-      def checked_out
-        out, _err, status = git("symbolic-ref", "--quiet", "--short", "HEAD")
-        out.strip if status.success?
-      end
+      def checked_out = here.branch { answer("symbolic-ref", "--quiet", "--short", "HEAD") }
 
       # @return [String] the checked-out branch
       # @raise [ConfigError] on a detached HEAD
@@ -456,9 +474,11 @@ module Dot
 
       # @return [Array<String>] the directories, relative to the profile, that hold a `.git` git would commit as a link
       def nested_repositories
+        return [] if Dir.glob("**/.git", File::FNM_DOTMATCH, base: directory) == [".git"]
+
         others, = expect!(git("ls-files", "-z", "--others", "--exclude-standard"), "read the files of")
         untracked = others.split("\0").select { it.end_with?("/") }.map { it.chomp("/") }
-        linked = index_entries("--stage").select { it.start_with?(GITLINK) }.map { it.split("\t", 2).last }
+        linked = here.links { index_entries("--stage").select { it.start_with?(GITLINK) }.map { it.split("\t", 2).last } }
         (untracked + (linked - submodules)).select { File.exist?(File.join(directory, it, ".git")) }
       end
 

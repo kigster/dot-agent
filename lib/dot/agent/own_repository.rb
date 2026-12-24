@@ -15,6 +15,8 @@ module Dot
       # @return [void]
       # @raise [ConfigError] when git finds no repository, or another one
       def verify!(directory, runner:, remedy:)
+        return if plain?(directory)
+
         out, err, status = runner.capture("git", "-C", directory, "rev-parse", "--show-toplevel", "--absolute-git-dir")
         raise ConfigError, "git could not find the repository of #{directory}: #{Checkout.redact(err.strip)}. #{remedy}" unless status.success?
 
@@ -25,6 +27,20 @@ module Dot
         raise ConfigError, "#{directory} is not a git repository of its own: git would use the one at #{root}. Nothing was changed; #{remedy}"
       rescue Errno::ENOENT
         raise ConfigError, "git is not on PATH"
+      end
+
+      # The usual case, answered without starting git: a `.git` directory, no
+      # link, that is a repository whose working tree is this directory. git
+      # is asked about everything else.
+      #
+      # @param directory [String]
+      # @return [Boolean]
+      def plain?(directory)
+        kept = File.join(directory, ".git")
+        return false if File.symlink?(kept) || !File.directory?(kept)
+
+        tree, repository = Libgit.new(directory).place { return false }
+        File.identical?(tree, directory) && File.identical?(repository, kept)
       end
 
       # A `.git` that is a link, or a `gitdir:` file, may name the `.git` of

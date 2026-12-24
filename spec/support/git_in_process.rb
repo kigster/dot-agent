@@ -12,32 +12,61 @@ module GitInProcess
 
   module_function
 
-  # Stages everything and commits it, even when nothing changed.
+  # `git add --all`. A filter is a program git runs, and a repository inside
+  # this one becomes a link, so both are left to git.
+  #
+  # @param dir [String] the top of a repository
+  # @return [Boolean] whether it is done
+  def add?(dir)
+    special = Dir.glob("**/{.git,.gitattributes}", File::FNM_DOTMATCH, base: dir) - [".git"]
+    return false if special.any? { File.basename(it) == ".git" || File.read(File.join(dir, it)).include?("filter") }
+
+    repository = repository_at(dir) or return false
+    repository.index.add_all
+    repository.index.update_all
+    repository.index.write
+    true
+  end
+
+  # `git commit`, unless there is nothing to commit, about which git complains.
   #
   # @param dir [String]
   # @param message [String]
-  # @return [void]
-  def commit_all(dir, message)
-    repository = Rugged::Repository.new(dir)
-    index = repository.index
-    index.add_all
-    index.update_all
-    index.write
-    Rugged::Commit.create(repository, tree: index.write_tree(repository), message: "#{message.chomp}\n", update_ref: "HEAD",
-                                      author:, committer: author, parents: repository.head_unborn? ? [] : [repository.head.target_id])
+  # @return [Boolean] whether it is done
+  def commit?(dir, message)
+    repository = repository_at(dir) or return false
+    tree = repository.index.write_tree(repository)
+    parents = repository.head_unborn? ? [] : [repository.head.target]
+    return false if message.strip.empty? || File.exist?(File.join(repository.path, "MERGE_HEAD")) ||
+                    (parents.any? ? parents.first.tree.oid == tree : repository.index.none?)
+
+    Rugged::Commit.create(repository, tree:, message: "#{message.chomp}\n", update_ref: "HEAD", author:, committer: author, parents:)
+    true
   end
 
-  # Pushes the branch that is checked out to `origin`.
+  # `git push origin BRANCH`, when that is the branch checked out.
   #
   # @param dir [String]
+  # @param branch [String] its name, or `HEAD`
   # @param upstream [Boolean] whether the branch follows it from now on
-  # @return [void]
-  def push(dir, upstream:)
-    repository = Rugged::Repository.new(dir)
+  # @return [Boolean] whether it is done; not when origin has commits this branch lacks, which git refuses in words of its own
+  def push?(dir, branch, upstream:)
+    repository = repository_at(dir) or return false
     head = repository.head
-    repository.remotes["origin"].push(["#{head.name}:#{head.name}"])
     name = head.name.delete_prefix("refs/heads/")
+    return false unless [name, "HEAD"].include?(branch)
+
+    repository.remotes["origin"].push(["#{head.name}:#{head.name}"])
     repository.branches[name].upstream = repository.branches["origin/#{name}"] if upstream
+    true
+  rescue Rugged::Error
+    false
+  end
+
+  # @param dir [String]
+  # @return [Rugged::Repository, nil] nil when it is not the top of a repository with a working tree
+  def repository_at(dir)
+    Rugged::Repository.new(dir) if File.directory?(File.join(dir, ".git"))
   end
 
   # @return [Hash]

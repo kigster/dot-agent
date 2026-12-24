@@ -45,6 +45,20 @@ class TerminalSession
     self
   end
 
+  # Keys that answer nothing, close together: when one of them is no longer
+  # ignored, what dota does then shows after the last.
+  #
+  # @param keys [Array<String>]
+  # @return [self]
+  def press_quickly(*keys)
+    keys.each do |key|
+      keyboard.write(key)
+      sleep 0.02
+    end
+    settle
+    self
+  end
+
   # Closes the terminal's other end, as closing its window does.
   #
   # @return [self]

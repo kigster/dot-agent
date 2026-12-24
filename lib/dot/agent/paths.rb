@@ -141,6 +141,9 @@ module Dot
       # @return [String] the record of every hook `dota hooks` added, and to which file
       def hooks_record = File.join(work, "hooks.json")
 
+      # @return [String] remembers that the rugged gem could not be installed here
+      def rugged_memo = File.join(work, "rugged-not-installed")
+
       # @return [String] the vendored rules that tell a secret
       def secret_rules = File.join(gem_root, "vendor", "gitleaks", "rules.json")
 
