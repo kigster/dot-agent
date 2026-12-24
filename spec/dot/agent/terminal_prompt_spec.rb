@@ -75,8 +75,10 @@ RSpec.describe Dot::Agent::TerminalPrompt do
         person.join
       end
 
-      it("takes every key itself") { expect(echoes.uniq).to eq([false]) }
-      it("gives the terminal back as it was") { expect(screen).to be_echo }
+      it "takes every key itself, gives the terminal back as it was", :aggregate_failures do
+        expect(echoes.uniq).to eq([false])
+        expect(screen).to be_echo
+      end
     end
 
     describe "when the terminal hangs up at #{what}" do

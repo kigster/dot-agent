@@ -27,11 +27,13 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#owner", type: :aruba do
     describe "with #{key} in git's configuration" do
       let(:settings) { configured }
 
-      it { is_expected.to have_exit_status(0) }
-      it { expect(gh_calls).to include("repo create github.com/grace-hopper/my-dot-agent-config --private") }
-      it("does not ask gh") { expect(gh_calls.grep(/api user/)).to be_empty }
-      it { expect(stderr).to include("created by dota", "published the profile to git@github.com:grace-hopper/my-dot-agent-config.git (private)") }
-      it { expect(HermeticGit.git(profile, "config", "remote.origin.url").strip).to eq("git@github.com:grace-hopper/my-dot-agent-config.git") }
+      it "does not ask gh", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(gh_calls).to include("repo create github.com/grace-hopper/my-dot-agent-config --private")
+        expect(gh_calls.grep(/api user/)).to be_empty
+        expect(stderr).to include("created by dota", "published the profile to git@github.com:grace-hopper/my-dot-agent-config.git (private)")
+        expect(HermeticGit.git(profile, "config", "remote.origin.url").strip).to eq("git@github.com:grace-hopper/my-dot-agent-config.git")
+      end
 
       describe "and no REPO" do
         let(:arguments) { "" }
@@ -57,10 +59,12 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#owner", type: :aruba do
         let(:switches) { markers }
         let(:settings) { configured }
 
-        it { is_expected.to have_exit_status(64) }
-        it { expect(stderr).to include("cannot tell your GitHub username", cause, "name the repository as USER/REPO: `dota local generate USER/#{name}`", "`git config --global github.user USER`") }
-        it { expect(File).not_to exist(File.join(home, ".config")) }
-        it { expect(gh_calls.grep(/create/)).to be_empty }
+        it "gives the whole result", :aggregate_failures do
+          expect(command).to have_exit_status(64)
+          expect(stderr).to include("cannot tell your GitHub username", cause, "name the repository as USER/REPO: `dota local generate USER/#{name}`", "`git config --global github.user USER`")
+          expect(File).not_to exist(File.join(home, ".config"))
+          expect(gh_calls.grep(/create/)).to be_empty
+        end
       end
     end
   end
@@ -70,8 +74,10 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#owner", type: :aruba do
       let(:arguments) { typed }
       let(:settings) { { "github.user" => "Grace Hopper" } }
 
-      it { is_expected.to have_exit_status(0) }
-      it { expect(gh_calls.grep(/api user/)).to be_empty }
+      it "gives the whole result", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(gh_calls.grep(/api user/)).to be_empty
+      end
     end
   end
 end

@@ -52,11 +52,13 @@ RSpec.describe Dot::Agent::Publish::Run do
 
     before { run }
 
-    it { expect(created).to eq([true]) }
-    it { expect(err.string).to include("published the profile to git@git.example.com:alan/config.git\n") }
-    it { expect(err.string).to include("next: `dota configure --profile #{profile.shellescape}`") }
-    it { expect(err.string).to include("on another machine: `dota local clone git@git.example.com:alan/config.git`") }
-    it { expect(err.string).not_to include("(private)") }
+    it "gives the whole result", :aggregate_failures do
+      expect(created).to eq([true])
+      expect(err.string).to include("published the profile to git@git.example.com:alan/config.git\n")
+      expect(err.string).to include("next: `dota configure --profile #{profile.shellescape}`")
+      expect(err.string).to include("on another machine: `dota local clone git@git.example.com:alan/config.git`")
+      expect(err.string).not_to include("(private)")
+    end
   end
 
   describe "when an overwrite is refused by git" do

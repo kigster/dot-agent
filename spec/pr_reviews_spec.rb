@@ -352,9 +352,11 @@ RSpec.describe "resources/skills/pr-review-cycle/scripts/pr-reviews" do
       context "with `gh #{command}` failing" do
         let(:gh_options) { { fail: [command] } }
 
-        its(:code) { is_expected.to eq(4) }
-        its(:out) { is_expected.to be_empty }
-        its(:err) { is_expected.to include("API rate limit exceeded", "survey failed") }
+        it "gives the whole result", :aggregate_failures do
+          expect(result.code).to eq(4)
+          expect(result.out).to be_empty
+          expect(result.err).to include("API rate limit exceeded", "survey failed")
+        end
       end
     end
   end

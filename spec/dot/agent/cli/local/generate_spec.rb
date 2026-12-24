@@ -37,19 +37,24 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
   describe "into the default directory" do
     before { run_command_and_stop("dota local generate -y #{arguments}", fail_on_error: false) }
 
-    it { is_expected.to have_exit_status(0) }
-    it { expect(File.stat(profile).mode & 0o777).to eq(0o700) }
-    it { expect(YAML.safe_load_file(File.join(profile, ".dot-agent.yml"))).to eq("schema_version" => 1, "type" => "personal-profile") }
-    it { expect(profile_files).to include("config/configuration.schema.json", "context/forbidden-identities.md", "src/skills/.gitkeep", "src/plugins/.gitkeep") }
-    it("writes no configuration") { expect(profile_files).not_to include("config/configuration.yml") }
-    it("copies none of the gem's skills") { expect(profile_files.grep(/SKILL\.md/)).to be_empty }
-    it { expect(File.read(File.join(profile, "config", "AGENTS.md"))).not_to include("## Tools this profile installs") }
-    it("keeps the schema copy out of git") { expect(git_output(profile, "ls-files")).not_to include("configuration.schema.json") }
-    it("keeps configuration backups out of git") { expect(File.read(File.join(profile, ".gitignore"))).to include("config/*.backup.on.*") }
-    it { expect(git_output(bare, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n") }
-    it { expect(stderr).to include("created ~/.config/dot-agent/profile") }
-    it("names configure last") { expect(stderr.lines.last).to include("next: `dota configure`") }
-    it("names no --profile for the default location") { expect(stderr).not_to include("--profile") }
+    it "writes no configuration, copies none of the gem's skills, keeps the schema copy out of git", :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      expect(command).to have_exit_status(0)
+      expect(File.stat(profile).mode & 0o777).to eq(0o700)
+      expect(YAML.safe_load_file(File.join(profile, ".dot-agent.yml"))).to eq("schema_version" => 1, "type" => "personal-profile")
+      expect(profile_files).to include("config/configuration.schema.json", "context/forbidden-identities.md", "src/skills/.gitkeep", "src/plugins/.gitkeep")
+      expect(profile_files).not_to include("config/configuration.yml")
+      expect(profile_files.grep(/SKILL\.md/)).to be_empty
+      expect(File.read(File.join(profile, "config", "AGENTS.md"))).not_to include("## Tools this profile installs")
+      expect(git_output(profile, "ls-files")).not_to include("configuration.schema.json")
+      # keeps configuration backups out of git
+      expect(File.read(File.join(profile, ".gitignore"))).to include("config/*.backup.on.*")
+      expect(git_output(bare, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n")
+      expect(stderr).to include("created ~/.config/dot-agent/profile")
+      # names configure last
+      expect(stderr.lines.last).to include("next: `dota configure`")
+      # names no --profile for the default location
+      expect(stderr).not_to include("--profile")
+    end
 
     describe "and then configure" do
       before { run_command_and_stop("dota configure --flow curated", fail_on_error: false) }
@@ -60,9 +65,11 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
     describe "and then generate again" do
       before { run_command_and_stop("dota local generate -y #{bare}", fail_on_error: false) }
 
-      it { is_expected.to have_exit_status(0) }
-      it { is_expected.to have_output(%r{~/\.config/dot-agent/profile is published to #{Regexp.escape(bare)} already; `dota local push`}) }
-      it("changes nothing") { expect(git_output(bare, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n") }
+      it "changes nothing", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(command).to have_output(%r{~/\.config/dot-agent/profile is published to #{Regexp.escape(bare)} already; `dota local push`})
+        expect(git_output(bare, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n")
+      end
     end
   end
 
@@ -74,8 +81,10 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
       run_command_and_stop("dota local generate", fail_on_error: false)
     end
 
-    it { is_expected.to have_exit_status(0) }
-    it { expect(stderr).to include("published the profile to git@github.com:alan-turing/dot-agent-alan.git (private)") }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(0)
+      expect(stderr).to include("published the profile to git@github.com:alan-turing/dot-agent-alan.git (private)")
+    end
 
     describe "when USER is empty" do
       let(:user) { "" }
@@ -107,10 +116,12 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
 
     before { run_command_and_stop("dota local generate -y #{bare} '#{elsewhere}'", fail_on_error: false) }
 
-    it { is_expected.to have_exit_status(0) }
-    it { expect(File).to exist(File.join(elsewhere, ".dot-agent.yml")) }
-    it { expect(File).not_to exist(profile) }
-    it { expect(stderr).to include("dota configure --profile #{elsewhere.shellescape}") }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(0)
+      expect(File).to exist(File.join(elsewhere, ".dot-agent.yml"))
+      expect(File).not_to exist(profile)
+      expect(stderr).to include("dota configure --profile #{elsewhere.shellescape}")
+    end
   end
 
   describe "with a DIRECTORY and --profile" do
@@ -126,8 +137,10 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
       run_command_and_stop("dota local generate -y #{bare}", fail_on_error: false)
     end
 
-    it { is_expected.to have_exit_status(0) }
-    it { expect(File).to exist(File.join(profile, ".dot-agent.yml")) }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(0)
+      expect(File).to exist(File.join(profile, ".dot-agent.yml"))
+    end
   end
 
   describe "over a symbolic link" do
@@ -165,8 +178,10 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, type: :aruba do
       run_command_and_stop("dota local generate -y #{bare}", fail_on_error: false)
     end
 
-    it { is_expected.to have_exit_status(78) }
-    it { is_expected.to have_output(/git init .* failed: init refused/) }
-    it { expect(File).not_to exist(profile) }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(78)
+      expect(command).to have_output(/git init .* failed: init refused/)
+      expect(File).not_to exist(profile)
+    end
   end
 end

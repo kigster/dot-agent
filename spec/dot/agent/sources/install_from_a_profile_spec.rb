@@ -40,10 +40,12 @@ RSpec.describe Dot::Agent::Sources, "#install from a profile" do
   describe "a profile-local skill" do
     before { sources.install }
 
-    it { expect(installed_skills).to eq(%w[alpha beta notes]) }
-    it { expect(File.realpath(File.join(paths.skills, "notes"))).to eq(File.realpath(File.join(paths.profile, "src", "skills", "notes"))) }
-    it("records no checkout for it") { expect(manifest.fetch("checkouts").keys).to eq(%w[up]) }
-    it("copies nothing into staging") { expect(File).not_to exist(File.join(paths.staging, "mine")) }
+    it "records no checkout for it, copies nothing into staging", :aggregate_failures do
+      expect(installed_skills).to eq(%w[alpha beta notes])
+      expect(File.realpath(File.join(paths.skills, "notes"))).to eq(File.realpath(File.join(paths.profile, "src", "skills", "notes")))
+      expect(manifest.fetch("checkouts").keys).to eq(%w[up])
+      expect(File).not_to exist(File.join(paths.staging, "mine"))
+    end
   end
 
   describe "a profile-local skill with the name of a remote one" do
@@ -80,10 +82,12 @@ RSpec.describe Dot::Agent::Sources, "#install from a profile" do
       sources.install
     end
 
-    it { expect(installed_skills).to eq(%w[notes]) }
-    it { expect(File).not_to exist(File.join(paths.staging, "up")) }
-    it { expect(manifest.fetch("checkouts")).to eq({}) }
-    it { expect(output).to include("up: no longer in the profile, removing .sources/up") }
+    it "gives the whole result", :aggregate_failures do
+      expect(installed_skills).to eq(%w[notes])
+      expect(File).not_to exist(File.join(paths.staging, "up"))
+      expect(manifest.fetch("checkouts")).to eq({})
+      expect(output).to include("up: no longer in the profile, removing .sources/up")
+    end
   end
 
   describe "a source the profile removed, under a dry run" do
@@ -105,10 +109,12 @@ RSpec.describe Dot::Agent::Sources, "#install from a profile" do
       sources.install(refetch: true)
     end
 
-    it("keeps the links") { expect(installed_skills).to eq(%w[alpha beta notes]) }
-    it("keeps the checkout") { expect(File).to exist(File.join(paths.staging, "up", "skills", "alpha", "SKILL.md")) }
-    it("leaves no scratch behind") { expect(scratch).to be_empty }
-    it { expect(output).to include("up: git clone failed") }
+    it "keeps the links, keeps the checkout, leaves no scratch behind", :aggregate_failures do
+      expect(installed_skills).to eq(%w[alpha beta notes])
+      expect(File).to exist(File.join(paths.staging, "up", "skills", "alpha", "SKILL.md"))
+      expect(scratch).to be_empty
+      expect(output).to include("up: git clone failed")
+    end
   end
 
   describe "a first fetch that fails" do

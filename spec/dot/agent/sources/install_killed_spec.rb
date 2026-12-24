@@ -46,18 +46,22 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
       describe "then run normally" do
         before { sources.refresh }
 
-        it { expect(version).to eq(2) }
-        it { expect(installed_skills).to eq(%w[one-skill]) }
-        it { expect(leftovers).to be_empty }
-        it { expect(output).not_to include("already exists") }
+        it "gives the whole result", :aggregate_failures do
+          expect(version).to eq(2)
+          expect(installed_skills).to eq(%w[one-skill])
+          expect(leftovers).to be_empty
+          expect(output).not_to include("already exists")
+        end
       end
 
       # The killed run had not recorded the release it was bringing.
       describe "then run at the recorded commit" do
         before { sources.install }
 
-        it { expect(version).to eq(1) }
-        it { expect(leftovers).to be_empty }
+        it "gives the whole result", :aggregate_failures do
+          expect(version).to eq(1)
+          expect(leftovers).to be_empty
+        end
       end
 
       describe "then run with a newer release" do
@@ -66,8 +70,10 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
           sources.refresh
         end
 
-        it { expect(version).to eq(3) }
-        it { expect(output).not_to include("already exists") }
+        it "gives the whole result", :aggregate_failures do
+          expect(version).to eq(3)
+          expect(output).not_to include("already exists")
+        end
       end
 
       describe "then run when the source cannot be fetched" do
@@ -76,9 +82,11 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
           sources.refresh
         end
 
-        it { expect(version).to eq(%i[copying set_aside].include?(step) ? 1 : 2) }
-        it { expect(File).to exist(File.join(paths.skills, "one-skill", "SKILL.md")) }
-        it { expect(leftovers).to be_empty }
+        it "gives the whole result", :aggregate_failures do
+          expect(version).to eq(%i[copying set_aside].include?(step) ? 1 : 2)
+          expect(File).to exist(File.join(paths.skills, "one-skill", "SKILL.md"))
+          expect(leftovers).to be_empty
+        end
       end
     end
   end
@@ -161,9 +169,11 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
           install_and_copy
         end
 
-        it { expect(copied_version).to eq(latest) }
-        it { expect(hidden).to be_empty }
-        it { expect(output).not_to include("not as dot-agent left it") }
+        it "gives the whole result", :aggregate_failures do
+          expect(copied_version).to eq(latest)
+          expect(hidden).to be_empty
+          expect(output).not_to include("not as dot-agent left it")
+        end
       end
     end
 
@@ -194,9 +204,11 @@ RSpec.describe Dot::Agent::Sources, "#install, killed" do
         install_and_copy
       end
 
-      it { expect(copied_version).to eq(1) }
-      it { expect(output).not_to include("the profile no longer installs it") }
-      it { expect(output).to include("plugins/one: its source could not supply it in this run; what was installed before stays") }
+      it "gives the whole result", :aggregate_failures do
+        expect(copied_version).to eq(1)
+        expect(output).not_to include("the profile no longer installs it")
+        expect(output).to include("plugins/one: its source could not supply it in this run; what was installed before stays")
+      end
 
       it "follows the source again once it is back" do
         File.rename("#{market}-gone", market)

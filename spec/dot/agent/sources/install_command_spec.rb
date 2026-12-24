@@ -83,9 +83,11 @@ RSpec.describe Dot::Agent::Sources, "#install" do
 
     before { sources.install }
 
-    it { expect(installed_skills).to be_empty }
-    it("publishes nothing to staging") { expect(File).not_to exist(File.join(paths.staging, "cmd")) }
-    it("leaves no scratch") { expect(Dir.children(paths.staging).grep(/\A\.fetch-/)).to be_empty }
+    it "publishes nothing to staging, leaves no scratch", :aggregate_failures do
+      expect(installed_skills).to be_empty
+      expect(File).not_to exist(File.join(paths.staging, "cmd"))
+      expect(Dir.children(paths.staging).grep(/\A\.fetch-/)).to be_empty
+    end
 
     describe "and the next run" do
       before { sources.install }
@@ -99,8 +101,10 @@ RSpec.describe Dot::Agent::Sources, "#install" do
         sources.install
       end
 
-      it { expect(installed_skills).to eq(%w[alpha]) }
-      it { expect(runs).to eq(2) }
+      it "gives the whole result", :aggregate_failures do
+        expect(installed_skills).to eq(%w[alpha])
+        expect(runs).to eq(2)
+      end
     end
   end
 
@@ -123,18 +127,22 @@ RSpec.describe Dot::Agent::Sources, "#install" do
 
     before { 3.times { sources.install } }
 
-    it { expect(installed_skills).to be_empty }
-    it("runs it every time") { expect(runs).to eq(3) }
-    it { expect(output).not_to include("already installed") }
-    it { expect(File).not_to exist(File.join(paths.staging, "cmd", ".claude", "skills", "p")) }
+    it "runs it every time", :aggregate_failures do
+      expect(installed_skills).to be_empty
+      expect(runs).to eq(3)
+      expect(output).not_to include("already installed")
+      expect(File).not_to exist(File.join(paths.staging, "cmd", ".claude", "skills", "p"))
+    end
   end
 
   describe "a second install" do
     before { 2.times { sources.install } }
 
-    it("leaves the command alone") { expect(runs).to eq(1) }
-    it { expect(installed_skills).to eq(%w[alpha beta]) }
-    it { expect(output).to include("cmd: already installed") }
+    it "leaves the command alone", :aggregate_failures do
+      expect(runs).to eq(1)
+      expect(installed_skills).to eq(%w[alpha beta])
+      expect(output).to include("cmd: already installed")
+    end
   end
 
   describe "an install under --refetch, which fetches every source again" do

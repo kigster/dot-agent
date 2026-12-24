@@ -24,9 +24,11 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#route", type: :aruba do
   end
 
   shared_examples "a push that is refused" do |*said|
-    it { is_expected.to have_exit_status(78) }
-    it { expect(stderr).to include(*said) }
-    it("pushes nothing anywhere") { expect(refs_everywhere).to eq("") }
+    it "pushes nothing anywhere", :aggregate_failures do
+      expect(subject).to have_exit_status(78)
+      expect(stderr).to include(*said)
+      expect(refs_everywhere).to eq("")
+    end
   end
 
   describe "when GH_HOST names another host" do
@@ -42,8 +44,10 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#route", type: :aruba do
       let(:blank) { false }
       let(:arguments) { "my-dot-agent-config" }
 
-      it { is_expected.to have_exit_status(0) }
-      it("asks and creates on github.com") { expect(FakeGh.calls(state)).to all(match(%r{\A(?:repo \w+ github\.com/|api user --hostname github\.com )})) }
+      it "asks and creates on github.com", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(FakeGh.calls(state)).to all(match(%r{\A(?:repo \w+ github\.com/|api user --hostname github\.com )}))
+      end
     end
   end
 
@@ -115,8 +119,10 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#route", type: :aruba do
     describe "that is the same repository over https" do
       let(:pushurls) { ["https://github.com/alan-turing/my-dot-agent-config"] }
 
-      it { is_expected.to have_exit_status(0) }
-      it { expect(remote_subjects).to eq("Start my dot-agent profile\n") }
+      it "gives the whole result", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(remote_subjects).to eq("Start my dot-agent profile\n")
+      end
     end
   end
 end

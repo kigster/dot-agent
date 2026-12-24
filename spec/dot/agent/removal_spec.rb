@@ -131,14 +131,16 @@ RSpec.describe Dot::Agent::Removal do
   describe "a home nobody touched since the install" do
     before { removal }
 
-    it("keeps only what dota never installed") { expect(tree).to eq(%w[.claude/settings.json]) }
-    it("leaves no empty ~/.agents") { expect(File).not_to exist(paths.agents) }
-    it("leaves the remote repository") { expect(HermeticGit.git(File.join(root, "profile.git"), "log", "--format=%s", "main")).to eq("seed\n") }
-    it("leaves the work directory, and says so") { expect([File.directory?(paths.work), output]).to match([true, include(paths.work)]) }
-    it("says what it removed") { expect(output).to include("removed 5 files and 10 links") }
-    it { expect(output).to include("removed the profile") }
-
-    it "lists all of it first", :aggregate_failures do
+    it "keeps only what dota never installed, leaves no empty ~/.agents, leaves the remote repository", :aggregate_failures do
+      expect(tree).to eq(%w[.claude/settings.json])
+      expect(File).not_to exist(paths.agents)
+      expect(HermeticGit.git(File.join(root, "profile.git"), "log", "--format=%s", "main")).to eq("seed\n")
+      # leaves the work directory, and says so
+      expect([File.directory?(paths.work), output]).to match([true, include(paths.work)])
+      # says what it removed
+      expect(output).to include("removed 5 files and 10 links")
+      expect(output).to include("removed the profile")
+      # lists all of it first
       expect(output).to include("~/.agents/AGENTS.md", "~/.agents/skills/tidy (2 files)", "~/.claude/CLAUDE.md", "~/.config/dot-agent/profile")
       expect(output.index("~/.agents/skills/tidy")).to be < output.index("removed 5 files")
     end
@@ -155,22 +157,20 @@ RSpec.describe Dot::Agent::Removal do
       removal
     end
 
-    it "stays" do
+    it "stays, is reported once, is reported, takes the folders left empty, but not one somebody made", :aggregate_failures do
       expect(tree).to eq(%w[.agents/skills/mine/SKILL.md .agents/skills/tidy/SKILL.md .agents/skills/tidy/notes/a.md
                             .claude/settings.json .codex/AGENTS.md].unshift(".agents/.dot-agent-installed.csv"))
-    end
-
-    it("is reported once") { expect(output.scan("~/.codex/AGENTS.md kept").size).to eq(1) }
-    it("is reported") { expect(output).to include("~/.agents/skills/tidy/SKILL.md kept: changed since dota installed it", "~/.agents/skills/tidy/notes/a.md kept: dota did not install it", "~/.codex/AGENTS.md kept: changed") }
-    it("takes the folders left empty, but not one somebody made") { expect(Dir.children(at(".agents/skills/tidy")).sort).to eq(%w[SKILL.md drafts notes]) }
-    it("says ~/.agents still holds something") { expect(output).to include("#{paths.agents} still holds files") }
-
-    it "is all the record still has" do
+      expect(output.scan("~/.codex/AGENTS.md kept").size).to eq(1)
+      expect(output).to include("~/.agents/skills/tidy/SKILL.md kept: changed since dota installed it", "~/.agents/skills/tidy/notes/a.md kept: dota did not install it", "~/.codex/AGENTS.md kept: changed")
+      expect(Dir.children(at(".agents/skills/tidy")).sort).to eq(%w[SKILL.md drafts notes])
+      # says ~/.agents still holds something
+      expect(output).to include("#{paths.agents} still holds files")
+      # is all the record still has
       expect(File.read(at(".agents/.dot-agent-installed.csv")))
         .to eq("path,kind,sha256,target,written_by\n.agents/skills/tidy/SKILL.md,file,#{Digest::SHA256.hexdigest("tidy\n")},,dota\n.codex/AGENTS.md,link,,../.agents/AGENTS.md,\n")
+      # still removes the profile
+      expect(File).not_to exist(profile)
     end
-
-    it("still removes the profile") { expect(File).not_to exist(profile) }
   end
 
   describe "a file that a link took the place of" do
@@ -184,8 +184,10 @@ RSpec.describe Dot::Agent::Removal do
 
     let(:backup) { Dir.glob(at(".gemini/AGENTS.md.backup.on.*")).first }
 
-    it("loses the link") { expect(File).not_to be_symlink(at(".gemini/AGENTS.md")) }
-    it("stays under its dated name, and is named") { expect([File.read(backup), output]).to match(["mine\n", include("#{backup} is a file of yours")]) }
+    it "loses the link, stays under its dated name, and is named", :aggregate_failures do
+      expect(File).not_to be_symlink(at(".gemini/AGENTS.md"))
+      expect([File.read(backup), output]).to match(["mine\n", include("#{backup} is a file of yours")])
+    end
   end
 
   describe "a dry run" do
@@ -271,8 +273,10 @@ RSpec.describe Dot::Agent::Removal do
         removal
       end
 
-      it("keeps the edit") { expect(File.read(at(".agents/AGENTS.md"))).to eq("mine\n") }
-      it { expect(output).to include("~/.agents/AGENTS.md kept: changed") }
+      it "keeps the edit", :aggregate_failures do
+        expect(File.read(at(".agents/AGENTS.md"))).to eq("mine\n")
+        expect(output).to include("~/.agents/AGENTS.md kept: changed")
+      end
     end
 
     describe "when the profile is edited while it waits" do
@@ -295,8 +299,10 @@ RSpec.describe Dot::Agent::Removal do
       removal
     end
 
-    it("goes too") { expect(File).not_to exist(paths.agents) }
-    it { expect(output).not_to include("still holds") }
+    it "goes too", :aggregate_failures do
+      expect(File).not_to exist(paths.agents)
+      expect(output).not_to include("still holds")
+    end
   end
 
   # The profile may be the only copy of what it holds.
@@ -627,9 +633,11 @@ RSpec.describe Dot::Agent::Removal do
       removal
     end
 
-    it("removes the link") { expect(File).not_to be_symlink(profile) }
-    it("keeps the checkout") { expect(File).to exist(File.join(checkout, "context/about.md")) }
-    it { expect(output).to include("#{checkout} is kept") }
+    it "removes the link, keeps the checkout", :aggregate_failures do
+      expect(File).not_to be_symlink(profile)
+      expect(File).to exist(File.join(checkout, "context/about.md"))
+      expect(output).to include("#{checkout} is kept")
+    end
   end
 
   describe "a machine with no install record" do
@@ -638,9 +646,11 @@ RSpec.describe Dot::Agent::Removal do
       removal
     end
 
-    it("removes no installed file") { expect(File).to exist(at(".agents/skills/tidy/SKILL.md")) }
-    it { expect(output).to include("there is no install record in ~/.agents") }
-    it { expect(File).not_to exist(profile) }
+    it "removes no installed file", :aggregate_failures do
+      expect(File).to exist(at(".agents/skills/tidy/SKILL.md"))
+      expect(output).to include("there is no install record in ~/.agents")
+      expect(File).not_to exist(profile)
+    end
   end
 
   describe "a record that names what dota did not install" do
@@ -670,9 +680,11 @@ RSpec.describe Dot::Agent::Removal do
 
       before { removal }
 
-      it("removes none of them") { expect(tree).to include(".claude/theirs", ".codex/skills/theirs", "real/SKILL.md") }
-      it("removes what it did install") { expect(tree).not_to include(".agents/skills/tidy/SKILL.md") }
-      it { expect(output).to include("~/.claude/theirs kept: not a place dota links from") }
+      it "removes none of them, removes what it did install", :aggregate_failures do
+        expect(tree).to include(".claude/theirs", ".codex/skills/theirs", "real/SKILL.md")
+        expect(tree).not_to include(".agents/skills/tidy/SKILL.md")
+        expect(output).to include("~/.claude/theirs kept: not a place dota links from")
+      end
     end
   end
 
@@ -683,8 +695,10 @@ RSpec.describe Dot::Agent::Removal do
       removal
     end
 
-    it("removes nothing through it") { expect(tree).to include("my-skills/tidy/SKILL.md", ".agents/skills") }
-    it { expect(output).to include("~/.agents/skills/tidy/SKILL.md kept: a folder on the way to it is a symbolic link") }
+    it "removes nothing through it", :aggregate_failures do
+      expect(tree).to include("my-skills/tidy/SKILL.md", ".agents/skills")
+      expect(output).to include("~/.agents/skills/tidy/SKILL.md kept: a folder on the way to it is a symbolic link")
+    end
   end
 
   # A folder nobody may write in, so what is in it cannot be deleted.

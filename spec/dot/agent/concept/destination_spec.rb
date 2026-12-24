@@ -34,11 +34,14 @@ RSpec.describe Dot::Agent::Concept::Destination do
 
       before { explain }
 
-      it { expect(saved).to start_with(start) }
-      it("opens nothing") { expect(runner.commands).to be_empty }
-      it("names the file on STDERR") { expect(err.string).to include("wrote #{output}") }
-      it("prints nothing on STDOUT") { expect(stream.string).to be_empty }
-      it("leaves nothing beside it, or in the temporary directory") { expect(Dir.children(folder) + Dir.children(scratch)).to eq(["dota.out"]) }
+      it "opens nothing, names the file on STDERR, prints nothing on STDOUT", :aggregate_failures do
+        expect(saved).to start_with(start)
+        expect(runner.commands).to be_empty
+        expect(err.string).to include("wrote #{output}")
+        expect(stream.string).to be_empty
+        # leaves nothing beside it, or in the temporary directory
+        expect(Dir.children(folder) + Dir.children(scratch)).to eq(["dota.out"])
+      end
     end
   end
 
@@ -188,10 +191,12 @@ RSpec.describe Dot::Agent::Concept::Destination do
 
         before { explain }
 
-        it { expect(stream.string).to start_with(start) }
-        it { expect(stream.string).to include(format == :pdf ? "%%EOF" : "dota install") }
-        it("says nothing else") { expect(err.string).to be_empty }
-        it { expect(runner.commands).to be_empty }
+        it "says nothing else", :aggregate_failures do
+          expect(stream.string).to start_with(start)
+          expect(stream.string).to include(format == :pdf ? "%%EOF" : "dota install")
+          expect(err.string).to be_empty
+          expect(runner.commands).to be_empty
+        end
       end
     end
 

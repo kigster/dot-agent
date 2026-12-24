@@ -63,8 +63,10 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
     describe "concept explain #{flag}" do
       let(:argv) { "concept explain #{flag}" }
 
-      it { is_expected.to have_exit_status(0) }
-      it { expect(arguments_of("less").first).to eq("-R") }
+      it "gives the whole result", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(arguments_of("less").first).to eq("-R")
+      end
     end
   end
 
@@ -72,9 +74,11 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
     describe "concept explain #{flag}" do
       let(:argv) { "concept explain #{flag}" }
 
-      it { is_expected.to have_exit_status(0) }
-      it { expect(opened).to match([end_with(extension)]) }
-      it { expect(File).to exist(opened.first) }
+      it "gives the whole result", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(opened).to match([end_with(extension)])
+        expect(File).to exist(opened.first)
+      end
     end
   end
 
@@ -91,20 +95,24 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
     describe "concept explain #{flags}" do
       let(:argv) { "concept explain #{flags}" }
 
-      it { is_expected.to have_exit_status(0) }
-      it { expect(File.binread(expand_path(name))).to start_with(start) }
-      it("opens nothing") { expect(opened).to be_nil }
-      it { expect(command.stdout).to be_empty }
-      it { expect(command.stderr).to include("wrote saved.") }
+      it "opens nothing", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(File.binread(expand_path(name))).to start_with(start)
+        expect(opened).to be_nil
+        expect(command.stdout).to be_empty
+        expect(command.stderr).to include("wrote saved.")
+      end
     end
   end
 
   describe "concept explain --pdf -o -" do
     let(:argv) { "concept explain --pdf -o -" }
 
-    it { is_expected.to have_exit_status(0) }
-    it { expect(command.stdout).to start_with("%PDF-") }
-    it { expect(command.stderr).to be_empty }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(0)
+      expect(command.stdout).to start_with("%PDF-")
+      expect(command.stderr).to be_empty
+    end
   end
 
   describe "an existing file" do
@@ -152,10 +160,12 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
   describe "concept mermaid" do
     let(:argv) { "concept mermaid" }
 
-    it { is_expected.to have_exit_status(0) }
-    it { expect(opened).to match([end_with("dota-concept.html")]) }
-    it { expect(File.read(opened.first)).to include("dota local generate") }
-    it("prints nothing a pipe would take") { expect(command.stdout).to be_empty }
-    it("says where the page is") { expect(command.stderr).to include(opened.first) }
+    it "prints nothing a pipe would take, says where the page is", :aggregate_failures do
+      expect(command).to have_exit_status(0)
+      expect(opened).to match([end_with("dota-concept.html")])
+      expect(File.read(opened.first)).to include("dota local generate")
+      expect(command.stdout).to be_empty
+      expect(command.stderr).to include(opened.first)
+    end
   end
 end

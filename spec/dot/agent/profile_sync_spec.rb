@@ -44,8 +44,10 @@ RSpec.describe Dot::Agent::ProfileSync do
 
     before { sync }
 
-    it { expect(log_of(bare)).to eq("Update my dot-agent profile\nStart my dot-agent profile\n") }
-    it { expect(err.string).to include("committed your profile as \"Update my dot-agent profile\"", "origin is #{bare}", "pushed your profile to origin (#{bare})") }
+    it "gives the whole result", :aggregate_failures do
+      expect(log_of(bare)).to eq("Update my dot-agent profile\nStart my dot-agent profile\n")
+      expect(err.string).to include("committed your profile as \"Update my dot-agent profile\"", "origin is #{bare}", "pushed your profile to origin (#{bare})")
+    end
   end
 
   describe "with what a killed pull left beside the manifest" do
@@ -57,8 +59,10 @@ RSpec.describe Dot::Agent::ProfileSync do
       sync
     end
 
-    it("commits the rest") { expect(HermeticGit.git(profile, "show", "--name-only", "--format=")).to eq("config/configuration.yml\n") }
-    it { expect(File.exist?(leftover)).to be(false) }
+    it "commits the rest", :aggregate_failures do
+      expect(HermeticGit.git(profile, "show", "--name-only", "--format=")).to eq("config/configuration.yml\n")
+      expect(File.exist?(leftover)).to be(false)
+    end
 
     context "when it is a dry run" do
       let(:dry_run) { true }
@@ -70,10 +74,12 @@ RSpec.describe Dot::Agent::ProfileSync do
   describe "with nobody at a terminal" do
     before { sync }
 
-    it { expect(err.string).to include("has changes that are not committed", "git -C #{profile} add --all && git -C #{profile} commit -m Update\\ my\\ dot-agent\\ profile") }
-    it { expect(err.string).to include("git -C #{profile} push -u origin HEAD") }
-    it("commits nothing") { expect(log_of(profile)).to eq("Start my dot-agent profile\n") }
-    it("lists what a commit would take") { expect(err.string).to include("     M config/configuration.yml") }
+    it "commits nothing, lists what a commit would take", :aggregate_failures do
+      expect(err.string).to include("has changes that are not committed", "git -C #{profile} add --all && git -C #{profile} commit -m Update\\ my\\ dot-agent\\ profile")
+      expect(err.string).to include("git -C #{profile} push -u origin HEAD")
+      expect(log_of(profile)).to eq("Start my dot-agent profile\n")
+      expect(err.string).to include("     M config/configuration.yml")
+    end
   end
 
   describe "limited to some paths" do
@@ -86,8 +92,10 @@ RSpec.describe Dot::Agent::ProfileSync do
       sync
     end
 
-    it("commits those") { expect(HermeticGit.git(profile, "show", "--name-only", "--format=")).to eq("context/new.md\n") }
-    it("leaves the rest") { expect(HermeticGit.git(profile, "status", "--porcelain")).to eq(" M config/configuration.yml\n") }
+    it "commits those, leaves the rest", :aggregate_failures do
+      expect(HermeticGit.git(profile, "show", "--name-only", "--format=")).to eq("context/new.md\n")
+      expect(HermeticGit.git(profile, "status", "--porcelain")).to eq(" M config/configuration.yml\n")
+    end
 
     context "when the list is empty" do
       let(:only) { [] }
@@ -122,8 +130,10 @@ RSpec.describe Dot::Agent::ProfileSync do
 
     before { sync }
 
-    it { expect(prompt).to have_received(:yes?).with("Commit your profile as \"Update my dot-agent profile\" and push it to origin?", default: true) }
-    it { expect(log_of(bare)).to start_with("Update my dot-agent profile\n") }
+    it "gives the whole result", :aggregate_failures do
+      expect(prompt).to have_received(:yes?).with("Commit your profile as \"Update my dot-agent profile\" and push it to origin?", default: true)
+      expect(log_of(bare)).to start_with("Update my dot-agent profile\n")
+    end
   end
 
   describe "at a terminal, answering no" do
@@ -157,9 +167,11 @@ RSpec.describe Dot::Agent::ProfileSync do
 
     before { sync }
 
-    it { expect(prompt).to have_received(:yes?).with("Push your profile to origin?", default: true) }
-    it { expect(err.string).to include("has commits that are not pushed") }
-    it { expect(log_of(bare)).to eq("Start my dot-agent profile\n") }
+    it "gives the whole result", :aggregate_failures do
+      expect(prompt).to have_received(:yes?).with("Push your profile to origin?", default: true)
+      expect(err.string).to include("has commits that are not pushed")
+      expect(log_of(bare)).to eq("Start my dot-agent profile\n")
+    end
   end
 
   describe "with nothing to commit or push" do
@@ -228,8 +240,10 @@ RSpec.describe Dot::Agent::ProfileSync do
       ENV.delete("GIT_DIR")
     end
 
-    it { expect(log_of(unrelated)).to eq("Unrelated\n") }
-    it { expect(log_of(bare)).to start_with("Update my dot-agent profile\n") }
+    it "gives the whole result", :aggregate_failures do
+      expect(log_of(unrelated)).to eq("Unrelated\n")
+      expect(log_of(bare)).to start_with("Update my dot-agent profile\n")
+    end
   end
 
   describe "for a repository git cannot read" do
@@ -267,9 +281,11 @@ RSpec.describe Dot::Agent::ProfileSync do
         sync
       end
 
-      it("asks nothing") { expect(prompt).not_to have_received(:yes?) }
-      it { expect(log_of(bare)).to eq("Start my dot-agent profile\n") }
-      it { expect(err.string).to include("origin dropped a commit that your profile still has", "Add a secret", "so your profile was not pushed") }
+      it "asks nothing", :aggregate_failures do
+        expect(prompt).not_to have_received(:yes?)
+        expect(log_of(bare)).to eq("Start my dot-agent profile\n")
+        expect(err.string).to include("origin dropped a commit that your profile still has", "Add a secret", "so your profile was not pushed")
+      end
     end
 
     describe "and a pull has seen that, with changes to commit" do
@@ -281,9 +297,11 @@ RSpec.describe Dot::Agent::ProfileSync do
         sync
       end
 
-      it("offers the commit alone") { expect(prompt).to have_received(:yes?).with("Commit your profile as \"Update my dot-agent profile\"?", default: true) }
-      it { expect(log_of(profile)).to start_with("Update my dot-agent profile\nAdd a secret\n") }
-      it { expect(log_of(bare)).to eq("Start my dot-agent profile\n") }
+      it "offers the commit alone", :aggregate_failures do
+        expect(prompt).to have_received(:yes?).with("Commit your profile as \"Update my dot-agent profile\"?", default: true)
+        expect(log_of(profile)).to start_with("Update my dot-agent profile\nAdd a secret\n")
+        expect(log_of(bare)).to eq("Start my dot-agent profile\n")
+      end
     end
 
     describe "and nothing here knows yet, with -y and changes to commit" do

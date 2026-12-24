@@ -44,10 +44,12 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     describe "--with #{name}" do
       let(:flags) { "--with #{name}" }
 
-      it { is_expected.to have_exit_status(0) }
-      it { expect(command.stdout).to eq("") }
-      it { expect(arguments_of(program_and_flags.first)).to eq([*program_and_flags.drop(1), config_file]) }
-      it { expect(command.stderr).to include("#{config_file} is valid") }
+      it "gives the whole result", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(command.stdout).to eq("")
+        expect(arguments_of(program_and_flags.first)).to eq([*program_and_flags.drop(1), config_file])
+        expect(command.stderr).to include("#{config_file} is valid")
+      end
     end
   end
 
@@ -198,39 +200,47 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
       "sources:\n  - name: bad\n    type: skills\n    repo: git@example.com:x.git\n    include_skills: \"/(unclosed/\"\n"
     end
 
-    it { is_expected.to have_exit_status(78) }
-    it { expect(command.stdout).to eq("") }
-    it { expect(command.stderr).to include("not a valid regular expression", "stays as you edited it") }
-    it { expect(File.read(config_file)).to eq(replacement) }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(78)
+      expect(command.stdout).to eq("")
+      expect(command.stderr).to include("not a valid regular expression", "stays as you edited it")
+      expect(File.read(config_file)).to eq(replacement)
+    end
   end
 
   describe "when the edit leaves a YAML syntax error" do
     let(:flags) { "--with vim" }
     let(:replacement) { "sources: [unclosed\n" }
 
-    it { is_expected.to have_exit_status(78) }
-    it { expect(command.stderr).to include("is not valid YAML", "stays as you edited it") }
-    it { expect(command.stdout).to eq("") }
-    it { expect(File.read(config_file)).to eq(replacement) }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(78)
+      expect(command.stderr).to include("is not valid YAML", "stays as you edited it")
+      expect(command.stdout).to eq("")
+      expect(File.read(config_file)).to eq(replacement)
+    end
   end
 
   describe "when the editor is interrupted" do
     let(:flags) { "--with vim" }
     let(:signal) { "INT" }
 
-    it { is_expected.to have_exit_status(130) }
-    it { expect(command.stderr).to include("interrupted while vim was open", "not validated") }
-    it { expect(command.stdout).to eq("") }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(130)
+      expect(command.stderr).to include("interrupted while vim was open", "not validated")
+      expect(command.stdout).to eq("")
+    end
   end
 
   describe "when the edit makes the file invalid" do
     let(:flags) { "--with vim" }
     let(:replacement) { invalid_config }
 
-    it { is_expected.to have_exit_status(78) }
-    it { expect(command.stdout).to eq("") }
-    it { expect(command.stderr).to include("breaks the schema", "stays as you edited it") }
-    it { expect(File.read(config_file)).to eq(invalid_config) }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(78)
+      expect(command.stdout).to eq("")
+      expect(command.stderr).to include("breaks the schema", "stays as you edited it")
+      expect(File.read(config_file)).to eq(invalid_config)
+    end
   end
 
   describe "when the edit leaves a valid file" do
@@ -246,10 +256,12 @@ RSpec.describe Dot::Agent::CLI::Configure, type: :aruba do
     let(:replacement) { invalid_config }
     let(:status) { 3 }
 
-    it { is_expected.to have_exit_status(1) }
-    it { expect(command.stdout).to eq("") }
-    it { expect(command.stderr).to include("vim exited with status 3", "not validated") }
-    it { expect(command.stderr).not_to include("breaks the schema") }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(1)
+      expect(command.stdout).to eq("")
+      expect(command.stderr).to include("vim exited with status 3", "not validated")
+      expect(command.stderr).not_to include("breaks the schema")
+    end
   end
 
   describe "-n" do

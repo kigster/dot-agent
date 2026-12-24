@@ -32,33 +32,37 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
   end
 
   describe "with a name" do
-    it { is_expected.to have_exit_status(0) }
-    its(:stdout) { is_expected.to eq("") }
-    it { expect(stderr).to include("published the profile to git@github.com:alan-turing/my-dot-agent-config.git (private)") }
-    it { expect(stderr).to match(/\d+ files on branch main, from /) }
-    it { expect(stderr).to include("next: `dota configure`, to choose what the profile installs") }
-    it { expect(stderr).to include("on another machine: `dota local clone git@github.com:alan-turing/my-dot-agent-config.git`") }
-    it { expect(stderr).not_to include("commit it, then") }
-    it { expect(gh_calls).to include("repo create github.com/alan-turing/my-dot-agent-config --private") }
-    it { expect(gh_calls.grep(/--public|--internal/)).to be_empty }
-    it { expect(File.stat(profile).mode & 0o777).to eq(0o700) }
-    it { expect(local_log).to eq("Start my dot-agent profile\n") }
-    it { expect(git_output(remote_repository, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n") }
-    it { expect(git_output(profile, "log", "--format=%B")).not_to match(/Co-Authored-By|Claude|Generated with/i) }
-    it { expect(git_output(profile, "log", "--format=%an <%ae>")).to eq("Alan Turing <alan.turing@manchester.edu>\n") }
-    it { expect(git_output(profile, "ls-files")).to include(".dot-agent.yml", "config/AGENTS.md") }
-    it { expect(git_output(profile, "ls-files")).not_to include("config/configuration.yml") }
-    it { expect(git_output(profile, "ls-files")).not_to include("configuration.schema.json") }
-    it { expect(git_output(profile, "status", "--porcelain")).to eq("") }
-    it { expect(HermeticGit.git(profile, "config", "remote.origin.url").strip).to eq("git@github.com:alan-turing/my-dot-agent-config.git") }
+    it "gives the whole result", :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      expect(command).to have_exit_status(0)
+      expect(command.stdout).to eq("")
+      expect(stderr).to include("published the profile to git@github.com:alan-turing/my-dot-agent-config.git (private)")
+      expect(stderr).to match(/\d+ files on branch main, from /)
+      expect(stderr).to include("next: `dota configure`, to choose what the profile installs")
+      expect(stderr).to include("on another machine: `dota local clone git@github.com:alan-turing/my-dot-agent-config.git`")
+      expect(stderr).not_to include("commit it, then")
+      expect(gh_calls).to include("repo create github.com/alan-turing/my-dot-agent-config --private")
+      expect(gh_calls.grep(/--public|--internal/)).to be_empty
+      expect(File.stat(profile).mode & 0o777).to eq(0o700)
+      expect(local_log).to eq("Start my dot-agent profile\n")
+      expect(git_output(remote_repository, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n")
+      expect(git_output(profile, "log", "--format=%B")).not_to match(/Co-Authored-By|Claude|Generated with/i)
+      expect(git_output(profile, "log", "--format=%an <%ae>")).to eq("Alan Turing <alan.turing@manchester.edu>\n")
+      expect(git_output(profile, "ls-files")).to include(".dot-agent.yml", "config/AGENTS.md")
+      expect(git_output(profile, "ls-files")).not_to include("config/configuration.yml")
+      expect(git_output(profile, "ls-files")).not_to include("configuration.schema.json")
+      expect(git_output(profile, "status", "--porcelain")).to eq("")
+      expect(HermeticGit.git(profile, "config", "remote.origin.url").strip).to eq("git@github.com:alan-turing/my-dot-agent-config.git")
+    end
   end
 
   describe "with owner/name" do
     let(:name) { "alan-turing/my-dot-agent-config" }
 
-    it { is_expected.to have_exit_status(0) }
-    it("never asks who the user is") { expect(gh_calls).not_to include("api user --hostname github.com --jq .login") }
-    it { expect(gh_calls).to include("repo create github.com/alan-turing/my-dot-agent-config --private") }
+    it "never asks who the user is", :aggregate_failures do
+      expect(command).to have_exit_status(0)
+      expect(gh_calls).not_to include("api user --hostname github.com --jq .login")
+      expect(gh_calls).to include("repo create github.com/alan-turing/my-dot-agent-config --private")
+    end
   end
 
   describe "with --dry-run" do
@@ -69,12 +73,14 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
                               "#{File::PATH_SEPARATOR}#{super().fetch("PATH")}")
     end
 
-    it { is_expected.to have_exit_status(0) }
-    it { expect(stderr).to include("dry run: nothing committed, created or pushed, and the repository was not looked at") }
-    it { expect(stderr).to include("push it to git@github.com:alan-turing/my-dot-agent-config.git: created on GitHub, private, when it does not exist; after asking you when it is blank or not a profile; cloned instead, after asking you, when it is a profile; refused when it is public") }
-    it("asks gh who the user is, and nothing else") { expect(gh_calls).to eq(["api user --hostname github.com --jq .login"]) }
-    it("reads git's settings, and runs nothing else") { expect(File.readlines(git_log, chomp: true)).to all(match(/\A(?:--version|config --get (?:github\.user|user\.username))\z/)) }
-    it { expect(File).not_to exist(File.join(home, ".config")) }
+    it "asks gh who the user is, and nothing else, reads git's settings, and runs nothing else", :aggregate_failures do
+      expect(command).to have_exit_status(0)
+      expect(stderr).to include("dry run: nothing committed, created or pushed, and the repository was not looked at")
+      expect(stderr).to include("push it to git@github.com:alan-turing/my-dot-agent-config.git: created on GitHub, private, when it does not exist; after asking you when it is blank or not a profile; cloned instead, after asking you, when it is a profile; refused when it is public")
+      expect(gh_calls).to eq(["api user --hostname github.com --jq .login"])
+      expect(File.readlines(git_log, chomp: true)).to all(match(/\A(?:--version|config --get (?:github\.user|user\.username))\z/))
+      expect(File).not_to exist(File.join(home, ".config"))
+    end
   end
 
   describe "with --dry-run and an owner" do
@@ -108,17 +114,21 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
   describe "when gh is not signed in" do
     let(:switches) { ["signed-out"] }
 
-    it { is_expected.to have_exit_status(64) }
-    it { expect(stderr).to include("run `gh auth login`") }
-    it { expect(File).not_to exist(profile) }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(64)
+      expect(stderr).to include("run `gh auth login`")
+      expect(File).not_to exist(profile)
+    end
   end
 
   describe "when gh cannot tell whether the repository exists" do
     let(:switches) { ["view-broken"] }
 
-    it { is_expected.to have_exit_status(78) }
-    it { expect(stderr).to include("cannot check whether alan-turing/my-dot-agent-config exists: error connecting") }
-    it { expect(File).not_to exist(profile) }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(78)
+      expect(stderr).to include("cannot check whether alan-turing/my-dot-agent-config exists: error connecting")
+      expect(File).not_to exist(profile)
+    end
   end
 
   ["a..b", "a/b/c", "a/-b", "name;touch x"].each do |bad|
@@ -142,12 +152,14 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
       example.run
     end
 
-    it { is_expected.to have_exit_status(0) }
-    it { expect(gh_calls).to be_empty }
-    it { expect(stderr).to include("published the profile to #{remote}") }
-    it { expect(stderr).to include("on another machine: `dota local clone #{remote}`") }
-    it { expect(git_output(remote, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n") }
-    it { expect(git_output(profile, "remote", "get-url", "origin").strip).to eq(remote) }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(0)
+      expect(gh_calls).to be_empty
+      expect(stderr).to include("published the profile to #{remote}")
+      expect(stderr).to include("on another machine: `dota local clone #{remote}`")
+      expect(git_output(remote, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n")
+      expect(git_output(profile, "remote", "get-url", "origin").strip).to eq(remote)
+    end
   end
 
   # git runs in the profile directory: a path typed relative to where the
@@ -162,9 +174,11 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish", type: :aruba do
       example.run
     end
 
-    it { is_expected.to have_exit_status(0) }
-    it { expect(stderr).to include("published the profile to #{backup}") }
-    it { expect(git_output(profile, "remote", "get-url", "origin").strip).to eq(backup) }
-    it { expect(git_output(backup, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n") }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(0)
+      expect(stderr).to include("published the profile to #{backup}")
+      expect(git_output(profile, "remote", "get-url", "origin").strip).to eq(backup)
+      expect(git_output(backup, "log", "--format=%s", "main")).to eq("Start my dot-agent profile\n")
+    end
   end
 end

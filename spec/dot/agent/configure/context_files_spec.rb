@@ -69,12 +69,15 @@ RSpec.describe Dot::Agent::Configure::ContextFiles do
   describe "in a profile without the files" do
     before { run }
 
-    it("opens each template in turn") { expect(opened).to eq(names.map { [it, template(it), "vim"] }) }
-    it("commits what was written") { expect(committed).to eq(["context/about-me.md"]) }
-    it { expect(HermeticGit.git(profile, "log", "-1", "--format=%s").strip).to eq("Write my agent context") }
-    it("takes back the templates nobody wrote in") { expect(Dir.children(File.join(profile, "context"))).to eq(["about-me.md"]) }
-    it("leaves nothing for a later commit to sweep up") { expect(status).to be_empty }
-    it { expect(stderr.string).to include("context/how-i-like-to-work.md: unchanged, so it is not committed") }
+    it "opens each template in turn, commits what was written, takes back the templates nobody wrote in", :aggregate_failures do
+      expect(opened).to eq(names.map { [it, template(it), "vim"] })
+      expect(committed).to eq(["context/about-me.md"])
+      expect(HermeticGit.git(profile, "log", "-1", "--format=%s").strip).to eq("Write my agent context")
+      expect(Dir.children(File.join(profile, "context"))).to eq(["about-me.md"])
+      # leaves nothing for a later commit to sweep up
+      expect(status).to be_empty
+      expect(stderr.string).to include("context/how-i-like-to-work.md: unchanged, so it is not committed")
+    end
   end
 
   describe "with other work in the profile, staged and not" do

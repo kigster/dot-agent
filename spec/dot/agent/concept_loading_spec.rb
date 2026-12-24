@@ -17,6 +17,8 @@ RSpec.describe "loading the CLI" do # rubocop:disable RSpec/DescribeClass
     status.success? ? output : raise(output)
   end
 
-  it { is_expected.to include("loaded the command") }
-  it { is_expected.not_to match(/asciidown|asciidoctor|prawn|kramdown|rouge|tty.markdown|merbmaid/) }
+  it "gives the whole result", :aggregate_failures do
+    expect(loaded).to include("loaded the command")
+    expect(loaded).not_to match(/asciidown|asciidoctor|prawn|kramdown|rouge|tty.markdown|merbmaid/)
+  end
 end

@@ -27,12 +27,14 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
   describe "when gh cannot create the repository" do
     let(:switches) { ["create-fails"] }
 
-    it { is_expected.to have_exit_status(78) }
-    it { expect(stderr).to include("publishing failed: HTTP 502: Bad Gateway") }
-    it { expect(stderr).to include("the profile is committed in ~/.config/dot-agent/profile and nothing else changed here. To retry: gh repo create github.com/alan-turing/my-dot-agent-config --private && ") }
-    it { expect(stderr).to include("git -C #{profile} remote add origin git@github.com:alan-turing/my-dot-agent-config.git && git -C #{profile} push -u origin HEAD\n") }
-    it("keeps the profile and its commit") { expect(local_log).to eq("Start my dot-agent profile\n") }
-    its(:stdout) { is_expected.to eq("") }
+    it "keeps the profile and its commit", :aggregate_failures do
+      expect(command).to have_exit_status(78)
+      expect(stderr).to include("publishing failed: HTTP 502: Bad Gateway")
+      expect(stderr).to include("the profile is committed in ~/.config/dot-agent/profile and nothing else changed here. To retry: gh repo create github.com/alan-turing/my-dot-agent-config --private && ")
+      expect(stderr).to include("git -C #{profile} remote add origin git@github.com:alan-turing/my-dot-agent-config.git && git -C #{profile} push -u origin HEAD\n")
+      expect(local_log).to eq("Start my dot-agent profile\n")
+      expect(command.stdout).to eq("")
+    end
   end
 
   describe "when git refuses the push" do
@@ -45,20 +47,24 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
       example.run
     end
 
-    it { is_expected.to have_exit_status(78) }
-    it { expect(stderr).to match(/publishing failed: .*not today/m) }
-    it { expect(stderr).to include("To retry: git -C #{profile} push -u origin HEAD") }
-    it { expect(gh_calls).to be_empty }
-    it("keeps the profile and its commit") { expect(local_log).to eq("Start my dot-agent profile\n") }
+    it "keeps the profile and its commit", :aggregate_failures do
+      expect(command).to have_exit_status(78)
+      expect(stderr).to match(/publishing failed: .*not today/m)
+      expect(stderr).to include("To retry: git -C #{profile} push -u origin HEAD")
+      expect(gh_calls).to be_empty
+      expect(local_log).to eq("Start my dot-agent profile\n")
+    end
   end
 
   describe "when there is no repository at an address dota cannot create one at" do
     let(:arguments) { File.join(root, "nowhere.git") }
 
-    it { is_expected.to have_exit_status(78) }
-    it { expect(stderr).to include("cannot read #{arguments}", "dota creates repositories on github.com only; create this one, then try again. Nothing was changed") }
-    it { expect(gh_calls).to be_empty }
-    it { expect(File).not_to exist(File.join(home, ".config")) }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(78)
+      expect(stderr).to include("cannot read #{arguments}", "dota creates repositories on github.com only; create this one, then try again. Nothing was changed")
+      expect(gh_calls).to be_empty
+      expect(File).not_to exist(File.join(home, ".config"))
+    end
   end
 
   describe "when git does not know who the user is" do
@@ -85,11 +91,13 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
       let(:hooks) { File.join(root, "hooks") }
       let(:git_extra_config) { configure.call(hooks) }
 
-      it { is_expected.to have_exit_status(78) }
-      it { expect(stderr).to include(message) }
-      it { expect(stderr).to include("nothing was published, and the generated profile was removed so the same command can be run again") }
-      it("removes the profile, and the directories made for it") { expect(File).not_to exist(File.join(home, ".config")) }
-      it { expect(gh_calls.grep(/repo create/)).to be_empty }
+      it "removes the profile, and the directories made for it", :aggregate_failures do
+        expect(command).to have_exit_status(78)
+        expect(stderr).to include(message)
+        expect(stderr).to include("nothing was published, and the generated profile was removed so the same command can be run again")
+        expect(File).not_to exist(File.join(home, ".config"))
+        expect(gh_calls.grep(/repo create/)).to be_empty
+      end
 
       describe "and then the same command, with git fixed" do
         before do
@@ -97,8 +105,10 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
           run_command_and_stop("dota local generate #{arguments}", fail_on_error: false)
         end
 
-        it { is_expected.to have_exit_status(0) }
-        it { expect(local_log).to eq("Start my dot-agent profile\n") }
+        it "gives the whole result", :aggregate_failures do
+          expect(command).to have_exit_status(0)
+          expect(local_log).to eq("Start my dot-agent profile\n")
+        end
       end
     end
   end
@@ -112,8 +122,10 @@ RSpec.describe Dot::Agent::CLI::Local::Generate, "#publish_failures", type: :aru
       run_command_and_stop("dota local generate #{arguments}", fail_on_error: false)
     end
 
-    it { is_expected.to have_exit_status(78) }
-    it("keeps the directory the owner made, and empties it") { expect(Dir.children(expand_path("mine"))).to be_empty }
+    it "keeps the directory the owner made, and empties it", :aggregate_failures do
+      expect(command).to have_exit_status(78)
+      expect(Dir.children(expand_path("mine"))).to be_empty
+    end
   end
 
   describe "when the remote carries credentials" do

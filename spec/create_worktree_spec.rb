@@ -106,8 +106,10 @@ RSpec.describe "resources/bin/create-worktree" do
   end
 
   describe "the happy path" do
-    its(:out) { is_expected.to eq("#{worktree}\n") }
-    it { is_expected.to be_success }
+    it "gives the whole result", :aggregate_failures do
+      expect(result.out).to eq("#{worktree}\n")
+      expect(result).to be_success
+    end
 
     it "creates the worktree under .worktrees without the user prefix" do
       result
@@ -169,8 +171,10 @@ RSpec.describe "resources/bin/create-worktree" do
 
       before { git(main, "worktree", "add", "-q", "-b", "other", File.join(root, "other")) }
 
-      its(:exitstatus) { is_expected.to eq(0) }
-      its(:out) { is_expected.to eq("#{worktree}\n") }
+      it "gives the whole result", :aggregate_failures do
+        expect(result.exitstatus).to eq(0)
+        expect(result.out).to eq("#{worktree}\n")
+      end
 
       it "still seeds the worktree" do
         result
@@ -229,11 +233,8 @@ RSpec.describe "resources/bin/create-worktree" do
         result
       end
 
-      it "leaves the local branch where it was" do
+      it "leaves the local branch where it was, still fetches origin", :aggregate_failures do
         expect(git(main, "rev-parse", "main")).not_to eq(git(origin, "rev-parse", "main"))
-      end
-
-      it "still fetches origin" do
         expect(git(main, "rev-parse", "origin/main")).to eq(git(origin, "rev-parse", "main"))
       end
 
@@ -248,20 +249,15 @@ RSpec.describe "resources/bin/create-worktree" do
         result
       end
 
-      it "does not switch the primary's branch" do
+      it "does not switch the primary's branch, does not advance the local default branch", :aggregate_failures do
         expect(git(main, "rev-parse", "--abbrev-ref", "HEAD").strip).to eq("topic")
-      end
-
-      it "does not advance the local default branch" do
         expect(git(main, "rev-parse", "main")).not_to eq(git(origin, "rev-parse", "main"))
+        # still fetches origin
+        expect(git(main, "rev-parse", "origin/main")).to eq(git(origin, "rev-parse", "main"))
       end
 
       it "says why it did not pull" do
         expect(result.err).to include("not pulling: the primary checkout is on topic, not main")
-      end
-
-      it "still fetches origin" do
-        expect(git(main, "rev-parse", "origin/main")).to eq(git(origin, "rev-parse", "main"))
       end
     end
 
@@ -394,15 +390,19 @@ RSpec.describe "resources/bin/create-worktree" do
         git(main, "commit", "-qm", "diverge")
       end
 
-      its(:err) { is_expected.to match(/could not fast-forward main: (?!hint:).+/) }
-      its(:out) { is_expected.to eq("#{worktree}\n") }
+      it "gives the whole result", :aggregate_failures do
+        expect(result.err).to match(/could not fast-forward main: (?!hint:).+/)
+        expect(result.out).to eq("#{worktree}\n")
+      end
     end
 
     context "when the fetch fails" do
       before { git(main, "remote", "set-url", "origin", File.join(root, "gone.git")) }
 
-      its(:err) { is_expected.to match(/could not fetch origin.*gone\.git.*may be stale/m) }
-      its(:out) { is_expected.to eq("#{worktree}\n") }
+      it "gives the whole result", :aggregate_failures do
+        expect(result.err).to match(/could not fetch origin.*gone\.git.*may be stale/m)
+        expect(result.out).to eq("#{worktree}\n")
+      end
     end
   end
 
@@ -428,8 +428,10 @@ RSpec.describe "resources/bin/create-worktree" do
     context "with words that make a name over 50 characters" do
       let(:words) { %w[a very long description of the work that goes well past the limit of fifty] }
 
-      its(:err) { is_expected.to include('could not derive a branch name') }
-      its(:exitstatus) { is_expected.to eq(1) }
+      it "gives the whole result", :aggregate_failures do
+        expect(result.err).to include('could not derive a branch name')
+        expect(result.exitstatus).to eq(1)
+      end
     end
 
     context "with no words" do
@@ -473,16 +475,13 @@ RSpec.describe "resources/bin/create-worktree" do
     context "when it lacks .worktrees/" do
       before { result }
 
-      it "gains .worktrees/ once, with a comment" do
+      it "gains .worktrees/ once, with a comment, does not commit it", :aggregate_failures do
         expect(File.read(gitignore)).to eq(".env\n# Git worktrees made by create-worktree\n.worktrees/\n")
+        expect(git(main, "status", "--porcelain")).to include(".gitignore")
       end
 
       it "says the change must be committed" do
         expect(result.err).to include("commit that .gitignore change")
-      end
-
-      it "does not commit it" do
-        expect(git(main, "status", "--porcelain")).to include(".gitignore")
       end
 
       it "is not duplicated by a second run" do
@@ -578,8 +577,10 @@ RSpec.describe "resources/bin/create-worktree" do
 
     before { push_from_another_clone }
 
-    its(:out) { is_expected.to eq("") }
-    its(:err) { is_expected.to include("alan/fix-login-bug", worktree, "origin/main", "would add .worktrees/", "would fetch origin and fast-forward main") }
+    it "gives the whole result", :aggregate_failures do
+      expect(result.out).to eq("")
+      expect(result.err).to include("alan/fix-login-bug", worktree, "origin/main", "would add .worktrees/", "would fetch origin and fast-forward main")
+    end
 
     it "changes no file, branch, remote ref or FETCH_HEAD" do
       expect { result }.not_to(change { snapshot })
@@ -602,8 +603,10 @@ RSpec.describe "resources/bin/create-worktree" do
     context "when the branch exists" do
       before { git(main, "branch", "alan/fix-login-bug") }
 
-      its(:err) { is_expected.to include('branch already exists') }
-      its(:exitstatus) { is_expected.to eq(1) }
+      it "gives the whole result", :aggregate_failures do
+        expect(result.err).to include('branch already exists')
+        expect(result.exitstatus).to eq(1)
+      end
 
       it "changes nothing" do
         expect { result }.not_to(change { project_state })
@@ -613,8 +616,10 @@ RSpec.describe "resources/bin/create-worktree" do
     context "when the path exists" do
       before { FileUtils.mkdir_p(worktree) }
 
-      its(:err) { is_expected.to include('path already exists') }
-      its(:exitstatus) { is_expected.to eq(1) }
+      it "gives the whole result", :aggregate_failures do
+        expect(result.err).to include('path already exists')
+        expect(result.exitstatus).to eq(1)
+      end
 
       it "creates no branch" do
         result
@@ -680,9 +685,11 @@ RSpec.describe "resources/bin/create-worktree" do
       File.chmod(0o755, hook)
     end
 
-    its(:exitstatus) { is_expected.to eq(0) }
-    its(:out) { is_expected.to eq("#{worktree}\n") }
-    its(:err) { is_expected.to include('post-checkout hook failed') }
+    it "gives the whole result", :aggregate_failures do
+      expect(result.exitstatus).to eq(0)
+      expect(result.out).to eq("#{worktree}\n")
+      expect(result.err).to include('post-checkout hook failed')
+    end
 
     it "still seeds the worktree" do
       result
@@ -695,8 +702,10 @@ RSpec.describe "resources/bin/create-worktree" do
 
     before { File.write(gitignore, ".env\n.worktrees/\n") }
 
-    its(:err) { is_expected.to eq("") }
-    its(:out) { is_expected.to eq("#{worktree}\n") }
+    it "gives the whole result", :aggregate_failures do
+      expect(result.err).to eq("")
+      expect(result.out).to eq("#{worktree}\n")
+    end
   end
 
   context "when origin/HEAD is not set" do
@@ -768,8 +777,10 @@ RSpec.describe "resources/bin/create-worktree" do
   context "without an origin remote" do
     let(:with_origin) { false }
 
-    its(:out) { is_expected.to eq("#{worktree}\n") }
-    its(:err) { is_expected.to include("no origin remote") }
+    it "gives the whole result", :aggregate_failures do
+      expect(result.out).to eq("#{worktree}\n")
+      expect(result.err).to include("no origin remote")
+    end
 
     context "when the default is trunk and the primary is on a feature branch" do
       let(:local_default) { "trunk" }

@@ -141,11 +141,10 @@ RSpec.describe Dot::Agent::CLI::Local::Clone, type: :aruba do
   describe "from a repository that is not a profile" do
     let(:remote) { ProfileRepository.create(scratch, files: { "README.md" => "# hi\n", "config/AGENTS.md" => "x\n" }) }
 
-    it { is_expected.to have_exit_status(78) }
-    it { is_expected.to have_output_on_stderr(%r{no \.dot-agent\.yml and no config/configuration\.yml}) }
-    it { is_expected.to have_output_on_stderr(/Nothing was written/) }
-
-    it "leaves nothing behind" do
+    it "leaves nothing behind", :aggregate_failures do
+      expect(command).to have_exit_status(78)
+      expect(command).to have_output_on_stderr(%r{no \.dot-agent\.yml and no config/configuration\.yml})
+      expect(command).to have_output_on_stderr(/Nothing was written/)
       expect(File.exist?(File.join(home, ".config"))).to be(false)
     end
   end

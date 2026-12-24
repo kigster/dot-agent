@@ -50,9 +50,11 @@ RSpec.describe Dot::Agent::GitEnvironment do
       end
     end
 
-    it { expect(log_of(empty)).to eq(["Start my dot-agent profile"]) }
-    it { expect(log_of(unrelated)).to eq(["Unrelated"]) }
-    it { expect(HermeticGit.git(unrelated, "remote")).to eq("") }
+    it "gives the whole result", :aggregate_failures do
+      expect(log_of(empty)).to eq(["Start my dot-agent profile"])
+      expect(log_of(unrelated)).to eq(["Unrelated"])
+      expect(HermeticGit.git(unrelated, "remote")).to eq("")
+    end
   end
 
   describe "cloning a profile" do

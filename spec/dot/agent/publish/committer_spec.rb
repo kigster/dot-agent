@@ -55,10 +55,12 @@ RSpec.describe Dot::Agent::Publish::Committer do
   describe "#commit" do
     before { committer.commit(directory) }
 
-    it { expect(committer.file_count(directory)).to eq(2) }
-    it { expect(committer.branch(directory)).to eq("main") }
-    it { expect(File.read(File.join(directory, ".git", "logs", "HEAD"))).to include("Start my dot-agent profile") }
-    it { expect(File.read(File.join(directory, ".git", "logs", "HEAD"))).to include("Alan Turing <alan.turing@manchester.edu>") }
+    it "gives the whole result", :aggregate_failures do
+      expect(committer.file_count(directory)).to eq(2)
+      expect(committer.branch(directory)).to eq("main")
+      expect(File.read(File.join(directory, ".git", "logs", "HEAD"))).to include("Start my dot-agent profile")
+      expect(File.read(File.join(directory, ".git", "logs", "HEAD"))).to include("Alan Turing <alan.turing@manchester.edu>")
+    end
   end
 
   describe "#commit when the global configuration is empty" do

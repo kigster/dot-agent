@@ -167,8 +167,10 @@ RSpec.describe "dota local pull past the files dota writes", type: :aruba do
         here("push", "--quiet", "origin", "HEAD")
       end
 
-      it { is_expected.to have_exit_status(0) }
-      it { expect([theirs, File.read(manifest), File.read(File.join(profile, "context/theirs.md"))]).to eq([here("rev-parse", "HEAD"), together, "newer\n"]) }
+      it "gives the whole result", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect([theirs, File.read(manifest), File.read(File.join(profile, "context/theirs.md"))]).to eq([here("rev-parse", "HEAD"), together, "newer\n"])
+      end
     end
 
     it "keeps a further change that is not committed" do

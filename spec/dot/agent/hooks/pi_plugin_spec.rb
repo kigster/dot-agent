@@ -64,8 +64,10 @@ RSpec.describe "the plugin for Pi" do # rubocop:disable RSpec/DescribeClass
     let(:body) { "echo more >&2; exit 2" }
     let(:steps) { Array.new(9) { ["agent_before_settle", { "entries" => [] }] } }
 
-    it("is heard eight times") { expect(answers.count { it&.fetch("continue") }).to eq(8) }
-    it { expect(answers.first["entries"]).to contain_exactly(include("type" => "custom_message", "content" => "more")) }
+    it "is heard eight times", :aggregate_failures do
+      expect(answers.count { it&.fetch("continue") }).to eq(8)
+      expect(answers.first["entries"]).to contain_exactly(include("type" => "custom_message", "content" => "more"))
+    end
 
     describe "after an API error" do
       let(:steps) { [["agent_end", { "messages" => [{ "role" => "assistant", "stopReason" => "error", "content" => [] }] }], super().first] }

@@ -107,9 +107,11 @@ RSpec.describe Dot::Agent::Configure, ".write" do
 
     before { write }
 
-    it("asks nothing") { expect(prompt).not_to have_received(:select) }
-    it("opens the editor without asking") { expect(arguments_of("vim")).to eq([paths.config_file]) }
-    it { expect(prompt).not_to have_received(:yes?) }
+    it "asks nothing, opens the editor without asking", :aggregate_failures do
+      expect(prompt).not_to have_received(:select)
+      expect(arguments_of("vim")).to eq([paths.config_file])
+      expect(prompt).not_to have_received(:yes?)
+    end
   end
 
   describe "the context files, after the configuration" do

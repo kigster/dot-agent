@@ -57,9 +57,11 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
           "#{source}/twice/one/dup/SKILL.md" => "1", "#{source}/twice/two/dup/SKILL.md" => "2" }
       end
 
-      it { is_expected.to have_exit_status(1) }
-      it { expect(command.stderr).to match(/✗ .*dota: the install is incomplete: #{named}/m) }
-      it("installs the rest") { expect(File).to exist(copied) }
+      it "installs the rest", :aggregate_failures do
+        expect(command).to have_exit_status(1)
+        expect(command.stderr).to match(/✗ .*dota: the install is incomplete: #{named}/m)
+        expect(File).to exist(copied)
+      end
 
       describe "in a dry run" do
         let(:flags) { "-n" }
@@ -102,8 +104,10 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
       run_command_and_stop("dota install -y", fail_on_error: false)
     end
 
-    it { is_expected.to have_exit_status(1) }
-    it { expect(command.stderr.lines.last(12).join).to include("dota: the install is incomplete: sources: broken", "git could not push your profile") }
+    it "gives the whole result", :aggregate_failures do
+      expect(command).to have_exit_status(1)
+      expect(command.stderr.lines.last(12).join).to include("dota: the install is incomplete: sources: broken", "git could not push your profile")
+    end
   end
 
   describe "when what is missing was left out on purpose" do
