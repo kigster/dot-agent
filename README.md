@@ -126,6 +126,8 @@ dota refresh            # later: move every source to its newest commit, update 
 
 The command is `dota`. The gem also puts `pr-review-labels` on your `PATH`, a standalone helper that sets review-verdict labels on a pull request.
 
+The first command that looks into a git repository installs one more gem, [rugged](https://github.com/libgit2/rugged), which lets `dota` read repositories without starting `git` each time. It is compiled, which takes about a minute, once, and needs `cmake`. Without it `dota` works the same, only slower. A dry run never installs it.
+
 On another machine, clone your profile instead of generating one:
 
 ```bash

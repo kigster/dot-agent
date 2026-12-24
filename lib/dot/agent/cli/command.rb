@@ -8,10 +8,22 @@ module Dot
       class Command < Dry::CLI::Command
         include Dry::CLI::UI
 
+        # Goes before each command's own `call`. It has the flags as they were
+        # understood, however they were typed: `-nv` is a dry run too.
+        module BeforeCall
+          # @param options [Hash]
+          # @return [void]
+          def call(**options)
+            Libgit.install = !options[:dry_run]
+            super
+          end
+        end
+
         # @param subclass [Class]
         # @return [void]
         def self.inherited(subclass)
           super
+          subclass.prepend(BeforeCall)
           # A grandchild inherits its parent's options, -v included.
           return if subclass.options.any? { it.name == :verbose }
 

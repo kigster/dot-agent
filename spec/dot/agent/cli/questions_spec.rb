@@ -68,7 +68,7 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
     end
 
     it "goes on waiting through every other key", :aggregate_failures do
-      session.press(*silent_keys)
+      session.press_quickly(*silent_keys)
       expect(session).to be_running
       expect(log_of(profile)).to eq(["Seed the profile"])
     end
@@ -102,7 +102,7 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
     end
 
     it "removes nothing when the terminal hangs up, and goes on waiting before that", :aggregate_failures do
-      session.press(*silent_keys)
+      session.press_quickly(*silent_keys)
       expect(session).to be_running
       expect(session.hang_up.finish).not_to be_success
       expect(File).to exist(configuration)
@@ -159,7 +159,7 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
       end
 
       it "goes on waiting through every other key", :aggregate_failures do
-        session.press(*silent_keys)
+        session.press_quickly(*silent_keys)
         expect(session).to be_running
         expect(File.read(configuration)).to eq("agents: []\n")
       end
@@ -216,7 +216,7 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
       end
 
       it "opens nothing when the terminal hangs up, and goes on waiting before that", :aggregate_failures do
-        session.press(*silent_keys)
+        session.press_quickly(*silent_keys)
         expect(session).to be_running
         expect(session.hang_up.finish).not_to be_success
         expect(File).not_to exist(opened)
@@ -256,7 +256,7 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
     end
 
     it "copies nothing when the terminal hangs up, and goes on waiting before that", :aggregate_failures do
-      session.press(*silent_keys)
+      session.press_quickly(*silent_keys)
       expect(session).to be_running
       expect(session.hang_up.finish).not_to be_success
       expect(File).not_to exist(File.join(profile, "src/vendor"))
@@ -325,7 +325,7 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
       end
 
       it "removes nothing when the terminal hangs up, and goes on waiting before that", :aggregate_failures do
-        session.press(*silent_keys)
+        session.press_quickly(*silent_keys)
         expect(session).to be_running
         expect(session.hang_up.finish).not_to be_success
         expect(skills).to all(satisfy { File.exist?(it) })
