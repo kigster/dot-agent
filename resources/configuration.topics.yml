@@ -22,6 +22,15 @@ configurations:
   javascript:
     title: JS/TS
     purpose: React, interface review and browser tests
+  rust:
+    title: Rust
+    purpose: rustup, with skills for idiomatic Rust and for writing less unsafe code
+  go:
+    title: Go
+    purpose: current Go idioms, concurrency, and debugging with pprof
+  cpp:
+    title: C++
+    purpose: modern C++ (20, 23, 26), hardening and sanitizers, and the Core Guidelines
   claude-code:
     title: Claude Code
     purpose: Anthropic's agent, with skills for sub-agents, reviews and writing skills

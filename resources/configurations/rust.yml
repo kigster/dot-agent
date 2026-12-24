@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=../configuration.schema.json
+#
+# Rust: rustup, with skills for idiomatic Rust of the 2024 edition and for
+# writing less unsafe code. It names no coding agent, so `dota configure` asks
+# which ones you use.
+
+agents: []
+
+executables:
+  # It asks how to install before it changes anything. https://rustup.rs
+  - name: rustup
+    exists: command -v rustup
+    installer: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+
+sources:
+  # A justfile with the same recipes in every repository, Rust included.
+  - name: bundled
+    type: skills
+    bundled: true
+    include_skills: /\Aproject-justfile\z/
+
+  # Ownership, errors, async, clippy and API design: an index of short rules,
+  # each read only when it applies. Its examples are compiled against current
+  # Rust. A third party's repository (MIT), not a vendor's. The repository is
+  # the skill, so the skill has the name of this source.
+  # https://github.com/leonardomso/rust-skills
+  - name: rust-skills
+    type: skills
+    repo: https://github.com/leonardomso/rust-skills
+
+  # Safe replacements for unsafe code, from Google. Its companion,
+  # `unsafe_rust_review`, proves the unsafe code that has to stay; it is left
+  # out because it is long (100 KB). https://github.com/google/rust-skills
+  - name: google-rust
+    type: skills
+    repo: https://github.com/google/rust-skills
+    include_skills: /\Aavoiding_unsafe_rust\z/
+
+  # CPU, memory and GPU profiles of compiled programs on a Mac, recorded with
+  # Xcode's xctrace and summed up by the skill's scripts. A third party's
+  # repository (MIT). It needs Xcode and Python 3, and asks for your password
+  # to profile a process that is not yours. Remove the `# ` to install it.
+  # https://github.com/Kr1sso/xtrace-skill
+  # - name: instruments
+  #   type: skills
+  #   repo: https://github.com/Kr1sso/xtrace-skill
+
+  # Skills you check into the profile itself.
+  - name: private-skills
+    type: skills
+    local: src/skills
