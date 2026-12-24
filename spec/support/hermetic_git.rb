@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "open3"
+require_relative "git_cache"
+require_relative "git_in_process"
 
 # The one way a spec runs git. A developer's global configuration must never
 # reach a spec: a machine that signs every commit would sign each throwaway
@@ -46,12 +48,39 @@ module HermeticGit
     Open3.capture3(ENVIRONMENT.merge(env), GIT, *OPTIONS, "-C", dir, *)
   end
 
+  # Runs git, or does the same without starting it, where that is known to be
+  # the same: {GitCache} for `init` and `clone`, {GitInProcess} for a `push`
+  # of the current branch. An `env` always runs git.
+  #
   # @param dir [String]
   # @param args [Array<String>]
   # @param env [Hash{String => String}]
   # @return [String] standard output
   # @raise [RuntimeError] when git fails
   def git(dir, *args, env: {})
+    run_git = -> { git!(dir, *args, env:) }
+    return run_git.call if env.any?
+
+    case args
+    in ["init", "--quiet", *flags] if (target, options = init_target(dir, flags))
+      GitCache.init(target, bare: options.include?("--bare"), key: options, &run_git)
+    in ["clone", "--quiet", *flags, String => source, String => target] if (flags - ["--bare"]).empty?
+      GitCache.clone(File.expand_path(source, dir), File.expand_path(target, dir), key: flags, &run_git)
+    in ["push", "--quiet", *flags, "origin", "HEAD"] if (flags - ["-u"]).empty? && plain_origin?(dir)
+      GitInProcess.push(dir, upstream: flags.any?)
+    else return run_git.call
+    end
+    ""
+  end
+
+  # Runs git, always.
+  #
+  # @param dir [String]
+  # @param args [Array<String>]
+  # @param env [Hash{String => String}]
+  # @return [String] standard output
+  # @raise [RuntimeError] when git fails
+  def git!(dir, *args, env: {})
     out, err, status = run(dir, *args, env:)
     raise "git #{args.join(" ")} failed: #{err}#{out}" unless status.success?
 
@@ -65,7 +94,27 @@ module HermeticGit
   # @return [String] standard output of the commit
   # @raise [RuntimeError] when git fails
   def commit_all(dir, message = "seed", env: {})
-    git(dir, "add", "-A", env:)
-    git(dir, "commit", "--quiet", "--allow-empty", "-m", message, env:)
+    return GitInProcess.commit_all(dir, message).then { "" } if env.empty? && File.directory?(File.join(dir, ".git"))
+
+    git!(dir, "add", "-A", env:)
+    git!(dir, "commit", "--quiet", "--allow-empty", "-m", message, env:)
+  end
+
+  # @param dir [String] where git runs
+  # @param flags [Array<String>] what follows `init --quiet`
+  # @return [Array(String, Array<String>), nil] the directory that becomes a repository and the
+  #   options, or nil when there is something here that is not known
+  def init_target(dir, flags)
+    words = flags.join("\0").gsub("--initial-branch\0", "--initial-branch=").split("\0")
+    options, paths = words.partition { it.start_with?("-") }
+    [File.expand_path(paths.first || ".", dir), options] if paths.size < 2 && options.all? { it.match?(/\A--(bare|initial-branch=.+)\z/) }
+  end
+
+  # @param dir [String]
+  # @return [Boolean] whether origin is one repository on this disk, without hooks that a push would run
+  def plain_origin?(dir)
+    config = File.join(dir, ".git/config")
+    addresses = File.file?(config) ? File.read(config).scan(/^\s*(?:push)?url = (.*)$/).flatten : []
+    addresses.one? && File.directory?(File.join(addresses.first, "objects")) && Dir.glob("hooks/*", base: addresses.first).all? { it.end_with?(".sample") }
   end
 end

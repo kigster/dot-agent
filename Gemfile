@@ -22,5 +22,6 @@ group :test do
   gem "coverage-badge", ">= 0.1.1"
   gem "rspec"
   gem "rspec-its", ">= 2.0"
+  gem "rugged", ">= 1.9.8"
   gem "simplecov", ">= 1.3"
 end
