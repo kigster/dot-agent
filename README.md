@@ -28,7 +28,7 @@ dota refresh        # later: move every source to its newest commit, update what
 > <details>
 > <summary><h4>Breaking changes since 1.0.1</h4></summary>
 >
-> **Breaking changes since 1.1.1, not released yet**
+> **Breaking changes between 1.1.1 → 1.2.0**
 >
 > - `dota local generate NAME` sets `origin` to `git@github.com:OWNER/NAME.git`. It used to follow the protocol `gh` is set to, often https. Without an ssh key on GitHub, pass the https address instead of a name.
 > - The owner of a bare NAME is `git config github.user`, then `git config user.username`, then the account `gh` is signed in as. It used to be that account always.
