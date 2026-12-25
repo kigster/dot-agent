@@ -28,12 +28,15 @@ dota refresh        # later: move every source to its newest commit, update what
 > <details>
 > <summary><h4>Breaking changes since 1.0.1</h4></summary>
 >
-> **Breaking changes since 1.1.1, not released yet**
+> **Breaking changes between 1.1.1 → 1.2.0**
 >
 > - `dota local generate NAME` sets `origin` to `git@github.com:OWNER/NAME.git`. It used to follow the protocol `gh` is set to, often https. Without an ssh key on GitHub, pass the https address instead of a name.
 > - The owner of a bare NAME is `git config github.user`, then `git config user.username`, then the account `gh` is signed in as. It used to be that account always.
 > - `dota local generate` asks before it pushes to a repository that exists. With nobody at a terminal, such as in a script, pass `-y`; without it, the command exits 64. On a host other than github.com nobody can tell whether a repository is public, so `-y` is not enough there and the command exits 78.
 > - An address with no repository behind it is refused before anything is written, unless it is on github.com, where the repository is created.
+> - `dota local generate ADDRESS` refuses a public or internal repository on GitHub and exits 78, with `-y` too. It used to push there. When `gh` is missing or not signed in, `dota` cannot tell whether a repository on github.com is public, so a script exits 78 there even with `-y`: run `gh auth login` first.
+> - `dota local push` and `dota local pull` exit 78 when `origin` dropped commits your profile still has, as after a reset and a force-push on another machine. `push` used to publish them again, and `pull` said the profile was up to date. The message has the command to drop them here and the one to publish them again.
+> - The first command that looks into a git repository installs the `rugged` gem, which takes about a minute to compile. Without `cmake` or a network `dota` goes on with `git`.
 >
 > **Breaking changes between 1.0.1 → 1.1.0**
 >
