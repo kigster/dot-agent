@@ -29,15 +29,9 @@ RSpec.describe SmokeGem, ".profile_commands", type: :aruba do
     HermeticGit.git(root, "init", "--quiet", "--bare", bare)
   end
 
-  it { expect(statuses).to all(satisfy { |(_, status)| status.zero? }) }
-
-  it "writes a configuration that names no source" do
-    statuses
+  it "writes a configuration that names no source, publishes the profile to the bare repository", :aggregate_failures do
+    expect(statuses).to all(satisfy { |(_, status)| status.zero? })
     expect(File.read(File.join(target, "config", "configuration.yml"))).to include("sources: []")
-  end
-
-  it "publishes the profile to the bare repository" do
-    statuses
     expect(HermeticGit.git(bare, "log", "--all", "--format=%s")).to eq("Start my dot-agent profile\n")
   end
 end

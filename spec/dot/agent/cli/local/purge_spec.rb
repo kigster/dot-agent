@@ -48,10 +48,12 @@ RSpec.describe "dota local purge", type: :aruba do
   describe "with --dry-run" do
     let(:flags) { "-n" }
 
-    it { is_expected.to have_exit_status(0) }
-    it { expect(command.stderr).to include("~/.claude/skills/mine", "demo@market") }
-    it("writes nothing to STDOUT") { expect(command.stdout).to be_empty }
-    it("only lists the marketplace plugins") { expect(FakeAgents.calls(bin)).to contain_exactly(a_string_starting_with("claude plugin list")) }
+    it "writes nothing to STDOUT, only lists the marketplace plugins", :aggregate_failures do
+      expect(command).to have_exit_status(0)
+      expect(command.stderr).to include("~/.claude/skills/mine", "demo@market")
+      expect(command.stdout).to be_empty
+      expect(FakeAgents.calls(bin)).to contain_exactly(a_string_starting_with("claude plugin list"))
+    end
   end
 
   %w[--yes -y --force].each do |flag|

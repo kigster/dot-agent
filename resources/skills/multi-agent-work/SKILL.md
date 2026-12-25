@@ -48,7 +48,7 @@ Every task gets its own worktree at `<primary>/.worktrees/<branch without its fi
 
 Preferred: `~/.agents/bin/create-worktree <words>` (prints only the worktree path; `-n` previews; `--branch`, `--base`, `--no-setup`). Its progress on STDERR names the branch and base; `git -C <path> branch --show-current` gives the branch again.
 
-Without it, run this from any checkout of the project as one Bash call, since variables do not survive between calls. Replace both placeholders. Keep the words short: past 50 characters, prefix included, `create-branch-name` loops forever and `timeout` stops it. To name the branch yourself, leave `task_words` empty and set `branch=<prefix>/<name>`.
+Without it, run this from any checkout of the project as one Bash call, since variables do not survive between calls. Replace both placeholders. Keep the words short: past 50 characters, prefix included, `create-branch-name` fails. To name the branch yourself, leave `task_words` empty and set `branch=<prefix>/<name>`.
 
 ```bash
 fail() { echo "worktree: $*" >&2; exit 1; }
@@ -95,9 +95,8 @@ if [[ -z $branch ]]; then
   branch=$(timeout 10 ~/.agents/bin/create-branch-name "${task_words[@]}" </dev/null 2>/dev/null)
   case $? in
     0) ;;
-    124) fail "create-branch-name timed out: the name passed 50 characters; use fewer, shorter words" ;;
     127) fail "timeout or create-branch-name is not installed; install coreutils, or set branch=<prefix>/<name>" ;;
-    *) fail "create-branch-name failed" ;;
+    *) fail "create-branch-name failed; past 50 characters, prefix included, use fewer, shorter words" ;;
   esac
 fi
 git check-ref-format --branch "$branch" >/dev/null 2>&1 || fail "not a valid branch name: '$branch'"

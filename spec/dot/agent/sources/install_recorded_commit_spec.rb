@@ -66,8 +66,10 @@ RSpec.describe Dot::Agent::Sources, "#install, recorded commit" do
     describe "and install --refetch clones again" do
       before { sources.install(refetch: true) }
 
-      it { expect([head(clone), recorded, installed_skills]).to eq([first, first, %w[alpha]]) }
-      it("shows what waits") { expect(sources.list).to include("[#{first[0, 8]}, 1 newer commit at the last fetch: run `dota refresh`]") }
+      it "shows what waits", :aggregate_failures do
+        expect([head(clone), recorded, installed_skills]).to eq([first, first, %w[alpha]])
+        expect(sources.list).to include("[#{first[0, 8]}, 1 newer commit at the last fetch: run `dota refresh`]")
+      end
     end
 
     describe "and another machine installs" do
@@ -82,8 +84,10 @@ RSpec.describe Dot::Agent::Sources, "#install, recorded commit" do
     describe "and refresh runs" do
       before { sources.refresh }
 
-      it { expect([head(clone), recorded, installed_skills]).to eq([latest, latest, %w[alpha beta]]) }
-      it { expect(sources.list).to include("[#{latest[0, 8]}]") }
+      it "checks the sources", :aggregate_failures do
+        expect([head(clone), recorded, installed_skills]).to eq([latest, latest, %w[alpha beta]])
+        expect(sources.list).to include("[#{latest[0, 8]}]")
+      end
     end
 
     describe "and refresh is only tried" do
@@ -143,9 +147,11 @@ RSpec.describe Dot::Agent::Sources, "#install, recorded commit" do
         sources.install
       end
 
-      it { expect(output).to include("✗ up: the recorded commit #{first[0, 8]} is no longer in #{repo}. `dota refresh` moves on to the newest one") }
-      it("installs nothing else in its place") { expect(installed_skills).to be_empty }
-      it("keeps the record") { expect(recorded).to eq(first) }
+      it "installs nothing else in its place, keeps the record", :aggregate_failures do
+        expect(output).to include("✗ up: the recorded commit #{first[0, 8]} is no longer in #{repo}. `dota refresh` moves on to the newest one")
+        expect(installed_skills).to be_empty
+        expect(recorded).to eq(first)
+      end
 
       it "is over after refresh" do
         sources.refresh

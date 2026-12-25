@@ -106,18 +106,17 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
   describe "the first install" do
     let!(:output) { dota("install") }
 
-    it { expect(skills_in).to eq(%w[mine tidy]) }
-
-    it "lists every file, with its digest and source", :aggregate_failures do
+    it "lists every file, with its digest and source, lists no link, warns of nothing", :aggregate_failures do
+      expect(skills_in).to eq(%w[mine tidy])
       expect(File.read(manifest)).to start_with("path,sha256,source\n.agents/AGENTS.md,")
       expect(File.read(manifest)).to include(".agents/context/about.md,#{Digest::SHA256.hexdigest("about\n")},profile\n",
                                              ".agents/skills/tidy/SKILL.md,#{published},up\n")
       expect(File.read(manifest)).to match(%r{^\.agents/bin/setup-worktree,\h{64},dot-agent$})
+      expect(File.read(manifest)).not_to include(".claude")
+      expect(output).not_to include("not in the file manifest")
+      # offers to commit it
+      expect(output).to include("?? config/file-manifest.csv", "`dota local commit` commits it")
     end
-
-    it("lists no link") { expect(File.read(manifest)).not_to include(".claude") }
-    it("warns of nothing") { expect(output).not_to include("not in the file manifest") }
-    it("offers to commit it") { expect(output).to include("?? config/file-manifest.csv", "`dota local commit` commits it") }
 
     it "changes nothing the second time", :aggregate_failures do
       expect { dota("install") }.not_to(change { [File.read(manifest), skills_in] })

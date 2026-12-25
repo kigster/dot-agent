@@ -33,12 +33,14 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     run_command_and_stop("dota install --no-agents-md", fail_on_error: false)
   end
 
-  it { is_expected.to have_exit_status(0) }
-  it { expect(File).to exist(File.join(profile, ".dot-agent.yml")) }
-  it { expect(File.read(agents_skill)).to eq("---\nname: notes\n---\n") }
-  it { expect(File.symlink?(agents_skill) || File.symlink?(File.dirname(agents_skill))).to be(false) }
-  it { expect(File.realpath(File.join(home, ".claude", "skills", "notes", "SKILL.md"))).to eq(File.realpath(agents_skill)) }
-  it("installs none of the gem's skills") { expect(Dir.children(File.join(agents, "skills"))).to eq(%w[notes]) }
+  it "installs none of the gem's skills", :aggregate_failures do
+    expect(command).to have_exit_status(0)
+    expect(File).to exist(File.join(profile, ".dot-agent.yml"))
+    expect(File.read(agents_skill)).to eq("---\nname: notes\n---\n")
+    expect(File.symlink?(agents_skill) || File.symlink?(File.dirname(agents_skill))).to be(false)
+    expect(File.realpath(File.join(home, ".claude", "skills", "notes", "SKILL.md"))).to eq(File.realpath(agents_skill))
+    expect(Dir.children(File.join(agents, "skills"))).to eq(%w[notes])
+  end
 
   # The warning keeps a configuration tried on one machine from being mistaken
   # for the one every machine pulls, so it needs a profile with a history.
@@ -51,8 +53,10 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     describe "and its configuration is unchanged" do
       before { run_command_and_stop("dota install --no-agents-md", fail_on_error: false) }
 
-      it { is_expected.to have_exit_status(0) }
-      it { is_expected.not_to have_output(warning) }
+      it "exits 0", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(command).not_to have_output(warning)
+      end
     end
 
     describe "and its configuration is edited" do
@@ -61,8 +65,10 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
         run_command_and_stop("dota install --no-agents-md", fail_on_error: false)
       end
 
-      it { is_expected.to have_exit_status(0) }
-      it { is_expected.to have_output(warning) }
+      it "exits 0, warns", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(command).to have_output(warning)
+      end
     end
   end
 end

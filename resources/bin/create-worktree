@@ -268,8 +268,8 @@ ref_exists "$BASE" || die "base ref does not exist: $BASE"
 
 if [[ -z "$BRANCH" ]]; then
   [[ -x "$SCRIPT_DIR/create-branch-name" ]] || die "create-branch-name not found next to this script: $SCRIPT_DIR"
-  # create-branch-name loops forever when handed words that make a name over
-  # 50 characters, so it runs in the background and gets a few seconds.
+  # In the background and with a few seconds, so that nothing it might wait for
+  # stops this script.
   name_file="$(mktemp "${TMPDIR:-/tmp}/create-worktree.XXXXXX")"
   trap 'rm -f "$name_file"' EXIT
   "$SCRIPT_DIR/create-branch-name" "${WORDS[@]}" >"$name_file" 2>/dev/null </dev/null &
@@ -283,7 +283,8 @@ if [[ -z "$BRANCH" ]]; then
     wait "$name_pid" 2>/dev/null || true
     die "could not derive a branch name from: ${WORDS[*]} (too long? the limit is 50 characters). Use fewer words or --branch NAME"
   fi
-  wait "$name_pid" || die "create-branch-name failed"
+  wait "$name_pid" ||
+    die "could not derive a branch name from: ${WORDS[*]} (too long? the limit is 50 characters). Use fewer words or --branch NAME"
   # It may print color; strip ANSI escapes and whitespace.
   BRANCH="$(sed $'s/\033\\[[0-9;]*[A-Za-z]//g' "$name_file" | tr -d '[:space:]')"
 fi

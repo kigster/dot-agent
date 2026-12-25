@@ -59,9 +59,11 @@ RSpec.describe Dot::Agent::ProfileGit do
 
       before { contents }
 
-      it("reads them all with one git process") { expect(cat_files.size).to eq(1) }
-      it("asks for each blob once") { expect(cat_files.first.last.lines.size).to eq(300) }
-      it("gives the bytes of each version") { expect(contents.to_h { |version, bytes| [version.path, bytes] }).to eq(files) }
+      it "reads them all with one git process, asks for each blob once, gives the bytes of each version", :aggregate_failures do
+        expect(cat_files.size).to eq(1)
+        expect(cat_files.first.last.lines.size).to eq(300)
+        expect(contents.to_h { |version, bytes| [version.path, bytes] }).to eq(files)
+      end
     end
 
     describe "of a binary file, and a text file that ends in blank lines" do

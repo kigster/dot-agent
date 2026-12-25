@@ -71,8 +71,8 @@ class TerminalSession
   def finish
     Timeout.timeout(PATIENCE, Timeout::Error, "still running, after:\n#{seen}") do
       read while running?
+      nil while read
     end
-    settle
     status
   end
 
@@ -115,6 +115,9 @@ class TerminalSession
     sleep(0.05) && false
   end
 
+  # A shorter pause hides bugs: a key pressed before the program has dealt with
+  # the one before it is read together with it.
+  #
   # @return [void]
   def settle
     sleep 0.15

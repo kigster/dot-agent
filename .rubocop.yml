@@ -45,3 +45,8 @@ Style/StringLiteralsInInterpolation:
 Naming/FileName:
   Exclude:
     - "lib/dot-agent.rb"
+
+# An example that runs a command once and checks everything about the result
+# is longer than the default of 5, and beats running it again for each check.
+RSpec/ExampleLength:
+  Max: 12

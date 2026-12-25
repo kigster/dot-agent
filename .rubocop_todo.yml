@@ -23,6 +23,7 @@ RSpec/DescribeClass:
     - '**/spec/system/**/*'
     - '**/spec/views/**/*'
     - 'spec/dot/agent/package_spec.rb'
+    - 'spec/create_branch_name_spec.rb'
     - 'spec/create_worktree_spec.rb'
     - 'spec/pr_review_labels_spec.rb'
     - 'spec/pr_reviews_spec.rb'

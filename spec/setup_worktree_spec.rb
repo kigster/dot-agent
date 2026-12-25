@@ -59,23 +59,15 @@ RSpec.describe "resources/bin/setup-worktree" do
   describe "the files it brings across" do
     before { run(tree) }
 
-    it "copies an ignored .env that the worktree did not get" do
+    it "copies an ignored .env that the worktree did not get, copies the test credential key", :aggregate_failures do
       expect(File.read(File.join(tree, ".env"))).to eq("SECRET=from-main\n")
-    end
-
-    it "copies the test credential key" do
       expect(File.read(File.join(tree, "config/credentials/test.key"))).to eq("testkey\n")
-    end
-
-    it "keeps the key's mode rather than widening it to the default" do
+      # keeps the key's mode rather than widening it to the default
       mode = File.stat(File.join(tree, "config/credentials/test.key")).mode & 0o777
       expect(mode).to eq(0o600)
-    end
-
-    # The safety property. Only ignored files are candidates, so the script can
-    # add what a checkout was missing and can never shadow tracked content with
-    # a stale copy carried over from somewhere else.
-    it "leaves a tracked .env.example alone, matching name notwithstanding" do
+      # The safety property: a tracked .env.example stays, matching name
+      # notwithstanding. Only ignored files are candidates, so the script never
+      # shadows tracked content with a stale copy from somewhere else.
       expect(File.read(File.join(tree, ".env.example"))).to eq("TRACKED_SAMPLE=1\n")
     end
   end
@@ -83,10 +75,8 @@ RSpec.describe "resources/bin/setup-worktree" do
   describe "when git lists the worktrees slowly" do
     subject(:status) { Open3.capture3({ "NO_COLOR" => "1", "PATH" => SlowGit.path(File.join(root, "slow")) }, script, tree).last }
 
-    its(:exitstatus) { is_expected.to eq(0) }
-
-    it "still copies the .env" do
-      status
+    it "still copies the .env", :aggregate_failures do
+      expect(status.exitstatus).to eq(0)
       expect(File.read(File.join(tree, ".env"))).to eq("SECRET=from-main\n")
     end
   end

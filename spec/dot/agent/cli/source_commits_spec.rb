@@ -149,11 +149,11 @@ RSpec.describe "dota install, dota refresh and the recorded commits", type: :aru
     describe "and the laptop installs" do
       let!(:output) { on(laptop, "install") }
 
-      it("leaves the skill as it is") { expect(installed(laptop)).to eq("first") }
-      it("leaves the profile clean") { expect(status(laptop)).to eq("") }
-      it("names what is not at the recorded commit") { expect(listed(laptop)).to include(", skills/tidy not at the recorded commit: run `dota install --overwrite`]") }
-
-      it "says so in one line, and never names refresh", :aggregate_failures do
+      it "leaves the skill as it is, leaves the profile clean, names what is not at the recorded commit", :aggregate_failures do
+        expect(installed(laptop)).to eq("first")
+        expect(status(laptop)).to eq("")
+        expect(listed(laptop)).to include(", skills/tidy not at the recorded commit: run `dota install --overwrite`]")
+        # says so in one line, and never names refresh
         expect(output.scan("installed, and not at the recorded commits: skills/tidy. `dota install --overwrite` installs those, " \
                            "and saves an edited copy under ~/.agents/.backups first").size).to eq(1)
         expect(output).not_to include("dota refresh", "file manifest lists")

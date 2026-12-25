@@ -24,12 +24,16 @@ RSpec.describe Dot::Agent::Sources, "#install" do
   describe "a first install" do
     before { sources.install }
 
-    it("runs the command once") { expect(runs).to eq(1) }
-    it("runs it inside staging") { expect(File).to exist(File.join(staged, ".claude", "skills", "x", "SKILL.md")) }
-    it("adopts no skill, though it wrote one") { expect(installed_skills).to be_empty }
-    it("adopts no bundle, though it wrote one") { expect(installed_plugins).to be_empty }
-    it("records nothing in the manifest") { expect(owners).not_to have_key("fw") }
-    it { expect(output).to include("fw: installed by its own command; dota adopts nothing from it") }
+    it "runs the command once, runs it inside staging, adopts no skill, though it wrote one", :aggregate_failures do
+      expect(runs).to eq(1)
+      expect(File).to exist(File.join(staged, ".claude", "skills", "x", "SKILL.md"))
+      expect(installed_skills).to be_empty
+      # adopts no bundle, though it wrote one
+      expect(installed_plugins).to be_empty
+      # records nothing in the manifest
+      expect(owners).not_to have_key("fw")
+      expect(output).to include("fw: installed by its own command; dota adopts nothing from it")
+    end
   end
 
   describe "a second install" do
@@ -63,9 +67,11 @@ RSpec.describe Dot::Agent::Sources, "#install" do
 
     before { sources.install }
 
-    it { expect(output).to include("exited 3").and include("the registry said no") }
-    it("does not report it as adopted") { expect(output).not_to include("adopts nothing from it") }
-    it("leaves no directory to read as a finished run") { expect(File).not_to exist(staged) }
+    it "does not report it as adopted, leaves no directory to read as a finished run", :aggregate_failures do
+      expect(output).to include("exited 3").and include("the registry said no")
+      expect(output).not_to include("adopts nothing from it")
+      expect(File).not_to exist(staged)
+    end
 
     describe "and the next install" do
       before { sources.install }
@@ -116,8 +122,10 @@ RSpec.describe Dot::Agent::Sources, "#install" do
       sources.install
     end
 
-    it("takes back the skills it adopted as a command") { expect(installed_skills).to be_empty }
-    it("takes back the bundles it adopted as a command") { expect(installed_plugins).to be_empty }
-    it { expect(owners).not_to have_key("fw") }
+    it "takes back the skills it adopted as a command, takes back the bundles it adopted as a command", :aggregate_failures do
+      expect(installed_skills).to be_empty
+      expect(installed_plugins).to be_empty
+      expect(owners).not_to have_key("fw")
+    end
   end
 end

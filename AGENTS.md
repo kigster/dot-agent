@@ -27,7 +27,7 @@ Ruby 4.0 under rbenv: `eval "$(rbenv init -)"` before any Ruby command. Run `dir
 ```bash
 bundle install                    # install gems
 
-just test                         # rspec, the whole suite, several minutes
+just test                         # rspec, the whole suite, about 11 minutes
 just test spec/dot/agent/paths_spec.rb      # one file
 just test spec/dot/agent/paths_spec.rb:12   # one example, by line
 just test-coverage                # rspec with SimpleCov; open coverage/index.html
@@ -43,6 +43,8 @@ just doctor                       # dota install --dry-run
 just install                      # dota install
 just refresh                      # dota refresh
 ```
+
+Test suite: 10 min 52 s, 5338 examples, 2026-12-23, local
 
 To try the CLI without touching your home directory, point `DOT_AGENT_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR`, `HOME`, `CODEX_HOME`, `GROK_HOME`, `PI_CODING_AGENT_DIR` and `XDG_CONFIG_HOME` at scratch directories.
 
@@ -133,7 +135,7 @@ Zeitwerk loads `lib/dot/agent/**`, so a file's path must match its constant, and
 ## Conventions
 
 - **Every change ends green, and ends in a pull request.** Run `just lint` and `just test` before calling a change done, and fix what they report. Then open a pull request and verify it exists: `gh pr list` printing nothing means the work is not submitted, whatever `git push` said.
-- **Specs run the CLI in-process.** Use Aruba with `run_command_and_stop(..., fail_on_error: false)` and `have_exit_status`. Never spawn `exe/dota` from a spec. Build real directories in temp dirs; never mock the filesystem. `spec_helper` loads `rspec-its`; follow `/ruby-rspec-conventions` (`subject` first, `let`, no local or instance variables, one-line `it { is_expected... }`).
+- **Specs run the CLI in-process.** Use Aruba with `run_command_and_stop(..., fail_on_error: false)` and `have_exit_status`. Never spawn `exe/dota` from a spec. Build real directories in temp dirs; never mock the filesystem. `spec_helper` loads `rspec-its`; follow `/ruby-rspec-conventions` (`subject` first, `let`, no local or instance variables, one-line `it { is_expected... }`). When the setup runs a command or git, check everything about its result in one example with `:aggregate_failures`, rather than run it once per line.
 - **Specs run git only through `HermeticGit`** (`spec/support/hermetic_git.rb`), which starts git only when it must: `GitCache` copies what an earlier `init` or `clone` made (`GIT_CACHE=off just test` runs without it, `GitCache.disable!` for one example), and `GitInProcess` does `add`, `commit` and `push` through rugged. It ignores the developer's global configuration, signs nothing, runs no hooks and raises on failure. `spec/hermetic_git_spec.rb` parses every spec with Prism (`spec/support/git_guard.rb`) and fails when one runs git any other way. `spec_helper.rb` also points `GIT_CONFIG_GLOBAL` at the null device and sets `GIT_CONFIG_NOSYSTEM` for the whole suite.
 - **A new command gets a step in the integration test**: write `integration/steps/<name>.rb`, name it in `STEPS` in `integration/journey.rb`, and assert on the files on disk. Give each check an edit in `integration/mutations.rb` that breaks it, and run `just integration-mutations`: a check that stays green tests nothing. Each `dota` of the journey sees a clock a minute ahead of the one before (`integration/clock.rb`), since `recorded_at` has seconds only; a spec that depends on which commit was recorded last sets the time, and never sleeps. The integration test is the one place that runs the built gem as a separate process, besides `bin/smoke-gem`.
 - **Coverage floor is 95%**, and `bundle exec yard stats --list-undoc` must stay at 100%: YARD on every class, method and attribute.

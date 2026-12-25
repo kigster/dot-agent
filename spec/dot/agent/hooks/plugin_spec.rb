@@ -8,12 +8,11 @@ RSpec.shared_examples "a plugin that runs hooks around a shell call" do
   let(:steps) { [before_call] }
   let(:matcher) { "Bash" }
 
-  it "gives the hook a call as Claude Code describes it" do
+  it "gives the hook a call as Claude Code describes it, lets the call through", :aggregate_failures do
     expect(seen).to contain_exactly(include("hook_event_name" => "PreToolUse", "tool_name" => "Bash", "tool_use_id" => "1", "cwd" => home,
                                             "tool_input" => include("command" => "ls")))
+    expect(answer).to eq(allowed)
   end
-
-  it("lets the call through") { expect(answer).to eq(allowed) }
 
   describe "when the hook exits 2" do
     let(:body) { "echo not this >&2; exit 2" }

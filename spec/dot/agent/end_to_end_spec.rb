@@ -40,12 +40,6 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
   let(:outcomes) { {} }
   let(:snapshots) { {} }
   let(:real_home) { Etc.getpwuid.dir }
-  # What a real home would show if a command had written there: the places `install` touches.
-  let(:real_home_places) do
-    %w[.agents .config/dot-agent .local/share/dot-agent AGENTS.md .claude/CLAUDE.md .codex/AGENTS.md .config/AGENTS.md]
-      .to_h { |place| [place, lstat_of(File.join(real_home, place))] }
-  end
-
   let!(:real_home_before) { real_home_places }
 
   before do
@@ -86,6 +80,15 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
 
     stat = File.lstat(path)
     [stat.mtime, stat.ftype, (File.readlink(path) if stat.symlink?), (Dir.children(path).sort if stat.directory?)]
+  end
+
+  # What a real home would show if a command had written there: the places
+  # `install` touches. A method, because it has to look again each time.
+  #
+  # @return [Hash{String => Array, nil}]
+  def real_home_places
+    %w[.agents .config/dot-agent .local/share/dot-agent AGENTS.md .claude/CLAUDE.md .codex/AGENTS.md .config/AGENTS.md]
+      .to_h { |place| [place, lstat_of(File.join(real_home, place))] }
   end
 
   # Runs one `dota` command and keeps what it did under `name`.
@@ -129,49 +132,35 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
       dota(:validate, "config validate")
     end
 
-    it { expect(outcomes.values.map(&:exit_status)).to all(eq(0)) }
-    it { expect(real_home_places).to eq(real_home_before) }
-    it { expect(snapshots[:after_dry_run]).to eq(snapshots[:before_dry_run]) }
-    it { expect(tree_of(home)).to eq(snapshots[:after_install]) }
-    it { expect(outcomes[:list].stdout).to include("bundled").and include("private-skills") }
-
-    it "clones a private profile, and keeps the schema copy out of git" do
+    it "clones a private profile, and keeps the schema copy out of git", :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      expect(outcomes.values.map(&:exit_status)).to all(eq(0))
+      expect(real_home_places).to eq(real_home_before)
+      expect(snapshots[:after_dry_run]).to eq(snapshots[:before_dry_run])
+      expect(tree_of(home)).to eq(snapshots[:after_install])
+      expect(outcomes[:list].stdout).to include("bundled").and include("private-skills")
       expect([File.stat(profile).mode & 0o777, File.read(File.join(profile, ".gitignore"))])
         .to match([0o700, include("config/configuration.schema.json")])
-    end
-
-    it "edits the configuration through the editor, then validates it", :aggregate_failures do
+      # edits the configuration through the editor, then validates it
       expect(arguments_of("code")).to eq(["--wait", File.join(profile, "config", "configuration.yml")])
       expect(File.read(File.join(profile, "config", "configuration.yml"))).to end_with("# reviewed on this machine\n")
       expect(outcomes[:configure].stderr).to include("#{profile}/config/configuration.yml is valid")
-    end
-
-    it "says what a dry run would do, and writes nothing", :aggregate_failures do
+      # says what a dry run would do, and writes nothing
       expect(outcomes[:dry_run].stderr + outcomes[:dry_run].stdout).to include("dry run")
       expect(snapshots[:before_dry_run]).not_to include(".agents/AGENTS.md")
       expect(snapshots[:after_install]).to include(".agents/AGENTS.md")
-    end
-
-    it "puts the gem's generic text, then the profile's, in ~/.agents/AGENTS.md" do
+      # puts the gem's generic text, then the profile's, in ~/.agents/AGENTS.md
       generic = File.read(File.expand_path("../../../resources/config/AGENTS.md", __dir__)).chomp
       mine = File.read(File.join(profile, "config", "AGENTS.md")).chomp
       expect(File.read(File.join(agents, "AGENTS.md"))).to match(/#{Regexp.escape(generic)}.*#{Regexp.escape(mine)}/m)
-    end
-
-    it "installs the chosen skills, the profile's context and the helper scripts, and no more", :aggregate_failures do
+      # installs the chosen skills, the profile's context and the helper scripts, and no more
       expect(Dir.children(File.join(agents, "skills")).sort).to eq(%w[markdown-conventions my-skill])
       expect(Dir.children(File.join(agents, "context")).sort).to eq(Dir.children(File.join(profile, "context")).sort)
       expect(Dir.children(File.join(agents, "bin")).sort).to eq(%w[create-branch-name create-worktree pr-review-labels setup-worktree])
-    end
-
-    it "links every agent's instructions file, as the README's Instructions table says" do
+      # links every agent's instructions file, as the README's Instructions table says
       facts = ReadmeGuide.instruction_links.to_h { [it, link_facts(link_path(it))] }
       expect(facts.values.uniq).to eq([[true, true, File.realpath(File.join(agents, "AGENTS.md"))]])
-    end
-
-    it { expect(ReadmeGuide.instruction_links.size).to be >= 6 }
-
-    it "links each folder of ~/.agents into ~/.claude" do
+      expect(ReadmeGuide.instruction_links.size).to be >= 6
+      # links each folder of ~/.agents into ~/.claude
       expect(%w[bin context plugins skills].map { File.realpath(File.join(claude, it)) })
         .to eq(%w[bin context plugins skills].map { File.realpath(File.join(agents, it)) })
     end
@@ -188,14 +177,16 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
       dota(:install, "install")
     end
 
-    it { expect(outcomes.values.map(&:exit_status)).to all(eq(0)) }
-    it { expect(outcomes[:generate].stderr).to include("next: `dota configure`") }
-    it { expect(File).to exist(File.join(profile, ".dota.customizations.yml")) }
-    it("offers the commands that keep the profile") { expect(outcomes[:install].stderr).to include("to keep it, run:", "push -u origin HEAD") }
-    it { expect(File.read(File.join(profile, "config", "AGENTS.md"))).to start_with("# Personal instructions") }
-    it { expect(File.directory?(File.join(profile, ".git"))).to be(true) }
-    it { expect(File.read(File.join(agents, "AGENTS.md"))).to include("Personal instructions") }
-    it { expect(File.realpath(File.join(home, "AGENTS.md"))).to eq(File.realpath(File.join(agents, "AGENTS.md"))) }
-    it { expect(real_home_places).to eq(real_home_before) }
+    it "offers the commands that keep the profile", :aggregate_failures do
+      expect(outcomes.values.map(&:exit_status)).to all(eq(0))
+      expect(outcomes[:generate].stderr).to include("next: `dota configure`")
+      expect(File).to exist(File.join(profile, ".dota.customizations.yml"))
+      expect(outcomes[:install].stderr).to include("to keep it, run:", "push -u origin HEAD")
+      expect(File.read(File.join(profile, "config", "AGENTS.md"))).to start_with("# Personal instructions")
+      expect(File.directory?(File.join(profile, ".git"))).to be(true)
+      expect(File.read(File.join(agents, "AGENTS.md"))).to include("Personal instructions")
+      expect(File.realpath(File.join(home, "AGENTS.md"))).to eq(File.realpath(File.join(agents, "AGENTS.md")))
+      expect(real_home_places).to eq(real_home_before)
+    end
   end
 end

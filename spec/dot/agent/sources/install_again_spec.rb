@@ -39,10 +39,12 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
       describe "after #{runs} runs" do
         before { runs.times { sources.install } }
 
-        it { expect(installed_skills).to eq(all_skills) }
-        it { expect(installed_plugins).to eq(%w[one]) }
-        it { expect(output).not_to match(/already exists|no longer installed/) }
-        it("records where things really are") { expect(JSON.parse(File.read(manifest_file))["paths"].keys).to all(start_with(real_home)) }
+        it "records where things really are", :aggregate_failures do
+          expect(installed_skills).to eq(all_skills)
+          expect(installed_plugins).to eq(%w[one])
+          expect(output).not_to match(/already exists|no longer installed/)
+          expect(JSON.parse(File.read(manifest_file))["paths"].keys).to all(start_with(real_home))
+        end
       end
     end
 
@@ -56,11 +58,13 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
         sources.install
       end
 
-      it { expect(installed_skills).to eq(all_skills) }
-      it { expect(installed_plugins).to eq(%w[one]) }
-      it { expect(output).not_to include("alpha already exists") }
-      it { expect(output).not_to include("no longer installed") }
-      it("knows the edited plugin") { expect(output).to include("one already exists and was changed after dota installed it; left alone") }
+      it "knows the edited plugin", :aggregate_failures do
+        expect(installed_skills).to eq(all_skills)
+        expect(installed_plugins).to eq(%w[one])
+        expect(output).not_to include("alpha already exists")
+        expect(output).not_to include("no longer installed")
+        expect(output).to include("one already exists and was changed after dota installed it; left alone")
+      end
 
       # @return [String] the manifest as a first run used to write it
       def spelled_through_the_link
@@ -91,10 +95,12 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
       sources.install
     end
 
-    it { expect(installed_skills).to eq(all_skills) }
-    it { expect(output).to include("alpha already exists and was changed after dota installed it; left alone") }
-    it { expect(output).not_to include("no longer installed") }
-    it("still knows whose it was") { expect(JSON.parse(File.read(manifest_file))["paths"]).to include(alpha => "up") }
+    it "still knows whose it was", :aggregate_failures do
+      expect(installed_skills).to eq(all_skills)
+      expect(output).to include("alpha already exists and was changed after dota installed it; left alone")
+      expect(output).not_to include("no longer installed")
+      expect(JSON.parse(File.read(manifest_file))["paths"]).to include(alpha => "up")
+    end
   end
 
   describe "when a plugin was edited since" do
@@ -107,8 +113,10 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
 
     let(:meanwhile) { nil }
 
-    it("keeps the edit") { expect(File.read(File.join(paths.plugins, "one", "plugin.json"))).to eq('{"mine": true}') }
-    it("keeps the plugin's skills") { expect(installed_skills).to eq(all_skills) }
+    it "keeps the edit, keeps the plugin's skills", :aggregate_failures do
+      expect(File.read(File.join(paths.plugins, "one", "plugin.json"))).to eq('{"mine": true}')
+      expect(installed_skills).to eq(all_skills)
+    end
 
     describe "and a filter now drops one of its skills" do
       let(:meanwhile) { write_yaml(local_config, { "sources" => [source, bundles.merge("exclude_skills" => "/one-skill/")] }) }
@@ -141,8 +149,10 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
         sources.install
       end
 
-      it { expect(installed_skills).to eq(%w[alpha beta]) }
-      it { expect(installed_plugins).to eq(%w[one]) }
+      it "checks the installed skills, installed plugins", :aggregate_failures do
+        expect(installed_skills).to eq(%w[alpha beta])
+        expect(installed_plugins).to eq(%w[one])
+      end
     end
   end
 
@@ -158,9 +168,11 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
       upstream_changes ? sources.refresh : sources.install
     end
 
-    it { expect(installed_skills).to eq(all_skills) }
-    it { expect(output).not_to include("already exists") }
-    it("records it again") { expect(recorded).to include("plugins/one", "skills/one-skill", "skills/alpha") }
+    it "records it again", :aggregate_failures do
+      expect(installed_skills).to eq(all_skills)
+      expect(output).not_to include("already exists")
+      expect(recorded).to include("plugins/one", "skills/one-skill", "skills/alpha")
+    end
 
     describe "and the plugin has changed upstream since" do
       let(:upstream_changes) do
@@ -168,12 +180,11 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
         HermeticGit.commit_all(File.join(tmp, "market"))
       end
 
-      it("says how to get dota's copy") do
+      it "says how to get dota's copy, brings its skills back all the same", :aggregate_failures do
         expect(output).to include("one already exists and was not put there by dota; left alone. " \
                                   "To install dota's, move #{File.join(paths.plugins, "one")} aside and run it again")
+        expect(installed_skills).to eq(all_skills)
       end
-
-      it("brings its skills back all the same") { expect(installed_skills).to eq(all_skills) }
     end
   end
 
@@ -185,9 +196,11 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
       sources.install
     end
 
-    it { expect(output).to include("plugins/one comes from no source, and dota has no record of making it; left alone. Delete #{File.join(paths.plugins, "one")}") }
-    it { expect(installed_plugins).to eq(%w[one]) }
-    it { expect(output).not_to include("skills/alpha comes from no source") }
+    it "checks the installed plugins", :aggregate_failures do
+      expect(output).to include("plugins/one comes from no source, and dota has no record of making it; left alone. Delete #{File.join(paths.plugins, "one")}")
+      expect(installed_plugins).to eq(%w[one])
+      expect(output).not_to include("skills/alpha comes from no source")
+    end
   end
 
   # Its files match the source, so only `.git` says that it is not dota's.
@@ -213,8 +226,10 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
         sources.install
       end
 
-      it("keeps the work") { expect(branches).to include("mine") }
-      it { expect(output).to include("whole already exists and was not put there by dota") }
+      it "keeps the work", :aggregate_failures do
+        expect(branches).to include("mine")
+        expect(output).to include("whole already exists and was not put there by dota")
+      end
     end
 
     { "intact" => [[], "already exists and was changed after dota installed it"],
@@ -229,8 +244,10 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
           sources.install
         end
 
-        it("keeps the work") { expect(branches).to include("mine") }
-        it { expect(output).to include("whole #{reason}") }
+        it "keeps the work", :aggregate_failures do
+          expect(branches).to include("mine")
+          expect(output).to include("whole #{reason}")
+        end
       end
     end
   end
@@ -271,9 +288,11 @@ RSpec.describe Dot::Agent::Sources, "#install, again" do
         sources.install
       end
 
-      it { expect(installed_skills).to eq(all_skills) }
-      it { expect(installed_plugins).to eq(%w[one]) }
-      it { expect(output).not_to match(/already exists|no longer installed/) }
+      it "checks the installed skills, installed plugins", :aggregate_failures do
+        expect(installed_skills).to eq(all_skills)
+        expect(installed_plugins).to eq(%w[one])
+        expect(output).not_to match(/already exists|no longer installed/)
+      end
     end
   end
 

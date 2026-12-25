@@ -100,15 +100,13 @@ RSpec.describe "exe/pr-review-labels" do
 
     before { result }
 
-    its(:code) { is_expected.to eq(0) }
-    its(:out) { is_expected.to eq("review-in-progress\n") }
-
-    it "creates the label with its colour and description" do
+    it "creates the label with its colour and description", :aggregate_failures do
+      expect(result.code).to eq(0)
+      expect(result.out).to eq("review-in-progress\n")
       expect(created).to eq([["label", "create", "review-in-progress", "--repo", "acme/widgets", "--color", "FFBE20",
                               "--description", "A reviewer has started and has not reached a verdict yet"]])
+      expect(labels_after).to eq(["review-in-progress"])
     end
-
-    it { expect(labels_after).to eq(["review-in-progress"]) }
   end
 
   context "when the verdict replaces the review in progress" do
@@ -118,13 +116,12 @@ RSpec.describe "exe/pr-review-labels" do
 
     before { result }
 
-    its(:code) { is_expected.to eq(0) }
-
-    it "swaps in the verdict and clears the old ready-for-merge label" do
+    it "swaps in the verdict and clears the old ready-for-merge label", :aggregate_failures do
+      expect(result.code).to eq(0)
       expect(labels_after).to contain_exactly("review-passed", "needs-docs", "review-opsec-ok")
+      # creates no label the repository already has
+      expect(created).to be_empty
     end
-
-    it("creates no label the repository already has") { expect(created).to be_empty }
   end
 
   context "when the security pass finds a hole" do
@@ -134,11 +131,10 @@ RSpec.describe "exe/pr-review-labels" do
 
     before { result }
 
-    it "replaces the opsec label and leaves the verdict alone" do
+    it "replaces the opsec label and leaves the verdict alone", :aggregate_failures do
       expect(labels_after).to contain_exactly("review-opsec-issue", "review-approved")
+      expect(created.map { |args| args[2] }).to eq(["review-opsec-issue"])
     end
-
-    it { expect(created.map { |args| args[2] }).to eq(["review-opsec-issue"]) }
   end
 
   context "when the risk call says a human should merge" do
@@ -162,16 +158,20 @@ RSpec.describe "exe/pr-review-labels" do
     context "and a second review starts" do
       let(:argv) { [url, "start"] }
 
-      its(:code) { is_expected.to eq(0) }
-      it("keeps the block beside it") { expect(labels_after).to contain_exactly("review-in-progress", "review-rejected", "review-opsec-issue") }
+      it "keeps the block beside it", :aggregate_failures do
+        expect(result.code).to eq(0)
+        expect(labels_after).to contain_exactly("review-in-progress", "review-rejected", "review-opsec-issue")
+      end
     end
 
     context "and the second review passes it" do
       let(:argv) { [url, "verdict", "passed"] }
 
-      its(:code) { is_expected.to eq(3) }
-      its(:err) { is_expected.to include("review-rejected is on the pull request", "--clear-blocking") }
-      it("changes no label") { expect([edits, labels_after]).to eq([0, pr_labels]) }
+      it "changes no label", :aggregate_failures do
+        expect(result.code).to eq(3)
+        expect(result.err).to include("review-rejected is on the pull request", "--clear-blocking")
+        expect([edits, labels_after]).to eq([0, pr_labels])
+      end
     end
 
     context "and the security pass now finds nothing" do
@@ -184,8 +184,10 @@ RSpec.describe "exe/pr-review-labels" do
     context "and the reviewer who rejected it lifts the block with --clear-blocking" do
       let(:argv) { ["--clear-blocking", url, "verdict", "passed"] }
 
-      its(:code) { is_expected.to eq(0) }
-      it { expect(labels_after).to contain_exactly("review-passed", "review-opsec-issue") }
+      it "exits 0, checks the labels after", :aggregate_failures do
+        expect(result.code).to eq(0)
+        expect(labels_after).to contain_exactly("review-passed", "review-opsec-issue")
+      end
     end
   end
 
@@ -196,8 +198,10 @@ RSpec.describe "exe/pr-review-labels" do
 
     before { result }
 
-    its(:code) { is_expected.to eq(0) }
-    it("needs no flag, since the pull request stays blocked") { expect(labels_after).to eq(["review-rejected"]) }
+    it "needs no flag, since the pull request stays blocked", :aggregate_failures do
+      expect(result.code).to eq(0)
+      expect(labels_after).to eq(["review-rejected"])
+    end
   end
 
   context "with --dry-run" do
@@ -352,7 +356,9 @@ RSpec.describe "exe/pr-review-labels" do
 
     before { result }
 
-    its(:code) { is_expected.to eq(0) }
-    it { expect(labels_after).to eq(["review-approved"]) }
+    it "exits 0, checks the labels after", :aggregate_failures do
+      expect(result.code).to eq(0)
+      expect(labels_after).to eq(["review-approved"])
+    end
   end
 end

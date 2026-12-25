@@ -352,9 +352,11 @@ RSpec.describe "resources/skills/pr-review-cycle/scripts/pr-reviews" do
       context "with `gh #{command}` failing" do
         let(:gh_options) { { fail: [command] } }
 
-        its(:code) { is_expected.to eq(4) }
-        its(:out) { is_expected.to be_empty }
-        its(:err) { is_expected.to include("API rate limit exceeded", "survey failed") }
+        it "exits 4, says 'API rate limit exceeded'", :aggregate_failures do
+          expect(result.code).to eq(4)
+          expect(result.out).to be_empty
+          expect(result.err).to include("API rate limit exceeded", "survey failed")
+        end
       end
     end
   end
@@ -487,7 +489,7 @@ RSpec.describe "resources/skills/pr-review-cycle/scripts/pr-reviews" do
     end
 
     context "when the interval is as long as the idle window" do
-      let(:options) { %w[--interval 5 --idle 5] }
+      let(:options) { %w[--interval 1 --idle 1] }
 
       it { expect(result).to nothing_new }
     end

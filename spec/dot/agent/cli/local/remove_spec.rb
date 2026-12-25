@@ -54,11 +54,13 @@ RSpec.describe "dota local remove", type: :aruba do
     describe "as #{name} --yes" do
       before { dota("local #{name} --yes") }
 
-      it { is_expected.to have_exit_status(0) }
-      it { expect(tree).to eq(%w[.claude/settings.json]) }
-      it { expect(File).not_to exist(profile) }
-      it("leaves the remote") { expect(HermeticGit.git(remote, "log", "--format=%s", "main")).to eq("seed\n") }
-      it("says it on STDERR only") { expect([command.stdout, command.stderr]).to match(["", include("~/.agents/skills/tidy", "removed the profile")]) }
+      it "leaves the remote, says it on STDERR only", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(tree).to eq(%w[.claude/settings.json])
+        expect(File).not_to exist(profile)
+        expect(HermeticGit.git(remote, "log", "--format=%s", "main")).to eq("seed\n")
+        expect([command.stdout, command.stderr]).to match(["", include("~/.agents/skills/tidy", "removed the profile")])
+      end
     end
   end
 
@@ -127,9 +129,8 @@ RSpec.describe "dota local remove", type: :aruba do
       $VERBOSE = verbose
     end
 
-    it { is_expected.to have_exit_status(0) }
-
-    it "removes what dota installed, and keeps the rest" do
+    it "removes what dota installed, and keeps the rest", :aggregate_failures do
+      expect(command).to have_exit_status(0)
       expect(tree.map { it.dup.force_encoding(Encoding::UTF_8) }).to eq(%W[.agents/skills/tidy/\u00e0-moi.md .claude/settings.json])
     end
   end

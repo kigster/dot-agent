@@ -87,12 +87,14 @@ RSpec.describe Dot::Agent::Concept do
 
         before { explain }
 
-        it { expect(runner.commands).to match([["open", String]]) }
-        it { expect(File.basename(opened)).to eq(name) }
-        it("writes it below the scratch directory") { expect(opened).to start_with(scratch) }
-        it("keeps the file for the viewer") { expect(File.binread(opened)).to start_with(start) }
-        it("says where the file is") { expect(err.string).to include(opened) }
-        it { expect(out.string).to be_empty }
+        it "writes it below the scratch directory, keeps the file for the viewer, says where the file is", :aggregate_failures do
+          expect(runner.commands).to match([["open", String]])
+          expect(File.basename(opened)).to eq(name)
+          expect(opened).to start_with(scratch)
+          expect(File.binread(opened)).to start_with(start)
+          expect(err.string).to include(opened)
+          expect(out.string).to be_empty
+        end
       end
     end
 

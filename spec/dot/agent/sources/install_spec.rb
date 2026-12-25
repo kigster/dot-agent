@@ -352,9 +352,11 @@ RSpec.describe Dot::Agent::Sources, "#install" do
     describe "on refresh" do
       before { sources.refresh }
 
-      it("leaves the home repository where it was") { expect(home_log).to eq(["seed"]) }
-      it { expect(output).to match(/up: .*is not a git repository of its own.*`dota install --refetch`/) }
-      it("keeps what was installed") { expect(installed_skills).to eq(%w[alpha beta gamma]) }
+      it "leaves the home repository where it was, keeps what was installed", :aggregate_failures do
+        expect(home_log).to eq(["seed"])
+        expect(output).to match(/up: .*is not a git repository of its own.*`dota install --refetch`/)
+        expect(installed_skills).to eq(%w[alpha beta gamma])
+      end
     end
 
     it "says the same in a dry run" do
