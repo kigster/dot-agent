@@ -1,5 +1,40 @@
 # Changelog
 
+## [v1.2.0](https://github.com/kigster/dot-agent/tree/v1.2.0) (2026-12-25)
+
+[Full Changelog](https://github.com/kigster/dot-agent/compare/v1.1.1...v1.2.0)
+
+**Implemented enhancements:**
+
+- Polish the recorded commits of sources [\#79](https://github.com/kigster/dot-agent/issues/79)
+
+**Closed issues:**
+
+- Make the test suite fast: 24 minutes, 49,000 git processes [\#88](https://github.com/kigster/dot-agent/issues/88)
+- Notice when origin moved back to an older commit [\#84](https://github.com/kigster/dot-agent/issues/84)
+- dota local pull: three rare cases with the manifest [\#82](https://github.com/kigster/dot-agent/issues/82)
+- Keep a heading with its chart when printing the Mermaid page [\#81](https://github.com/kigster/dot-agent/issues/81)
+- Say when dota configure does not ask about agents [\#78](https://github.com/kigster/dot-agent/issues/78)
+- Read unpushed files with one git process [\#77](https://github.com/kigster/dot-agent/issues/77)
+- dota hooks fails when agents: lists one agent twice [\#76](https://github.com/kigster/dot-agent/issues/76)
+- P0: Separate personal profiles from public distribution [\#1](https://github.com/kigster/dot-agent/issues/1)
+
+**Merged pull requests:**
+
+- Version 1.2.0 [\#109](https://github.com/kigster/dot-agent/pull/109) ([kigster](https://github.com/kigster))
+- Run each command once in the specs \[Fixes \#88\] [\#107](https://github.com/kigster/dot-agent/pull/107) ([kigster](https://github.com/kigster))
+- Read git repositories in-process, through rugged [\#106](https://github.com/kigster/dot-agent/pull/106) ([kigster](https://github.com/kigster))
+- Add configurations for Rust, Go and C++ [\#104](https://github.com/kigster/dot-agent/pull/104) ([kigster](https://github.com/kigster))
+- Say to commit before dropping a commit [\#103](https://github.com/kigster/dot-agent/pull/103) ([kigster](https://github.com/kigster))
+- Refuse what pull would take or drop past the manifest \[Fixes \#82\] [\#99](https://github.com/kigster/dot-agent/pull/99) ([kigster](https://github.com/kigster))
+- Refuse to republish commits origin dropped \[Fixes \#84\] [\#98](https://github.com/kigster/dot-agent/pull/98) ([kigster](https://github.com/kigster))
+- Read unpushed files with one git process \[Fixes \#77\] [\#97](https://github.com/kigster/dot-agent/pull/97) ([kigster](https://github.com/kigster))
+- Polish the recorded commits of sources \[Fixes \#79\] [\#96](https://github.com/kigster/dot-agent/pull/96) ([kigster](https://github.com/kigster))
+- Prove dota hooks refuses an agent listed twice \[Fixes \#76\] [\#95](https://github.com/kigster/dot-agent/pull/95) ([kigster](https://github.com/kigster))
+- Keep a heading with its chart when printing \[Fixes \#81\] [\#94](https://github.com/kigster/dot-agent/pull/94) ([kigster](https://github.com/kigster))
+- Say when dota configure does not ask about agents \[Fixes \#78\] [\#93](https://github.com/kigster/dot-agent/pull/93) ([kigster](https://github.com/kigster))
+- Create the repository generate publishes to [\#90](https://github.com/kigster/dot-agent/pull/90) ([kigster](https://github.com/kigster))
+
 ## [v1.1.1](https://github.com/kigster/dot-agent/tree/v1.1.1) (2026-12-23)
 
 [Full Changelog](https://github.com/kigster/dot-agent/compare/v1.1.0...v1.1.1)
@@ -34,18 +69,18 @@
 - Complete the explanation of dota [\#74](https://github.com/kigster/dot-agent/pull/74) ([kigster](https://github.com/kigster))
 - Keep two merged versions of a skill apart [\#73](https://github.com/kigster/dot-agent/pull/73) ([kigster](https://github.com/kigster))
 - Draw a second machine pulling the profile [\#72](https://github.com/kigster/dot-agent/pull/72) ([kigster](https://github.com/kigster))
-- Record the commit of each source [\#71](https://github.com/kigster/dot-agent/pull/71) ([kigster](https://github.com/kigster))
+- Record the commit of each source \[Fixes \#6\] [\#71](https://github.com/kigster/dot-agent/pull/71) ([kigster](https://github.com/kigster))
 - Link Antigravity's instructions file [\#70](https://github.com/kigster/dot-agent/pull/70) ([kigster](https://github.com/kigster))
 - Take the hooks out in dota local remove [\#69](https://github.com/kigster/dot-agent/pull/69) ([kigster](https://github.com/kigster))
 - Save the explanation with -o, band the headings [\#68](https://github.com/kigster/dot-agent/pull/68) ([kigster](https://github.com/kigster))
 - Say that no agents are listed yet [\#67](https://github.com/kigster/dot-agent/pull/67) ([kigster](https://github.com/kigster))
 - Add unload-unused, explain the problem dota solves [\#65](https://github.com/kigster/dot-agent/pull/65) ([kigster](https://github.com/kigster))
 - Stop setup-worktree dying of a SIGPIPE [\#64](https://github.com/kigster/dot-agent/pull/64) ([kigster](https://github.com/kigster))
-- Make both configuration validators agree [\#63](https://github.com/kigster/dot-agent/pull/63) ([kigster](https://github.com/kigster))
+- Make both configuration validators agree \[Fixes \#8\] [\#63](https://github.com/kigster/dot-agent/pull/63) ([kigster](https://github.com/kigster))
 - Hold raw mode while a question waits [\#62](https://github.com/kigster/dot-agent/pull/62) ([kigster](https://github.com/kigster))
 - Take a hook through the integration test [\#61](https://github.com/kigster/dot-agent/pull/61) ([kigster](https://github.com/kigster))
 - Settle review leftovers [\#60](https://github.com/kigster/dot-agent/pull/60) ([kigster](https://github.com/kigster))
-- Fail an install that is incomplete [\#59](https://github.com/kigster/dot-agent/pull/59) ([kigster](https://github.com/kigster))
+- Fail an install that is incomplete \[Fixes \#7, \#21\] [\#59](https://github.com/kigster/dot-agent/pull/59) ([kigster](https://github.com/kigster))
 - Catch stale mutation edits in every PR [\#58](https://github.com/kigster/dot-agent/pull/58) ([kigster](https://github.com/kigster))
 - Refuse an address given as a directory [\#57](https://github.com/kigster/dot-agent/pull/57) ([kigster](https://github.com/kigster))
 - Keep every wanted skill on a second install [\#56](https://github.com/kigster/dot-agent/pull/56) ([kigster](https://github.com/kigster))
@@ -53,13 +88,13 @@
 - Add dota local purge [\#54](https://github.com/kigster/dot-agent/pull/54) ([kigster](https://github.com/kigster))
 - Add dota local gather [\#53](https://github.com/kigster/dot-agent/pull/53) ([kigster](https://github.com/kigster))
 - Add the file manifest, leave installed skills alone [\#52](https://github.com/kigster/dot-agent/pull/52) ([kigster](https://github.com/kigster))
-- Leave no trace of a failed generate [\#51](https://github.com/kigster/dot-agent/pull/51) ([kigster](https://github.com/kigster))
-- Open the context templates in configure [\#50](https://github.com/kigster/dot-agent/pull/50) ([kigster](https://github.com/kigster))
+- Leave no trace of a failed generate \[Fixes \#20\] [\#51](https://github.com/kigster/dot-agent/pull/51) ([kigster](https://github.com/kigster))
+- Open the context templates in configure \[Fixes \#4\] [\#50](https://github.com/kigster/dot-agent/pull/50) ([kigster](https://github.com/kigster))
 - Colour the concept diagrams by kind of box [\#49](https://github.com/kigster/dot-agent/pull/49) ([kigster](https://github.com/kigster))
 - Harden git for sources and first pulls [\#48](https://github.com/kigster/dot-agent/pull/48) ([kigster](https://github.com/kigster))
-- Refuse agents and executables runs that do nothing [\#47](https://github.com/kigster/dot-agent/pull/47) ([kigster](https://github.com/kigster))
-- Offer starting configurations in configure [\#46](https://github.com/kigster/dot-agent/pull/46) ([kigster](https://github.com/kigster))
-- Keep passwords in mistyped URLs off the screen [\#45](https://github.com/kigster/dot-agent/pull/45) ([kigster](https://github.com/kigster))
+- Refuse agents and executables runs that do nothing \[Fixes \#28, \#30\] [\#47](https://github.com/kigster/dot-agent/pull/47) ([kigster](https://github.com/kigster))
+- Offer starting configurations in configure \[Fixes \#2\] [\#46](https://github.com/kigster/dot-agent/pull/46) ([kigster](https://github.com/kigster))
+- Keep passwords in mistyped URLs off the screen \[Fixes \#14, \#29\] [\#45](https://github.com/kigster/dot-agent/pull/45) ([kigster](https://github.com/kigster))
 - Add an integration test of the built gem [\#44](https://github.com/kigster/dot-agent/pull/44) ([kigster](https://github.com/kigster))
 - Add dota hooks [\#43](https://github.com/kigster/dot-agent/pull/43) ([kigster](https://github.com/kigster))
 - Record installed files, add dota local remove [\#42](https://github.com/kigster/dot-agent/pull/42) ([kigster](https://github.com/kigster))
@@ -68,7 +103,7 @@
 - Add dota concept: explain and show [\#39](https://github.com/kigster/dot-agent/pull/39) ([kigster](https://github.com/kigster))
 - Split generate and configure [\#38](https://github.com/kigster/dot-agent/pull/38) ([kigster](https://github.com/kigster))
 - Split ruby-cli-tools into references, release 1.0.1 [\#37](https://github.com/kigster/dot-agent/pull/37) ([kigster](https://github.com/kigster))
-- Prepare the 1.0.0 release [\#36](https://github.com/kigster/dot-agent/pull/36) ([kigster](https://github.com/kigster))
+- Prepare the 1.0.0 release \[Fixes \#15\] [\#36](https://github.com/kigster/dot-agent/pull/36) ([kigster](https://github.com/kigster))
 - Tidy the last review findings [\#35](https://github.com/kigster/dot-agent/pull/35) ([kigster](https://github.com/kigster))
 - Close the last tooling gaps [\#34](https://github.com/kigster/dot-agent/pull/34) ([kigster](https://github.com/kigster))
 - Port the pr-review-cycle skill and the justfile skill updates [\#33](https://github.com/kigster/dot-agent/pull/33) ([kigster](https://github.com/kigster))
