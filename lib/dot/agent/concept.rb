@@ -7,8 +7,8 @@ module Dot
   module Agent
     # Explains what dota is for: in words, from one AsciiDoc document
     # (`explain`), and as diagrams of its commands, on the terminal (`show`) or in
-    # the browser (`mermaid`). The facade of the `concept` commands: everything
-    # behind it is reached through these three.
+    # the browser (`mermaid`). `sdlc` draws the review cycle and its labels. The facade of the `concept` commands: everything
+    # behind it is reached through these four.
     #
     # The libraries that convert, colour and draw are loaded by the class that
     # uses them, so no other command waits for them.
@@ -98,8 +98,24 @@ module Dot
         #   Dot::Agent::Concept.mermaid(paths:, reporter:)
         def mermaid(paths:, reporter:, programs: Programs.new, scratch: Dir.tmpdir)
           flowcharts = Diagrams.new(directory: paths.concept_diagrams, renderer: paths.merbmaid).flowcharts
-          page = Page.new(template: paths.concept_page, flowcharts:)
+          page = Page.new(template: paths.concept_page, flowcharts:, title: "How you use dota", swatches: Kinds.all.map(&:swatch),
+                          offline: ", or run dota concept show, which draws the same charts in the terminal")
           hand_over("dota-concept.html", scratch:, programs:, reporter:) { File.write(it, page.html) }
+        end
+
+        # @param paths [Paths] where the flowcharts and the page's template are
+        # @param reporter [Reporter] told where the page is
+        # @param programs [Programs] opens the page
+        # @param scratch [String] the directory the page goes below
+        # @return [void]
+        # @raise [Error] when the page cannot be opened
+        #
+        # @example
+        #   Dot::Agent::Concept.sdlc(paths:, reporter:)
+        def sdlc(paths:, reporter:, programs: Programs.new, scratch: Dir.tmpdir)
+          flowcharts = Diagrams.new(directory: paths.sdlc_diagrams, renderer: paths.merbmaid).flowcharts
+          page = Page.new(template: paths.concept_page, flowcharts:, title: "Software development life cycle", swatches: Lifecycle::SWATCHES)
+          hand_over("dota-sdlc.html", scratch:, programs:, reporter:) { File.write(it, page.html) }
         end
 
         private

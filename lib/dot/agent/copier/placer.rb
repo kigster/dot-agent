@@ -131,7 +131,7 @@ module Dot
         # Takes back what an earlier run copied and the work directory no
         # longer has: a source the profile removed, or a skill it filtered out.
         # Only a generated row is reconciled, since only those are rebuilt from
-        # the profile on every run.
+        # the profile on every run. The skills about dota itself need no source: see {OwnSkills}.
         #
         # @param entry [Entry, Bundle, Instructions]
         # @param target [String]
@@ -140,8 +140,11 @@ module Dot
           return Summary.zero unless entry.generated? && File.directory?(target) && !File.symlink?(target)
 
           wanted = entry.items.map { File.basename(it) }
-          kept, retired = provenance.retired(entry.label, wanted).partition { held.include?("#{entry.label}/#{it}") }
+          kept, unwanted = provenance.retired(entry.label, wanted).partition { held.include?("#{entry.label}/#{it}") }
           kept.each { gone("#{entry.label}/#{it}") }
+          own, retired = unwanted.partition { OwnSkills.include?(entry.label, it) }
+          # No source has them, so the manifest names none, and the files stay.
+          own.each { outcomes["#{entry.label}/#{it}"] = :retired }
           retired.sum(Summary.zero) { retire_item(entry.label, File.join(target, it)) }
         end
 

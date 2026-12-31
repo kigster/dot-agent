@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # --[no-]skills, --[no-]plugins and --[no-]agents-md: none installs
-# everything, --x only those parts, --no-x everything but those.
+# everything, --x only those parts, --no-x everything but those. The skills
+# about dota itself go in with every one of them.
 RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
   include_context "with an install home"
 
@@ -15,8 +16,8 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     it { is_expected.to have_exit_status(0) }
     it { expect(File.read(at(".agents/AGENTS.md"))).to start_with("#") }
     it { expect(%w[AGENTS.md .claude/CLAUDE.md .codex/AGENTS.md .config/agents/AGENTS.md].map { File.symlink?(at(it)) }).to all(be(true)) }
-    it { expect(Dir.children(agents).reject { it.start_with?(".") }).to contain_exactly("AGENTS.md") }
-    it { expect(File).not_to exist(at(".claude/skills")) }
+    it { expect(Dir.children(agents).reject { it.start_with?(".") }).to contain_exactly("AGENTS.md", "skills") }
+    it { expect([at(".agents/skills"), at(".claude/skills")].map { Dir.children(it) }).to all(match_array(Dot::Agent::OwnSkills::NAMES)) }
     it { expect(File).not_to exist(File.join(work, "configuration.yml")) }
     it { expect(Kernel).not_to have_received(:system) }
     it { is_expected.not_to have_output(/Assembling/) }
@@ -42,14 +43,15 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     let(:flags) { "--plugins --no-sources" }
 
     it { is_expected.to have_exit_status(0) }
-    it { expect(Dir.children(agents).reject { it.start_with?(".") }).to contain_exactly("plugins") }
+    it { expect(Dir.children(agents).reject { it.start_with?(".") }).to contain_exactly("plugins", "skills") }
   end
 
   describe "when run with --no-skills" do
     let(:flags) { "--no-skills --no-sources" }
 
     it { is_expected.to have_exit_status(0) }
-    it { expect(Dir.children(agents).reject { it.start_with?(".") }).to contain_exactly("AGENTS.md", "bin", "context", "plugins") }
+    it { expect(Dir.children(agents).reject { it.start_with?(".") }).to contain_exactly("AGENTS.md", "bin", "context", "plugins", "skills") }
+    it { expect(Dir.children(at(".agents/skills"))).to match_array(Dot::Agent::OwnSkills::NAMES) }
   end
 
   describe "when run with --no-plugins" do
@@ -70,7 +72,7 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
   describe "when run with --no-skills --no-plugins" do
     let(:flags) { "--no-skills --no-plugins --no-sources" }
 
-    it { expect(Dir.children(agents).reject { it.start_with?(".") }).to contain_exactly("AGENTS.md", "bin", "context") }
+    it { expect(Dir.children(agents).reject { it.start_with?(".") }).to contain_exactly("AGENTS.md", "bin", "context", "skills") }
   end
 
   describe "when --skills and --no-plugins are mixed" do

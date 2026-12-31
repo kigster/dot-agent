@@ -13,7 +13,8 @@ module Dot
       #
       # `--[no-]skills`, `--[no-]plugins` and `--[no-]agents-md` narrow the run
       # through a {Selection}, and each step runs only when the selection needs
-      # it: `--agents-md` alone fetches no source and runs no installer.
+      # it: `--agents-md` alone fetches no source and runs no installer. The
+      # skills about dota itself go in with every selection, see {OwnSkills}.
       #
       # Afterwards a {ProfileSync} offers to commit and push what the profile
       # holds that its remote does not.
@@ -72,7 +73,7 @@ module Dot
 
           sources.complete!("install") do
             listing = manifest.listing(assembly:, reporter:, dry_run:)
-            set_up(paths:, dry_run:, selection:, held: sources.held, listing:, **options.slice(:overwrite, :setup, :yes))
+            set_up(paths:, dry_run:, selection:, held: sources.held, listing:, owners: assembly.owners, **options.slice(:overwrite, :setup, :yes))
           end
         end
 
@@ -86,15 +87,23 @@ module Dot
         # @param selection [Selection]
         # @param held [Array<String>] see {Sources#held}
         # @param listing [FileManifest::Listing]
+        # @param owners [Hash{String => String}] see {Sources::Assembly}
         # @param overwrite [Boolean]
         # @param setup [Boolean] whether to link ~/.agents into every agent
         # @param yes [Boolean] commit and push without asking
         # @return [void]
-        def set_up(paths:, dry_run:, selection:, held:, listing:, overwrite: false, setup: true, yes: false)
+        # @raise [Error] at the end, when an agent's folder could not be written
+        def set_up(paths:, dry_run:, selection:, held:, listing:, owners:, overwrite: false, setup: true, yes: false)
           Copier.new(paths:, reporter:, dry_run:, overwrite:, selection:, held:, following: listing.following, listing:).call
-          link(paths:, dry_run:, overwrite:, selection:) if setup
+          own_skills = OwnSkills.new(paths:, reporter:, dry_run:, overwrite:, owners:)
+          own_skills.copy
+          if setup
+            link(paths:, dry_run:, overwrite:, selection:)
+            own_skills.link
+          end
           Copier::PathHint.new(paths:, reporter:).call if selection.include?(Selection::CORE)
           ProfileSync.new(paths:, reporter:, prompt:).call(yes:, dry_run:)
+          own_skills.finish!
         end
 
         # @param paths [Paths]

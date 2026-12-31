@@ -33,13 +33,13 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     run_command_and_stop("dota install --no-agents-md", fail_on_error: false)
   end
 
-  it "installs none of the gem's skills", :aggregate_failures do
+  it "installs none of the gem's skills but those about dota", :aggregate_failures do
     expect(command).to have_exit_status(0)
     expect(File).to exist(File.join(profile, ".dot-agent.yml"))
     expect(File.read(agents_skill)).to eq("---\nname: notes\n---\n")
     expect(File.symlink?(agents_skill) || File.symlink?(File.dirname(agents_skill))).to be(false)
     expect(File.realpath(File.join(home, ".claude", "skills", "notes", "SKILL.md"))).to eq(File.realpath(agents_skill))
-    expect(Dir.children(File.join(agents, "skills"))).to eq(%w[notes])
+    expect(Dir.children(File.join(agents, "skills"))).to contain_exactly("notes", *Dot::Agent::OwnSkills::NAMES)
   end
 
   # The warning keeps a configuration tried on one machine from being mistaken

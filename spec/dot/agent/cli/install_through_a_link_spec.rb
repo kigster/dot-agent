@@ -9,7 +9,7 @@ RSpec.describe "dota install with a linked home", type: :aruba do
 
   let(:home) { expand_path("linked") }
   let(:configuration) { "sources:\n  - name: bundled\n    type: skills\n    bundled: true\n    include_skills: /-conventions\\z/\n" }
-  let(:skills) { Dir.children(File.join(home, ".agents", "skills")).sort }
+  let(:skills) { (Dir.children(File.join(home, ".agents", "skills")) - Dot::Agent::OwnSkills::NAMES).sort }
 
   before do
     FileUtils.mkdir_p(expand_path("real"))

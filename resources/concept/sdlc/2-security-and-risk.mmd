@@ -1,0 +1,11 @@
+%% title: Set with the verdict: security and risk
+flowchart TD
+
+  opsec[ the security pass ]:::work --> ok[ review-opsec-ok ]:::secure
+  opsec --> hole[ review-opsec-issue ]:::insecure
+  hole -->|blocks the merge| repair[ fix it, then review again ]:::work
+
+  risk[ how risky is the merge? ]:::work --> low[ low-risk-ai-mergeable ]:::low
+  risk --> human[ human-should-merge-this ]:::human
+  low --> agent[ an agent may merge ]:::work
+  human --> person[ a person decides ]:::work

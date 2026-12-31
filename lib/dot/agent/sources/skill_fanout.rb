@@ -38,11 +38,14 @@ module Dot
           end
         end
 
+        # {OwnSkills} are not the bundled source's: they install without it.
+        #
         # @param source [Source] whose filter and owner apply
         # @param skill_dirs [Array<String>]
         # @param label [String, nil] what the line says the skill came from
         # @return [void]
         def link(source, skill_dirs, label: nil)
+          skill_dirs = skill_dirs.reject { OwnSkills::NAMES.include?(File.basename(it)) } if source.bundled
           admitted(source, skill_dirs, "skills").each do |skill_dir|
             name = File.basename(skill_dir)
             next unless linker.link(skill_dir, File.join(skills, name), owner: source.name)

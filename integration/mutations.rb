@@ -76,7 +76,7 @@ module Integration
       "the instructions that were there are saved beside the link, once" => [
         ["lib/dot/agent/linker/backup.rb", "FileUtils.mv(target, saved)", "FileUtils.rm(target)"]
       ],
-      "~/.agents/skills holds the four skills and the older one" => [
+      "~/.agents/skills holds the four skills, those about dota and the older one" => [
         ["lib/dot/agent/sources/skill_fanout.rb", "kept, dropped = dirs.partition { source.wants?(kind, File.basename(it)) }", "kept, dropped = dirs, []"]
       ],
       "the upstream skill came whole" => [["lib/dot/agent/copier/tree.rb", '[".git"]', '[".git", "notes.md"]']],
@@ -108,6 +108,15 @@ module Integration
       "~/.gemini/AGENTS.md is the one AGENTS.md" => [["lib/dot/agent/linker/instructions.rb", 'File.join(paths.home, ".gemini", "AGENTS.md"),', ""]],
       "~/.config/agents/AGENTS.md is the one AGENTS.md" => [
         ["lib/dot/agent/linker/instructions.rb", 'File.join(paths.config_home, "agents", "AGENTS.md")', ""]
+      ],
+      "~/.codex has the dot-agent skill" => [
+        ["lib/dot/agent/own_skills.rb", "File.directory?(it.root) }", "File.directory?(it.root) && !it.root.end_with?(\".codex\") }"]
+      ],
+      "~/.config/opencode has the dot-agent skill" => [
+        ["lib/dot/agent/own_skills.rb", "File.directory?(it.root) }", "File.directory?(it.root) && !it.root.end_with?(\"opencode\") }"]
+      ],
+      "~/.gemini/config has the dot-agent skill" => [
+        ["lib/dot/agent/own_skills.rb", "File.directory?(it.root) }", "File.directory?(it.root) && !it.root.end_with?(\".gemini\") }"]
       ],
       "the agent and the executable are installed" => [
         ["lib/dot/agent/sources/toolbox.rb", "Vocabulary::TOOL_KINDS.each", "Vocabulary::TOOL_KINDS.first(1).each"]

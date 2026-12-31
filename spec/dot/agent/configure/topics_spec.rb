@@ -22,7 +22,10 @@ RSpec.describe Dot::Agent::Configure::Topics do
     subject { blocks.map(&:id) }
 
     it { is_expected.to include("sources/bundled", "skills/ruby-conventions", "executables/agent-lock") }
-    it("asks about every skill of the gem") { is_expected.to include(*Dir.children(paths.skills_source).map { "skills/#{it}" }) }
+
+    it("asks about every skill of the gem that is a choice") do
+      expect(blocks.map(&:id).grep(%r{\Askills/})).to match_array((Dir.children(paths.skills_source) - Dot::Agent::OwnSkills::NAMES).map { "skills/#{it}" })
+    end
   end
 
   describe "the first question" do
