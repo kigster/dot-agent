@@ -127,7 +127,7 @@ dota install            # do it, then offer to commit and push the profile
 dota refresh            # later: move every source to its newest commit, update what is installed
 ```
 
-The command is `dota`. The gem also puts `pr-review-labels` on your `PATH`, a standalone helper that sets review-verdict labels on a pull request.
+The command is `dota`. The gem also puts `pr-review-labels` on your `PATH`, a standalone helper that sets review-verdict labels on a pull request, or marks a pull request or an issue `completed`.
 
 The first command that looks into a git repository installs one more gem, [rugged](https://github.com/libgit2/rugged), which lets `dota` read repositories without starting `git` each time. It is compiled, which takes about a minute, once, and needs `cmake`. Without it `dota` works the same, only slower. A dry run never installs it.
 
@@ -522,7 +522,7 @@ Add `~/.agents/bin` to your `PATH`; `install` reminds you when it is missing. It
 | `create-worktree`    | Cuts a worktree under the checkout's `.worktrees/` from the latest default branch, and prints its path |
 | `create-branch-name` | Turns a few words into a branch name                                                                   |
 | `setup-worktree`     | Copies the git-ignored files a new worktree needs (`.env*`, keys)                                      |
-| `pr-review-labels`   | Applies emoji-review verdict labels to a GitHub pull request                                           |
+| `pr-review-labels`   | Applies review-verdict labels to a GitHub pull request, or `completed` to a pull request or an issue   |
 
 ### Instructions
 

@@ -13,7 +13,11 @@ PrReviewLabelsRun = Struct.new(:out, :err, :code)
 
 # Every label the script knows, for a repository that already has them all.
 LABEL_NAMES = %w[review-in-progress review-approved review-passed review-rejected
-                 review-opsec-ok review-opsec-issue low-risk-ai-mergeable human-should-merge-this].freeze
+                 review-opsec-ok review-opsec-issue low-risk-ai-mergeable human-should-merge-this
+                 completed].freeze
+
+# An issue in the same repository as the pull request the examples use.
+ISSUE_URL = "https://github.com/acme/widgets/issues/7"
 
 # `exe/pr-review-labels` is a standalone executable, so it is tested the way
 # it is used: run as a process, against a fake `gh` first on PATH. The fake keeps
@@ -29,7 +33,7 @@ RSpec.describe "exe/pr-review-labels" do
   let(:pr_labels) { [] }
   let(:gh_fails) { false }
   let(:gh_garbage) { false }
-  let(:edits) { state["calls"].count { |c| c["args"].first(2) == %w[pr edit] } }
+  let(:edits) { state["calls"].count { |c| c["args"][1] == "edit" } }
   let(:ruby) { RbConfig.ruby }
   let(:extra_env) { {} }
   let(:tmp) { Dir.mktmpdir("pr-review-labels") }
@@ -38,7 +42,8 @@ RSpec.describe "exe/pr-review-labels" do
   let(:labels_after) { state["pr"] }
   let(:created) { state["calls"].select { |c| c["args"].first(2) == %w[label create] }.map { |c| c["args"] } }
 
-  # A fake gh that understands the four commands the script runs.
+  # A fake gh that understands the commands the script runs. The labels in
+  # state["pr"] stand for the issue's when it is asked about an issue.
   let(:fake_gh) do
     <<~RUBY
       #!#{RbConfig.ruby}
@@ -57,9 +62,9 @@ RSpec.describe "exe/pr-review-labels" do
       end
       case ARGV.first(2)
       when %w[label list] then puts JSON.dump(state["repo"].map { |n| {"name" => n} })
-      when %w[pr view] then puts JSON.dump("labels" => state["pr"].map { |n| {"name" => n} })
+      when %w[pr view], %w[issue view] then puts JSON.dump("labels" => state["pr"].map { |n| {"name" => n} })
       when %w[label create] then state["repo"] << ARGV[2]
-      when %w[pr edit]
+      when %w[pr edit], %w[issue edit]
         ARGV.each_cons(2) do |flag, value|
           state["pr"] << value if flag == "--add-label"
           state["pr"].delete(value) if flag == "--remove-label"
@@ -240,11 +245,109 @@ RSpec.describe "exe/pr-review-labels" do
     its(:out) { is_expected.to include("Usage: pr-review-labels [-n] <pr-url> start") }
   end
 
-  context "with a URL that is not a pull request" do
-    let(:argv) { ["https://github.com/acme/widgets/issues/7", "start"] }
+  context "with a URL that is neither a pull request nor an issue" do
+    let(:argv) { ["https://github.com/acme/widgets", "completed"] }
 
     its(:code) { is_expected.to eq(2) }
-    its(:err) { is_expected.to include("not a pull request URL", "Usage:") }
+    its(:err) { is_expected.to include("not a pull request or issue URL", "Usage:") }
+  end
+
+  [%w[start], %w[verdict passed], %w[opsec ok], %w[risk low]].each do |command|
+    context "with #{command.join(" ")} on an issue" do
+      let(:argv) { [ISSUE_URL, *command] }
+
+      before { result }
+
+      its(:code) { is_expected.to eq(2) }
+      its(:err) { is_expected.to include("#{command.first} needs a pull request", "Usage:") }
+      it("fails before calling gh") { expect(state["calls"]).to be_empty }
+    end
+  end
+
+  context "when a pull request is complete" do
+    let(:argv) { [url, "completed"] }
+    let(:pr_labels) { %w[review-in-progress review-rejected low-risk-ai-mergeable needs-docs] }
+
+    before { result }
+
+    its(:code) { is_expected.to eq(0) }
+
+    it "creates the label bright green" do
+      expect(created).to eq([["label", "create", "completed", "--repo", "acme/widgets", "--color", "00FF00",
+                              "--description", "The work is complete"]])
+    end
+
+    it("takes no other label off") { expect(labels_after).to match_array(pr_labels + ["completed"]) }
+  end
+
+  [[], ["--clear-blocking"]].each do |flags|
+    context "when a pull request with every other label is complete #{flags.join}".strip do
+      let(:argv) { [*flags, url, "completed"] }
+      let(:repo_labels) { LABEL_NAMES }
+      let(:pr_labels) { LABEL_NAMES - ["completed"] }
+
+      before { result }
+
+      it("keeps them all") { expect(labels_after).to match_array(LABEL_NAMES) }
+    end
+  end
+
+  context "when the repository spells the label Completed" do
+    let(:argv) { [url, "completed"] }
+    let(:repo_labels) { ["Completed"] }
+
+    before { result }
+
+    its(:code) { is_expected.to eq(0) }
+    it("uses it, since GitHub ignores case") { expect(created).to be_empty }
+  end
+
+  context "when an issue is complete" do
+    let(:argv) { [ISSUE_URL, "completed"] }
+    let(:repo_labels) { ["completed"] }
+    let(:pr_labels) { ["bug"] }
+
+    before { result }
+
+    its(:code) { is_expected.to eq(0) }
+    its(:out) { is_expected.to eq("bug, completed\n") }
+
+    it "reads and edits the issue, not a pull request" do
+      view = "issue view 7 --repo acme/widgets --json labels"
+      expect(state["calls"].map { |c| c["args"].join(" ") })
+        .to eq([view, "label list --repo acme/widgets --limit 1000 --json name",
+                "issue edit 7 --repo acme/widgets --add-label completed", view])
+    end
+  end
+
+  context "when an issue is complete in a repository without the label" do
+    let(:argv) { [ISSUE_URL, "completed"] }
+
+    before { result }
+
+    it("creates it there") { expect(created.map { |args| args[2, 3] }).to eq([%w[completed --repo acme/widgets]]) }
+    it { expect(labels_after).to eq(["completed"]) }
+  end
+
+  context "when an issue is complete, with --dry-run" do
+    let(:argv) { ["-n", ISSUE_URL, "completed"] }
+    let(:repo_labels) { ["completed"] }
+
+    its(:out) { is_expected.to eq("gh issue edit 7 --repo acme/widgets --add-label completed\n") }
+  end
+
+  context "with an unexpected value after completed" do
+    let(:argv) { [url, "completed", "now"] }
+
+    its(:code) { is_expected.to eq(2) }
+    its(:err) { is_expected.to include("unknown command: completed now") }
+  end
+
+  context "with show on an issue" do
+    let(:argv) { [ISSUE_URL, "show"] }
+    let(:pr_labels) { %w[bug completed] }
+
+    its(:out) { is_expected.to eq("bug\ncompleted\n") }
   end
 
   context "with a pull request URL that has a tab or query after the number" do
@@ -257,7 +360,7 @@ RSpec.describe "exe/pr-review-labels" do
     let(:argv) { ["#{url}junk", "start"] }
 
     its(:code) { is_expected.to eq(2) }
-    its(:err) { is_expected.to include("not a pull request URL") }
+    its(:err) { is_expected.to include("not a pull request or issue URL") }
   end
 
   context "when the verdict replaces a retired review-ok-not-perfect" do
@@ -339,7 +442,8 @@ RSpec.describe "exe/pr-review-labels" do
     %w[opsec ok] => "review-opsec-ok",
     %w[opsec issue] => "review-opsec-issue",
     %w[risk low] => "low-risk-ai-mergeable",
-    %w[risk human] => "human-should-merge-this"
+    %w[risk human] => "human-should-merge-this",
+    %w[completed] => "completed"
   }.each do |command, label|
     context "with #{command.join(" ")} on an unlabelled pull request" do
       let(:argv) { [url, *command] }

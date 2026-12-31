@@ -15,7 +15,8 @@ Gem::Specification.new do |spec|
     repository holding one YAML configuration) lists, copies the skills and plugins
     it selects into ~/.agents, and links every agent's instructions file to one
     ~/.agents/AGENTS.md. It also ships pr-review-labels, a helper that sets
-    review-verdict labels on a GitHub pull request.
+    review-verdict labels on a GitHub pull request, or marks a pull request or
+    an issue completed.
   DESCRIPTION
   spec.homepage = "https://dota.gent"
 

@@ -93,4 +93,5 @@ The reviewer sets its labels with `~/.agents/bin/pr-review-labels` (`--help` for
 
 - `review-rejected`, `review-opsec-issue` and the older `do not merge` block a merge. Risk labels never block by themselves: `human-should-merge-this` only decides who merges, as "Who merges" says.
 - A verdict may be set while checks are still pending. The merge waits for green CI, and red CI goes back to the implementer.
+- `~/.agents/bin/pr-review-labels <PR or issue URL> completed` adds a bright green `completed` (`#00FF00`). It is outside the review: it changes no other label and does not replace a verdict.
 - Every label belongs to the agent that set it. A tool that replaces a PR's whole label set reads it first and writes back the full set.
