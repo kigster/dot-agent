@@ -14,11 +14,11 @@ RSpec.describe Dot::Agent::Configure::Starting do
   let(:gem_skills) { Dot::Agent::Configure::Blocks.skills_in(paths.skills_source) }
 
   it("has one file per name, and no other") { expect(Dir.children(paths.starting_configurations)).to match_array(described_class::NAMES.map { "#{it}.yml" }) }
-  it("installs something different with each") { expect(described_class::NAMES.map { starting.call(it) }.uniq.size).to eq(described_class::NAMES.size) }
+  it("installs something different with each") { expect(described_class::NAMES.map { starting.call([it]) }.uniq.size).to eq(described_class::NAMES.size) }
 
   described_class::NAMES.each do |name|
     describe name do
-      subject(:configuration) { starting.call(name) }
+      subject(:configuration) { starting.call([name]) }
 
       let(:text) { File.read(File.join(paths.starting_configurations, "#{name}.yml")) }
       let(:sources) { configuration.fetch("sources") }
@@ -37,14 +37,37 @@ RSpec.describe Dot::Agent::Configure::Starting do
     end
   end
 
+  describe "any two of them, and all of them" do
+    let(:combinations) { described_class::NAMES.combination(2).to_a + [described_class::NAMES] }
+    let(:schema) { Dot::Agent::ConfigurationSchema.new(paths.config_schema) }
+
+    # @param names [Array<String>]
+    # @return [Array<Array(String, String)>] each gem skill they install, and each source, agent and executable
+    def installed(names)
+      document = starting.call(names)
+      bundled = Dot::Agent::Sources::Source.from_yaml(document["sources"].find { it["bundled"] })
+      gem_skills.select { bundled.wants?("skills", it) }.map { ["skill", it] } +
+        %w[agents executables sources].flat_map { |list| document[list].map { [list, it["name"]] } }
+    end
+
+    it "are valid together, and install what each of them does, once", :aggregate_failures do
+      combinations.each do |names|
+        configuration = starting.call(names)
+        expect(schema.violations(configuration)).to be_empty
+        expect { Dot::Agent::Sources.validate(configuration) }.not_to raise_error
+        expect(installed(names)).to match_array(names.flat_map { installed([it]) }.uniq)
+      end
+    end
+  end
+
   describe "#call with agents" do
-    subject { starting.call("ruby", agents: %w[codex]).fetch("agents") }
+    subject { starting.call(%w[ruby], agents: %w[codex]).fetch("agents") }
 
     it { is_expected.to eq([topics.agent("codex")]) }
   end
 
   describe "#call with no agents, over a configuration that names one" do
-    subject { starting.call("codex", agents: []).fetch("agents") }
+    subject { starting.call(%w[codex], agents: []).fetch("agents") }
 
     it { is_expected.to eq([]) }
   end

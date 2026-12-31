@@ -49,10 +49,10 @@ configurations:
     purpose: everything dot-agent ships, as it is
   manual:
     title: Select manually
-    purpose: one question for each part of the complete configuration
+    purpose: pick what you want from the complete configuration
 
 sources:
-  bundled: The skills that ship with dot-agent; the next questions ask about each one
+  bundled: The skills that ship with dot-agent; a later question lists them
   google-cloud-data: Google Cloud data skills (BigQuery, dbt, Data Lineage, database onboarding, CI/CD design) from github.com/google/skills
   private-skills: Skills you write yourself and check into the profile's src/skills
   private-plugins: Plugin bundles you check into the profile's src/plugins

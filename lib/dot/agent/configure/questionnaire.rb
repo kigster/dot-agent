@@ -6,57 +6,71 @@ require "tty-prompt"
 module Dot
   module Agent
     module Configure
-      # Asks which configuration to start from (`flow`), then walks the
-      # blocks of the shipped one and the agents, and returns the {Answers}.
+      # Asks which configurations to start from (`flows`), then what to take from
+      # the shipped one and which agents to install, and returns the {Answers}.
       #
-      # The questions are not written down here: there is one per {Block},
-      # worded from its {Topics} entry, and one multiple choice for the
-      # agents the topics file knows. Inquirex holds the order, and skips the
-      # bundled skills when the bundled source is dropped.
+      # Each question is one list to pick from, with the last answers marked. The
+      # blocks are not written down here: a list holds the {Block}s of one kind,
+      # worded from their {Topics} entries. Inquirex holds the order, and skips
+      # the bundled skills when the bundled source is dropped.
       #
-      # | flow    | each block                     | agents           |
+      # | flow    | the blocks                     | agents           |
       # | :------ | :----------------------------- | :--------------- |
       # | manual  | asked, at a terminal           | asked            |
       # | curated | kept as shipped                | none, as shipped |
       # | minimal | dropped                        | none             |
       #
-      # An answer given in the answers file wins over all three. The manual
-      # flow offers the saved answers as its defaults, and takes them without
-      # asking under `-y`. The other flows are {Starting} configurations: they
-      # have no blocks to walk, and ask only for the agents they do not name.
+      # An answer given in the answers file wins over all three, and its block is
+      # not offered. The manual flow offers the saved answers as its defaults, and
+      # takes them without asking under `-y`. The other flows are {Starting}
+      # configurations: they have no blocks to pick, and ask only for the agents
+      # they do not name.
       class Questionnaire
-        # @return [Array<String>] the flows, in the order the first question offers them
-        FLOWS = [*Starting::NAMES, "minimal", "curated", "manual"].freeze
-
         # @return [Array<String>] the flows that ask about no block
-        UNATTENDED = (FLOWS - ["manual"]).freeze
+        UNATTENDED = (Flows::NAMES - ["manual"]).freeze
 
         # @return [String] the step that asks for the agents
         AGENTS = "agents"
 
-        # @return [Hash{String => String}] how each choice reads at the terminal
-        LABELS = { "keep" => "keep it as it is", "unfilter" => "remove its filters and install everything it offers",
-                   "drop" => "drop it" }.freeze
+        # @return [String] the step that asks which kept sources lose their filters
+        UNFILTERED = "unfiltered"
+
+        # @return [Hash{String => String}] each step, in order, and what it asks
+        QUESTIONS = {
+          "sources" => "Which sources do you want?",
+          UNFILTERED => "Which of these should install everything they offer, without the filters dot-agent ships?",
+          "skills" => "Which of dot-agent's own skills do you want?",
+          "executables" => "Which command-line tools do you want?",
+          AGENTS => "Which coding agents do you use?"
+        }.freeze
+
+        # @return [Integer] the most lines a list shows at once
+        PAGE = 15
 
         # @param blocks [Array<Block>]
         # @param topics [Topics]
-        # @param prompt [#select, #multi_select, nil] asks at a terminal; nil when there is none
+        # @param prompt [#multi_select, #warn, nil] asks at a terminal; nil when there is none
         def initialize(blocks:, topics:, prompt:)
           @blocks = blocks
           @topics = topics
           @prompt = prompt
         end
 
-        # Asks which configuration to start from.
+        # Asks which configurations to start from, until they go together.
         #
-        # @param saved [Answers] the last run's answers, whose flow is the default
-        # @return [String] one of {FLOWS}
+        # @param saved [Answers] the last run's answers, whose flows are marked
+        # @return [Array<String>] some of {Flows::NAMES}
         # @raise [UsageError] when there is no terminal
         # @raise [Interrupt] when the person cancels
-        def flow(saved:)
-          default = FLOWS.index(saved.flow) || 0
-          menu = FLOWS.to_h { [topics.title(it), it] }
-          asking { prompt.select("Which configuration do you want to start from?", menu, default: default + 1, per_page: menu.size) }
+        def flows(saved:)
+          menu = Flows::NAMES.to_h { [topics.title(it), it] }
+          loop do
+            picked = pick("Which configurations do you want to start from? Several are combined.", menu, marked: saved.flows, min: 1, per_page: menu.size)
+            fault = Flows.fault(picked)
+            return picked unless fault
+
+            prompt.warn(fault)
+          end
         end
 
         # Asks which coding agents to install.
@@ -65,7 +79,10 @@ module Dot
         # @return [Array<String>]
         # @raise [UsageError] when there is no terminal
         # @raise [Interrupt] when the person cancels
-        def agents(saved:) = ask_agents(saved_default(AGENTS, saved))
+        def agents(saved:)
+          menu = topics.agent_names.to_h { ["#{it}: #{topics.purpose("agents", it)}", it] }
+          pick(QUESTIONS.fetch(AGENTS), menu, marked: saved.agents.to_a)
+        end
 
         # @param flow [String] manual, curated or minimal
         # @param given [Answers] the answers file
@@ -75,8 +92,15 @@ module Dot
         # @raise [UsageError] when a question must be asked and there is no terminal
         # @raise [Interrupt] when the person cancels
         def call(flow:, given:, saved:, yes: false)
-          collected = collect(given_answers(given), flow:, saved:, asking: flow == "manual" && !yes)
-          Answers.new(flow:, choices: collected.except(AGENTS), agents: collected.fetch(AGENTS, []))
+          asked = flow == "manual" && !yes
+          defaults = blocks.to_h { [it.id, default(it, flow, saved)] }
+          choices = {}
+          engine = Inquirex::Engine.new(definition)
+          until engine.finished? || (step = engine.current_step_id.to_s) == AGENTS
+            choices.merge!(answered(step, choices, given: given.choices, defaults:, asked:))
+            engine.answer(choices.filter_map { |id, choice| id if choice == "drop" })
+          end
+          Answers.new(flows: [flow], choices:, agents: given.agents || (asked ? agents(saved:) : unasked_agents(flow, saved)))
         end
 
         private
@@ -87,82 +111,79 @@ module Dot
         # @return [Topics]
         attr_reader :topics
 
-        # @return [#select, #multi_select, nil]
+        # @return [#multi_select, #warn, nil]
         attr_reader :prompt
 
-        # @param given [Answers]
-        # @return [Hash{String => Object}] step id => answer
-        def given_answers(given) = given.agents.nil? ? given.choices : given.choices.merge(AGENTS => given.agents)
-
-        # @param given [Hash{String => Object}]
-        # @param how [Hash] flow:, saved: and asking:, for {#answer}
-        # @return [Hash{String => Object}] step id => answer, for every step not skipped
-        def collect(given, **how)
-          engine = Inquirex::Engine.new(definition)
-          until engine.finished?
-            id = engine.current_step_id.to_s
-            engine.answer(given.fetch(id) { answer(id, **how) })
-          end
-          engine.answers.transform_keys(&:to_s)
-        end
-
-        # A step the answers file left open.
-        #
-        # @param id [String]
+        # @param block [Block]
         # @param flow [String]
         # @param saved [Answers]
-        # @param asking [Boolean] whether a person is asked
-        # @return [Object]
-        def answer(id, flow:, saved:, asking:)
-          case flow
-          when "curated" then id == AGENTS ? [] : "keep"
-          when "minimal" then id == AGENTS ? [] : "drop"
-          else
-            default = saved_default(id, saved)
-            asking ? ask(id, default) : default
-          end
+        # @return [String] keep, unfilter or drop, when nothing else says
+        def default(block, flow, saved)
+          { "curated" => "keep", "minimal" => "drop" }.fetch(flow) { saved.choice(block) || "keep" }
         end
 
-        # @param id [String]
+        # @param flow [String]
         # @param saved [Answers]
-        # @return [Object] the saved answer, else keep (no agents for the agents step)
-        def saved_default(id, saved)
-          return saved.agents || [] if id == AGENTS
-
-          saved.choices.fetch(id, "keep")
-        end
-
-        # @param id [String]
-        # @param default [Object]
-        # @return [Object]
-        def ask(id, default)
-          return ask_agents(default) if id == AGENTS
-
-          block = blocks.find { it.id == id }
-          question = "#{block.name} (#{block.noun}): #{topics.purpose(block.kind, block.name)}"
-          asking { prompt.select(question, block.choices.to_h { [LABELS.fetch(it), it] }, default: block.choices.index(default) + 1) }
-        end
-
-        # @param default [Array<String>]
         # @return [Array<String>]
-        def ask_agents(default)
-          names = topics.agent_names
-          choices = names.to_h { ["#{it}: #{topics.purpose("agents", it)}", it] }
-          marked = default.map { names.index(it) + 1 }
-          asking { prompt.multi_select("Which coding agents do you use?", choices, **({ default: marked } if marked.any?)) }
+        def unasked_agents(flow, saved) = flow == "manual" ? saved.agents.to_a : []
+
+        # @param step [String] one of {QUESTIONS}, but not the agents
+        # @param choices [Hash{String => String}] what the steps before it chose
+        # @param given [Hash{String => String}] the answers file's
+        # @param defaults [Hash{String => String}]
+        # @param asked [Boolean] whether a person is asked
+        # @return [Hash{String => String}] block id => choice
+        def answered(step, choices, given:, defaults:, asked:)
+          return unfiltered(choices, given:, defaults:, asked:) if step == UNFILTERED
+
+          settled, open = blocks.select { it.kind == step }.partition { given.key?(it.id) }
+          kept = open.reject { defaults.fetch(it.id) == "drop" }
+          kept = pick_blocks(step, open, marked: kept) if asked && open.any?
+          settled.to_h { [it.id, given.fetch(it.id)] }.merge(open.to_h { [it.id, kept.include?(it) ? "keep" : "drop"] })
         end
 
-        # @return [Inquirex::Definition] one step per block, then the agents
+        # @param choices [Hash{String => String}]
+        # @param given [Hash{String => String}]
+        # @param defaults [Hash{String => String}]
+        # @param asked [Boolean]
+        # @return [Hash{String => String}] the kept sources that lose their filters
+        def unfiltered(choices, given:, defaults:, asked:)
+          open = blocks.select { it.filtered && choices[it.id] == "keep" && !given.key?(it.id) }
+          chosen = open.select { defaults.fetch(it.id) == "unfilter" }
+          chosen = pick_blocks(UNFILTERED, open, marked: chosen) if asked && open.any?
+          chosen.to_h { [it.id, "unfilter"] }
+        end
+
+        # @param step [String]
+        # @param offered [Array<Block>]
+        # @param marked [Array<Block>]
+        # @return [Array<Block>]
+        def pick_blocks(step, offered, marked:)
+          pick(QUESTIONS.fetch(step), offered.to_h { ["#{it.name}: #{topics.purpose(it.kind, it.name)}", it] }, marked:)
+        end
+
+        # @param question [String]
+        # @param menu [Hash{String => Object}]
+        # @param marked [Array<Object>] what is chosen when the question opens
+        # @param options [Hash] others of `multi_select`
+        # @return [Array<Object>]
+        def pick(question, menu, marked:, **options)
+          default = menu.values.each_index.select { marked.include?(menu.values[it]) }.map { it + 1 }
+          options = { per_page: [menu.size, PAGE].min, **options }
+          options[:default] = default if default.any?
+          asking { prompt.multi_select(question, menu, **options) }
+        end
+
+        # @return [Inquirex::Definition] the steps of {QUESTIONS}; each is answered with what has been dropped
         def definition
-          ids = blocks.map(&:id) + [AGENTS]
-          kinds = blocks.to_h { [it.id, it.kind] }
-          Inquirex.define(id: "dot-agent-configure", version: "1.0.0") do
+          ids = QUESTIONS.keys
+          Inquirex.define(id: "dot-agent-configure", version: "2.0.0") do
             start ids.first.to_sym
             ids.each_with_index do |id, index|
               following = ids[index + 1]
               ask(id.to_sym) do
-                type id == AGENTS ? :multi_enum : :enum
-                skip_if equals(:'sources/bundled', "drop") if kinds[id] == "skills"
+                type :multi_enum
+                skip_if contains(:sources, "sources/bundled") if id == "skills"
                 transition to: following.to_sym if following
               end
             end

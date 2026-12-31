@@ -33,24 +33,30 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
   # @return [Dot::Agent::Configure::Answers]
   def parsed(document) = Dot::Agent::Configure::Answers.parse(document, blocks:, agents: %w[claude codex])
 
-  describe "#flow, at a terminal with nothing given" do
-    subject(:picked) { described_class.new(blocks:, topics:, prompt:).flow(saved:) }
+  describe "#flows, at a terminal with nothing given" do
+    subject(:picked) { described_class.new(blocks:, topics:, prompt:).flows(saved:) }
 
-    let(:prompt) { instance_double(TTY::Prompt, select: "python") }
+    let(:prompt) { instance_double(TTY::Prompt, warn: nil).tap { allow(it).to receive(:multi_select).and_return(*replies) } }
+    let(:replies) { [%w[ruby python]] }
     let(:menu) { Dot::Agent::Configure.flows.to_h { ["#{it.upcase}: for #{it}", it] } }
+    let(:question) { "Which configurations do you want to start from? Several are combined." }
 
     before { picked }
 
-    it { is_expected.to eq("python") }
+    it { is_expected.to eq(%w[ruby python]) }
+    it("offers every one on one screen, none marked") { expect(prompt).to have_received(:multi_select).with(question, menu, per_page: menu.size, min: 1) }
 
-    it "offers every configuration on one screen" do
-      expect(prompt).to have_received(:select).with("Which configuration do you want to start from?", menu, default: 1, per_page: menu.size)
+    describe "when the last run saved some" do
+      let(:saved) { parsed("flow" => %w[codex ruby]) }
+
+      it { expect(prompt).to have_received(:multi_select).with(question, menu, per_page: menu.size, min: 1, default: [1, menu.values.index("codex") + 1]) }
     end
 
-    describe "when the last run saved one" do
-      let(:saved) { parsed("flow" => "codex") }
+    describe "when the picked ones do not go together" do
+      let(:replies) { [%w[ruby manual], %w[manual]] }
 
-      it { expect(prompt).to have_received(:select).with(anything, menu, default: menu.values.index("codex") + 1, per_page: menu.size) }
+      it { is_expected.to eq(%w[manual]) }
+      it("says why, and asks again") { expect(prompt).to have_received(:warn).with(/manual is a whole configuration, so it goes with no other/).once }
     end
   end
 
@@ -67,7 +73,7 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
 
     its(:choices) { is_expected.to eq(every_keep) }
     its(:agents) { is_expected.to eq([]) }
-    its(:flow) { is_expected.to eq("curated") }
+    its(:flows) { is_expected.to eq(%w[curated]) }
   end
 
   describe "the minimal flow" do
@@ -90,7 +96,7 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
     let(:flow) { "minimal" }
     let(:given) { parsed("executables" => { "lint" => true }) }
 
-    its(:flow) { is_expected.to eq("minimal") }
+    its(:flows) { is_expected.to eq(%w[minimal]) }
     its(:choices) { is_expected.to include("executables/lint" => "keep", "sources/remote" => "drop") }
   end
 
@@ -112,54 +118,69 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
 
   describe "the manual flow at a terminal" do
     let(:flow) { "manual" }
-    let(:prompt) { instance_double(TTY::Prompt, select: "keep", multi_select: %w[claude]) }
-
-    before { answers }
-
-    its(:agents) { is_expected.to eq(%w[claude]) }
-
-    it { expect(prompt).to have_received(:select).exactly(5).times }
-
-    it "says what a filtered source is for, and offers to remove its filters" do
-      expect(prompt).to have_received(:select).with(
-        "remote (source): someone else's",
-        { "keep it as it is" => "keep", "remove its filters and install everything it offers" => "unfilter", "drop it" => "drop" },
-        default: 1
-      )
-    end
-
-    it { expect(prompt).to have_received(:select).with("alpha (skill): first", { "keep it as it is" => "keep", "drop it" => "drop" }, default: 1) }
-    it { expect(prompt).to have_received(:multi_select).with("Which coding agents do you use?", { "claude: Claude Code" => "claude", "codex: Codex" => "codex" }) }
-  end
-
-  describe "the manual flow at a terminal with saved answers" do
-    let(:flow) { "manual" }
-    let(:saved) { parsed("sources" => { "remote" => "drop" }, "agents" => ["codex"]) }
-    let(:prompt) { instance_double(TTY::Prompt, select: "keep", multi_select: %w[codex]) }
-
-    before { answers }
-
-    it { expect(prompt).to have_received(:select).with("remote (source): someone else's", anything, default: 3) }
-    it { expect(prompt).to have_received(:multi_select).with("Which coding agents do you use?", anything, default: [2]) }
-  end
-
-  describe "dropping the bundled source at a terminal" do
-    let(:flow) { "manual" }
+    let(:replies) { {} }
+    let(:questions) { [] }
     let(:prompt) do
-      instance_double(TTY::Prompt, multi_select: []).tap do |asked|
-        allow(asked).to receive(:select) { |question, *| question.start_with?("bundled") ? "drop" : "keep" }
+      instance_double(TTY::Prompt).tap do |terminal|
+        allow(terminal).to receive(:multi_select) do |question, menu, **options|
+          questions << [question, menu.keys, options[:default]]
+          reply = replies.find { |words, _| question.include?(words) }&.last
+          if reply
+            menu.values.select { |value| reply.include?(value.respond_to?(:name) ? value.name : value) }
+          else
+            menu.values
+          end
+        end
       end
     end
 
     before { answers }
 
-    it("asks nothing about its skills") { expect(prompt).to have_received(:select).exactly(3).times }
-    its(:choices) { is_expected.not_to include("skills/alpha") }
+    it "asks one list for each kind, with everything marked but the filters and the agents" do
+      expect(questions).to eq([
+                                ["Which sources do you want?", ["bundled: the gem's skills", "remote: someone else's"], [1, 2]],
+                                ["Which of these should install everything they offer, without the filters dot-agent ships?", ["remote: someone else's"], nil],
+                                ["Which of dot-agent's own skills do you want?", ["alpha: first", "beta: second"], [1, 2]],
+                                ["Which command-line tools do you want?", ["lint: checks"], [1]],
+                                ["Which coding agents do you use?", ["claude: Claude Code", "codex: Codex"], nil]
+                              ])
+    end
+
+    describe "when some are picked" do
+      let(:replies) { { "sources" => %w[bundled remote], "without the filters" => [], "own skills" => %w[beta], "tools" => [], "agents do" => %w[claude] } }
+
+      its(:choices) { is_expected.to eq(every_keep.merge("skills/alpha" => "drop", "executables/lint" => "drop")) }
+      its(:agents) { is_expected.to eq(%w[claude]) }
+    end
+
+    describe "when a filtered source is picked again to install all it offers" do
+      its(:choices) { is_expected.to include("sources/remote" => "unfilter", "sources/bundled" => "keep") }
+    end
+
+    describe "when the bundled source is left out" do
+      let(:replies) { { "sources" => [] } }
+
+      it("asks nothing about its skills, or about filters") { expect(questions.map(&:first)).to eq(described_class::QUESTIONS.values_at("sources", "executables", "agents")) }
+      its(:choices) { is_expected.not_to include("skills/alpha") }
+    end
+
+    describe "with saved answers" do
+      let(:saved) { parsed("sources" => { "remote" => "unfilter" }, "skills" => { "alpha" => "drop" }, "agents" => ["codex"]) }
+
+      it("marks what they kept") { expect(questions.map(&:last)).to eq([[1, 2], [1], [2], [1], [2]]) }
+    end
+
+    describe "with some answers in the file" do
+      let(:given) { parsed("sources" => { "remote" => "keep" }, "executables" => { "lint" => "drop" }) }
+
+      it("offers only what the file leaves out") { expect(questions.map { it[1] }.flatten.grep(/remote|lint/)).to be_empty }
+      its(:choices) { is_expected.to include("sources/remote" => "keep", "executables/lint" => "drop") }
+    end
   end
 
   describe "when the person cancels" do
     let(:flow) { "manual" }
-    let(:prompt) { instance_double(TTY::Prompt).tap { allow(it).to receive(:select).and_raise(TTY::Reader::InputInterrupt) } }
+    let(:prompt) { instance_double(TTY::Prompt).tap { allow(it).to receive(:multi_select).and_raise(TTY::Reader::InputInterrupt) } }
 
     it { expect { answers }.to raise_error(Interrupt) }
   end

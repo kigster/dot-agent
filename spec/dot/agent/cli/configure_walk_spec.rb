@@ -244,8 +244,9 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
     "a source the configuration does not ship" => ["sources:\n  nowhere: keep\n", /sources: nowhere: the shipped configuration has no such sources/],
     "a choice a block does not take" => ["sources:\n  bundled: unfilter\n", /"unfilter" is not one of keep, drop/],
     "an agent it does not know" => ["agents: [eliza]\n", /agents: eliza: expected some of claude/],
-    "a flow it does not know" => ["flow: maximal\n", /flow: "maximal" is not one of ruby, python,.* minimal, curated, manual/],
-    "the flow that used to be called custom" => ["flow: custom\n", /flow: "custom" is not one of/],
+    "a flow it does not know" => ["flow: maximal\n", /flow: "maximal": maximal: expected some of ruby, python,.* minimal, curated, manual/],
+    "the flow that used to be called custom" => ["flow: custom\n", /flow: "custom": custom: expected some of/],
+    "flows that do not go together" => ["flow: [ruby, manual]\n", /manual is a whole configuration/],
     "a mapping where a list of agents goes" => ["agents: {claude: true}\n", /agents: expected a list/],
     "a list where a mapping of skills goes" => ["skills: [a]\n", /skills: expected a mapping/]
   }.each do |what, (body, message)|

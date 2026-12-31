@@ -11,6 +11,12 @@ require_relative "../../support/editor_scripts"
 RSpec.describe Dot::Agent::Configure, ".write" do
   include EditorScripts
 
+  # @return [String]
+  def agents_question = "Which coding agents do you use?"
+
+  # @return [String]
+  def flows_question = "Which configurations do you want to start from? Several are combined."
+
   subject(:write) do
     described_class.write(paths:, reporter: Dot::Agent::Reporter.new(err: stderr, color: false), prompt:, flow:, answers:, yes:, with:, env:, context:)
   end
@@ -26,7 +32,17 @@ RSpec.describe Dot::Agent::Configure, ".write" do
   let(:yes) { false }
   let(:with) { "vim" }
   let(:more) { false }
-  let(:prompt) { instance_double(TTY::Prompt, select: "keep", multi_select: %w[claude], yes?: more) }
+  let(:agents) { %w[claude] }
+  let(:picked) { %w[manual] }
+  let(:questions) { [] }
+  let(:prompt) do
+    instance_double(TTY::Prompt, yes?: more).tap do |terminal|
+      allow(terminal).to receive(:multi_select) do |question, menu, **|
+        questions << question
+        { agents_question => agents, flows_question => picked }.fetch(question) { menu.values }
+      end
+    end
+  end
   let(:configuration) { YAML.safe_load_file(paths.config_file) }
 
   before do
@@ -39,8 +55,8 @@ RSpec.describe Dot::Agent::Configure, ".write" do
   describe "answering every question" do
     before { write }
 
-    it { expect(prompt).to have_received(:select).with(/\Agoogle-cloud-data \(source\): Google Cloud data skills/, anything, default: 1) }
-    it { expect(prompt).to have_received(:multi_select).with("Which coding agents do you use?", hash_including("amp: Amp, Sourcegraph's coding agent" => "amp")) }
+    it { expect(prompt).to have_received(:multi_select).with("Which sources do you want?", satisfy { |menu| menu.keys.grep(/\Agoogle-cloud-data: Google Cloud data skills/).any? }, any_args) }
+    it { expect(prompt).to have_received(:multi_select).with("Which coding agents do you use?", hash_including("amp: Amp, Sourcegraph's coding agent" => "amp"), any_args) }
     it { expect(prompt).to have_received(:yes?).with("Add more sections in your editor?", default: false) }
     it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[claude]) }
     it("opens no editor on a no") { expect(arguments_of("vim")).to be_nil }
@@ -57,47 +73,53 @@ RSpec.describe Dot::Agent::Configure, ".write" do
 
   describe "with no flow" do
     let(:flow) { nil }
-    let(:picked) { "ruby" }
-    let(:prompt) do
-      instance_double(TTY::Prompt, multi_select: %w[codex], yes?: more).tap do |asked|
-        allow(asked).to receive(:select) { |question, *| question.start_with?("Which configuration") ? picked : "keep" }
-      end
-    end
+    let(:picked) { %w[ruby] }
+    let(:agents) { %w[codex] }
 
     before { write }
 
     describe "picking a starting configuration that names no agent" do
-      it("asks for the configuration and nothing about its blocks") { expect(prompt).to have_received(:select).once }
-      it { expect(prompt).to have_received(:multi_select).with("Which coding agents do you use?", anything) }
+      it("asks for the configuration and the agents, nothing about its blocks") { expect(questions).to eq([flows_question, agents_question]) }
       it { expect(configuration.fetch("sources").map { it.fetch("name") }).to include("ruby-marketplace") }
       it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[codex]) }
     end
 
     describe "picking one that names its agent" do
-      let(:picked) { "claude-code" }
+      let(:picked) { %w[claude-code] }
 
-      it { expect(prompt).not_to have_received(:multi_select) }
+      it { expect(questions).to eq([flows_question]) }
       it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[claude]) }
+    end
+
+    describe "picking several" do
+      let(:picked) { %w[ruby python claude-code] }
+
+      it "merges them, asks for no agent when one names its own, and offers the same next time", :aggregate_failures do
+        expect(questions).to eq([flows_question])
+        expect(configuration.fetch("sources").map { it.fetch("name") })
+          .to eq(%w[bundled ruby-marketplace astral pydantic anthropic private-skills])
+        expect(configuration.fetch("executables").map { it.fetch("name") }).to eq(%w[uv agent-lock])
+        expect(YAML.safe_load_file(paths.customizations)).to eq("flow" => picked, "agents" => %w[claude])
+      end
     end
 
     describe "with an answers file that names none either" do
       let(:answers) { File.join(root, "answers.yml").tap { File.write(it, "sources:\n  bundled: drop\n") } }
 
-      it("asks about the blocks the file leaves out, not which configuration") { expect(prompt).not_to have_received(:select).with(/Which configuration/, any_args) }
-      it { expect(prompt).to have_received(:select).with(/\Agoogle-cloud-data/, anything, default: 1) }
+      it("asks about the blocks the file leaves out, not which configuration") { expect(questions.first).to eq("Which sources do you want?") }
     end
 
     describe "picking the complete one" do
-      let(:picked) { "curated" }
+      let(:picked) { %w[curated] }
 
-      it("asks nothing about its blocks") { expect(prompt).to have_received(:select).once }
+      it("asks nothing about its blocks") { expect(questions).to eq([flows_question, agents_question]) }
       it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[codex]) }
     end
 
     describe "picking the manual selection" do
-      let(:picked) { "manual" }
+      let(:picked) { %w[manual] }
 
-      it { expect(prompt).to have_received(:select).with(/\Agoogle-cloud-data/, anything, default: 1) }
+      it { expect(questions).to include("Which sources do you want?") }
     end
   end
 
@@ -108,7 +130,7 @@ RSpec.describe Dot::Agent::Configure, ".write" do
     before { write }
 
     it "asks nothing, opens the editor without asking", :aggregate_failures do
-      expect(prompt).not_to have_received(:select)
+      expect(questions).to be_empty
       expect(arguments_of("vim")).to eq([paths.config_file])
       expect(prompt).not_to have_received(:yes?)
     end
@@ -144,17 +166,16 @@ RSpec.describe Dot::Agent::Configure, ".write" do
   end
 
   describe "cancelling at the last question" do
-    let(:prompt) do
-      instance_double(TTY::Prompt, select: "keep", multi_select: []).tap { allow(it).to receive(:yes?).and_raise(TTY::Reader::InputInterrupt) }
-    end
+    before { allow(prompt).to receive(:yes?).and_raise(TTY::Reader::InputInterrupt) }
 
     it { expect { write }.to raise_error(Interrupt) }
   end
 
   describe "when the input ends at the last question" do
-    let(:prompt) { instance_double(TTY::Prompt, select: "keep", multi_select: []).tap { allow(it).to receive(:yes?).and_raise(EOFError) } }
-
-    before { write }
+    before do
+      allow(prompt).to receive(:yes?).and_raise(EOFError)
+      write
+    end
 
     it { expect(stderr.string).to include("the input ended; the configuration is written") }
     it { expect(File).to exist(paths.config_file) }

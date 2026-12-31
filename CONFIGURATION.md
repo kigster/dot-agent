@@ -20,7 +20,7 @@ Without a profile, `install` stops before it installs, copies or links anything,
 
 ```bash
 dota local generate                  # create a profile and publish it as a private repository
-dota configure                       # write its configuration from one the gem ships, or block by block; see the README
+dota configure                       # write its configuration from one or more that the gem ships; see the README
 dota configure --edit --with vscode  # open the profile's configuration in an editor, then validate it
 dota config validate                 # check the profile's configuration with both validators
 dota config validate other.yml       # check any other file

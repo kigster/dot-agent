@@ -24,7 +24,7 @@ module Dot
         def call(document)
           unknown = document.keys - ["flow", "agents", *Blocks::KINDS]
           refuse("answers: #{unknown.join(", ")}: expected flow, #{Blocks::KINDS.join(", ")} or agents") if unknown.any?
-          Answers.new(flow: flow(document["flow"]), choices: choices(document), agents: agents(document["agents"]))
+          Answers.new(flows: flows(document["flow"]), choices: choices(document), agents: agents(document["agents"]))
         end
 
         private
@@ -38,12 +38,17 @@ module Dot
         # @return [Boolean]
         attr_reader :strict
 
-        # @param value [Object]
-        # @return [String, nil]
-        def flow(value)
-          return value if value.nil? || Questionnaire::FLOWS.include?(value)
+        # @param value [Object] a name, or a list of them
+        # @return [Array<String>] empty when there is none, or they do not fit
+        def flows(value)
+          return [] if value.nil?
 
-          refuse("flow: #{value.inspect} is not one of #{Questionnaire::FLOWS.join(", ")}")
+          names = Array(value)
+          fault = Flows.fault(names)
+          return Flows::NAMES & names unless fault
+
+          refuse("flow: #{value.inspect}: #{fault}")
+          []
         end
 
         # @param document [Hash]
