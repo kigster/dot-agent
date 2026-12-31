@@ -1,5 +1,17 @@
 # Changelog
 
+## [v1.3.0](https://github.com/kigster/dot-agent/tree/v1.3.0) (2026-12-31)
+
+[Full Changelog](https://github.com/kigster/dot-agent/compare/v1.2.0...v1.3.0)
+
+**Merged pull requests:**
+
+- Pick several configurations in dota configure [\#114](https://github.com/kigster/dot-agent/pull/114) ([kigster](https://github.com/kigster))
+- List what is installed without a configuration [\#113](https://github.com/kigster/dot-agent/pull/113) ([kigster](https://github.com/kigster))
+- Help, diagrams and a new look for /github-complete [\#112](https://github.com/kigster/dot-agent/pull/112) ([kigster](https://github.com/kigster))
+- Install the dota skills everywhere, draw the SDLC [\#111](https://github.com/kigster/dot-agent/pull/111) ([kigster](https://github.com/kigster))
+- Add complete to pr-review-labels, bump to 1.3.0 [\#110](https://github.com/kigster/dot-agent/pull/110) ([kigster](https://github.com/kigster))
+
 ## [v1.2.0](https://github.com/kigster/dot-agent/tree/v1.2.0) (2026-12-25)
 
 [Full Changelog](https://github.com/kigster/dot-agent/compare/v1.1.1...v1.2.0)
