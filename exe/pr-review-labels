@@ -179,6 +179,11 @@ module PrReviewLabels
       labels = names.flat_map { |name| name.split(",") }.map(&:strip).reject(&:empty?)
       raise UsageError, "--label needs a label name" if labels.empty?
 
+      # OptionParser takes the word after --label whatever it is, so a forgotten
+      # name would swallow --dry-run, and the run would not be one.
+      flag = labels.find { |label| label.start_with?("-") }
+      raise UsageError, "--label needs a label name, not #{flag}" if flag
+
       review = labels.select { |label| named?(label, REVIEW_LABELS) }
       raise UsageError, "--label cannot set a review label: #{review.join(", ")}" unless review.empty?
 
@@ -306,6 +311,7 @@ module PrReviewLabels
     # @param argv [Array<String>] consumed while parsing
     # @return [Integer] the exit code
     def run(argv)
+      typed = argv.dup
       options = parse_options(argv)
       return out.puts(USAGE) || 0 if options[:help]
 
@@ -314,6 +320,9 @@ module PrReviewLabels
 
       labels = options[:labels]
       raise UsageError, "--label only goes with complete" if labels && action != "complete"
+
+      stray = typed[typed.index(action) + 1] if labels
+      raise UsageError, "unexpected argument: #{stray}; the labels go after --label" if stray && !stray.start_with?("-")
 
       options[:extra] = labels ? Rules.extra(labels + rest.slice!(0..-1)) : []
       value, *unexpected = rest

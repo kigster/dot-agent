@@ -202,6 +202,12 @@ RSpec.describe "exe/pr-review-labels" do
 
     before { result }
 
+    context "and a second review starts" do
+      let(:argv) { [url, "start"] }
+
+      it("keeps the block beside it") { expect(labels_after).to eq(%w[Review-Rejected review-in-progress]) }
+    end
+
     context "and a second review passes it" do
       let(:argv) { [url, "verdict", "passed"] }
 
@@ -391,7 +397,7 @@ RSpec.describe "exe/pr-review-labels" do
   end
 
   # --label must not be a way round the rules that guard the review labels.
-  ["review-approved", "Review-Rejected", "low-risk-ai-mergeable", "do not merge"].each do |name|
+  ["review-approved", "Review-Rejected", "review-opsec-ok", "low-risk-ai-mergeable", "do not merge"].each do |name|
     context "when complete --label names #{name}, which has its own command" do
       let(:argv) { [url, "complete", "--label", "shipped", name] }
 
@@ -401,6 +407,23 @@ RSpec.describe "exe/pr-review-labels" do
       its(:err) { is_expected.to include("--label cannot set a review label: #{name}", "Usage:") }
       it("fails before calling gh") { expect(state["calls"]).to be_empty }
     end
+  end
+
+  context "when --label swallows --dry-run, its own name forgotten" do
+    let(:argv) { [url, "complete", "--label", "--dry-run", "shipped"] }
+
+    before { result }
+
+    its(:code) { is_expected.to eq(2) }
+    its(:err) { is_expected.to include("--label needs a label name, not --dry-run") }
+    it("changes nothing") { expect(state["calls"]).to be_empty }
+  end
+
+  context "with a stray word before --label" do
+    let(:argv) { [url, "complete", "stray", "--label", "shipped"] }
+
+    its(:code) { is_expected.to eq(2) }
+    its(:err) { is_expected.to include("unexpected argument: stray") }
   end
 
   context "with --label on another command" do
