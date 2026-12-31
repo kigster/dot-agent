@@ -21,6 +21,13 @@ RSpec.describe Dot::Agent::Concept::Page do
   it("holds each source as text") { is_expected.to include("<pre>flowchart TD\n  a --&gt; b\n</pre>") }
   it("gives every element its own id") { expect(html.scan(/ id="([^"]+)"/).flatten.tally.values).to all(eq(1)) }
 
+  it("has no box for what to type, unless told") { is_expected.not_to include('id="usage"') }
+
+  it "puts what to type in a box above the charts, as text" do
+    page = described_class.new(template: paths.concept_page, flowcharts:, title: "How", swatches: [], usage: { "/go <URL>" => "Goes & stops" }).html
+    expect(page[%r{</h1>\n<table id="usage">.*?</table>}m]).to include("<code>/go &lt;URL&gt;</code></th><td>Goes &amp; stops</td>")
+  end
+
   describe "with a flowchart that holds HTML" do
     let(:hostile) { %(</pre><script>alert("1")</script>&amp;) }
     let(:flowcharts) { [flowchart(hostile, hostile)] }

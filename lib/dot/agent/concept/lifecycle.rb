@@ -7,6 +7,16 @@ module Dot
       # GitHub shows it. `pr-review-labels` is a standalone script, so its colours
       # are repeated here; `lifecycle_spec` compares the two.
       module Lifecycle
+        # The ways to call the skill that takes a pull request along the cycle.
+        #
+        # @return [Hash{String => String}] what to type => what happens
+        USAGE = {
+          "/github-complete" => "Prints its help, and opens this page",
+          "/github-complete 12" => "Takes the pull request or issue of that number, in the repository you are in, one step further",
+          "/github-complete <URL>" => "The same, for a pull request or an issue of any repository on GitHub",
+          "/github-complete anything-else" => "Says what is wrong, and prints its help"
+        }.freeze
+
         # @return [String]
         BLACK = "#000000"
 
