@@ -42,9 +42,9 @@ module Dot
           bare = same.map { it.except("include_skills", "include_plugins") }.uniq
           raise ConfigError, "#{name} is not the same in the configurations you picked, so they cannot be combined" unless bare.one?
 
-          %w[include_skills include_plugins].reduce(bare.first) do |entry, key|
+          %w[include_skills include_plugins].reduce(same.first) do |entry, key|
             wanted = same.map { it[key] }.uniq
-            wanted.include?(nil) ? entry : entry.merge(key => either(wanted))
+            wanted.include?(nil) ? entry.except(key) : entry.merge(key => either(wanted))
           end
         end
 

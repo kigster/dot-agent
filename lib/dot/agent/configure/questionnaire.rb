@@ -64,12 +64,14 @@ module Dot
         # @raise [Interrupt] when the person cancels
         def flows(saved:)
           menu = Flows::NAMES.to_h { [topics.title(it), it] }
+          marked = saved.flows
           loop do
-            picked = pick("Which configurations do you want to start from? Several are combined.", menu, marked: saved.flows, min: 1, per_page: menu.size)
+            picked = pick("Which configurations do you want to start from? Several are combined.", menu, marked:, min: 1, per_page: menu.size)
             fault = Flows.fault(picked)
             return picked unless fault
 
             prompt.warn(fault)
+            marked = picked
           end
         end
 

@@ -41,13 +41,21 @@ RSpec.describe Dot::Agent::Configure::Starting do
     let(:combinations) { described_class::NAMES.combination(2).to_a + [described_class::NAMES] }
     let(:schema) { Dot::Agent::ConfigurationSchema.new(paths.config_schema) }
 
+    # @param source [Hash]
+    # @return [Array<Array>] the source without its filter, with each name that the filter lists
+    def wanted(source)
+      names = source.fetch("include_skills", "everything").delete_prefix("/\\A").delete_suffix("\\z/")
+      names = names.sub(/golang-\((.*)\)/) { Regexp.last_match(1).split("|").map { |topic| "golang-#{topic}" }.join("|") }
+      names.scan(/[\w-]+/).map { [source.except("include_skills"), it] }
+    end
+
     # @param names [Array<String>]
-    # @return [Array<Array(String, String)>] each gem skill they install, and each source, agent and executable
+    # @return [Array<Array>] each gem skill they install, and each source, agent and executable
     def installed(names)
       document = starting.call(names)
       bundled = Dot::Agent::Sources::Source.from_yaml(document["sources"].find { it["bundled"] })
       gem_skills.select { bundled.wants?("skills", it) }.map { ["skill", it] } +
-        %w[agents executables sources].flat_map { |list| document[list].map { [list, it["name"]] } }
+        %w[agents executables].flat_map { |list| document[list].map { [list, it] } } + document["sources"].flat_map { wanted(it) }
     end
 
     it "are valid together, and install what each of them does, once", :aggregate_failures do

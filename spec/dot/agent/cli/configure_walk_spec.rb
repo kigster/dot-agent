@@ -190,6 +190,18 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
     it { expect(saved).to eq("flow" => "python", "agents" => %w[claude antigravity]) }
   end
 
+  { "--flow ruby,python" => "agents: []\n", "" => "flow: [ruby, python]\nagents: []\n" }.each do |flow, body|
+    describe "two languages, from #{flow.empty? ? "the answers file" : flow}" do
+      let(:flags) { "--answers #{expand_path("answers.yml")} #{flow}" }
+      let(:answers) { body }
+
+      it "writes what both of them install", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(File.read(config_file)).to include("ruby-marketplace", "pydantic", "ruby-cli-tools|rails-credentials-structure|python-conventions")
+      end
+    end
+  end
+
   describe "--answers for the blocks of the complete configuration, with --flow ruby" do
     let(:flags) { "--answers #{expand_path("answers.yml")} --flow ruby" }
     let(:answers) { "sources:\n  bundled: drop\n" }
@@ -244,8 +256,11 @@ RSpec.describe Dot::Agent::CLI::Configure, "#walk", type: :aruba do
     "a source the configuration does not ship" => ["sources:\n  nowhere: keep\n", /sources: nowhere: the shipped configuration has no such sources/],
     "a choice a block does not take" => ["sources:\n  bundled: unfilter\n", /"unfilter" is not one of keep, drop/],
     "an agent it does not know" => ["agents: [eliza]\n", /agents: eliza: expected some of claude/],
-    "a flow it does not know" => ["flow: maximal\n", /flow: "maximal": maximal: expected some of ruby, python,.* minimal, curated, manual/],
-    "the flow that used to be called custom" => ["flow: custom\n", /flow: "custom": custom: expected some of/],
+    "a flow it does not know" => ["flow: maximal\n", /flow: "maximal": "maximal": expected some of ruby, python,.* minimal, curated, manual/],
+    "the flow that used to be called custom" => ["flow: custom\n", /flow: "custom": "custom": expected some of/],
+    "a flow that is empty" => ["flow: [ruby, null]\n", /nil: expected some of/],
+    "a flow that is false" => ["flow: false\n", /false: expected some of/],
+    "an agent that is empty" => ["agents: [null]\n", /agents: nil: expected some of/],
     "flows that do not go together" => ["flow: [ruby, manual]\n", /manual is a whole configuration/],
     "a mapping where a list of agents goes" => ["agents: {claude: true}\n", /agents: expected a list/],
     "a list where a mapping of skills goes" => ["skills: [a]\n", /skills: expected a mapping/]

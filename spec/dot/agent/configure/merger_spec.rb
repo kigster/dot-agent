@@ -25,6 +25,18 @@ RSpec.describe Dot::Agent::Configure::Merger do
     it("admits what either does") { expect(%w[go-x a-rust GOx RUST x].select { source.wants?("skills", it) }).to eq(%w[go-x a-rust GOx]) }
   end
 
+  describe "an exclusion they share" do
+    let(:filters) { %w[a b].map { |name| { "include_skills" => name, "exclude_skills" => "ab" } } }
+
+    it("still has the last word") { expect(%w[a b ab].select { source.wants?("skills", it) }).to eq(%w[a b]) }
+  end
+
+  describe "plugins" do
+    let(:filters) { [{ "include_plugins" => "/\\Aa\\z/" }, { "include_plugins" => "/\\Ab\\z/" }] }
+
+    it("are joined as skills are") { expect(merged["sources"].first).to eq("name" => "up", "include_plugins" => "/\\A(a|b)\\z/") }
+  end
+
   describe "one name for two things" do
     let(:filters) { [{ "repo" => "https://example.invalid/a" }, { "repo" => "https://example.invalid/b" }] }
 

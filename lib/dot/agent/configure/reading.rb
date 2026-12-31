@@ -43,7 +43,8 @@ module Dot
         def flows(value)
           return [] if value.nil?
 
-          names = Array(value)
+          names = value.is_a?(Array) ? value : [value]
+          names &= Flows::NAMES unless strict
           fault = Flows.fault(names)
           return Flows::NAMES & names unless fault
 
@@ -85,7 +86,7 @@ module Dot
           return refuse("agents: expected a list of agent names") unless value.is_a?(Array)
 
           unknown = value - known_agents
-          refuse("agents: #{unknown.join(", ")}: expected some of #{known_agents.join(", ")}") if unknown.any?
+          refuse("agents: #{unknown.map { it.is_a?(String) ? it : it.inspect }.join(", ")}: expected some of #{known_agents.join(", ")}") unless unknown.empty?
           value & known_agents
         end
 

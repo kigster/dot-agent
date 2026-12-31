@@ -280,11 +280,11 @@ dota configure --edit --with vscode   # skip the questions: edit the configurati
 
 The first nine are the files in [`resources/configurations`](resources/configurations), and each also installs the skills you keep in the profile's `src/skills`. Ruby, Python, JS/TS, Rust, Go, C++ and Complete name no coding agent, so at a terminal `configure` asks which ones you use; without one, or with `--flow NAME -y`, it keeps the ones you chose last time and says so. `-y` alone takes Complete exactly as it ships. No configuration needs a credential to install.
 
-The first nine go together in any combination. `configure` merges them: what several of them have is in the result once, and a source then installs the skills that any of them asked for. The merged configuration is validated like any other before it is written. `minimal`, `curated` and `manual` are each about the whole configuration, so each stands alone.
+The first nine go together in any combination. When one of them names a coding agent, the result has the agents they name, and `configure` does not ask for others. `configure` merges them: what several of them have is in the result once, and a source then installs the skills that any of them asked for. The merged configuration is validated like any other before it is written. `minimal`, `curated` and `manual` are each about the whole configuration, so each stands alone.
 
 A configuration cannot choose an agent's model. `agy` starts on Gemini Neon when your plan includes it (Free and Plus do not); `/model` inside `agy` changes it. `agy` reads the skills in `~/.agents/skills`, and your instructions through `~/.gemini/AGENTS.md`, which `install` links. It cuts off a rule file after 24,000 bytes.
 
-A manual selection asks about the complete configuration in up to five lists, with everything marked that you had before, or all of it the first time:
+A manual selection asks about the complete configuration in up to five lists, with what you had before marked. The first time everything is marked, except in the second and the last list:
 
 1. the sources,
 1. which of those should install everything they offer, without the filters the gem ships (only for sources with `include_*` or `exclude_*` filters),

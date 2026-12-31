@@ -39,7 +39,7 @@ RSpec.describe Dot::Agent::Configure, ".write" do
     instance_double(TTY::Prompt, yes?: more).tap do |terminal|
       allow(terminal).to receive(:multi_select) do |question, menu, **|
         questions << question
-        { agents_question => agents, flows_question => picked }.fetch(question) { menu.values }
+        { agents_question => agents, flows_question => picked, Dot::Agent::Configure::Questionnaire::QUESTIONS.fetch("unfiltered") => [] }.fetch(question) { menu.values }
       end
     end
   end
@@ -59,6 +59,7 @@ RSpec.describe Dot::Agent::Configure, ".write" do
     it { expect(prompt).to have_received(:multi_select).with("Which coding agents do you use?", hash_including("amp: Amp, Sourcegraph's coding agent" => "amp"), any_args) }
     it { expect(prompt).to have_received(:yes?).with("Add more sections in your editor?", default: false) }
     it { expect(configuration.fetch("agents").map { it.fetch("name") }).to eq(%w[claude]) }
+    it("keeps the filters nobody took off") { expect(configuration.fetch("sources").find { it["name"] == "google-cloud-data" }).to include("include_skills") }
     it("opens no editor on a no") { expect(arguments_of("vim")).to be_nil }
   end
 

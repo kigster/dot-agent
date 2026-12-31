@@ -57,6 +57,11 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
 
       it { is_expected.to eq(%w[manual]) }
       it("says why, and asks again") { expect(prompt).to have_received(:warn).with(/manual is a whole configuration, so it goes with no other/).once }
+
+      it "keeps what was picked marked" do
+        marked = [1, menu.values.index("manual") + 1]
+        expect(prompt).to have_received(:multi_select).with(question, menu, per_page: menu.size, min: 1, default: marked)
+      end
     end
   end
 
@@ -168,6 +173,12 @@ RSpec.describe Dot::Agent::Configure::Questionnaire do
       let(:saved) { parsed("sources" => { "remote" => "unfilter" }, "skills" => { "alpha" => "drop" }, "agents" => ["codex"]) }
 
       it("marks what they kept") { expect(questions.map(&:last)).to eq([[1, 2], [1], [2], [1], [2]]) }
+    end
+
+    describe "with a saved flow that is no more" do
+      subject(:flows) { Dot::Agent::Configure::Answers.parse({ "flow" => %w[ruby cobol] }, blocks:, agents: [], strict: false).flows }
+
+      it("keeps the others") { expect(flows).to eq(%w[ruby]) }
     end
 
     describe "with some answers in the file" do

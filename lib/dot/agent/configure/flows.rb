@@ -29,7 +29,7 @@ module Dot
         def fault(names)
           unknown = names - NAMES
           return "expected one or more of #{NAMES.join(", ")}" if names.empty?
-          return "#{unknown.join(", ")}: expected some of #{NAMES.join(", ")}" if unknown.any?
+          return "#{unknown.map(&:inspect).join(", ")}: expected some of #{NAMES.join(", ")}" unless unknown.empty?
 
           alone = names & ALONE
           "#{alone.first} is a whole configuration, so it goes with no other; pick it alone, or leave it out" if alone.any? && names.uniq.size > 1
