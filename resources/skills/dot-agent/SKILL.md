@@ -28,7 +28,7 @@ The user can type these. When they ask for the same thing in words, do what that
 | Command                                                 | What it does                                                   |
 | ------------------------------------------------------- | -------------------------------------------------------------- |
 | `/dota-generate [REPO]`                                 | Create the profile, then its configuration                     |
-| `/dota-install [agents] [skills] [executables] [hooks]` | Install those parts, or everything                             |
+| `/dota-install [agents] [skills] [executables] [hooks]` | Install those parts, or everything except hooks                |
 | `/dota-refresh`                                         | Move every source to its newest commit                         |
 | `/dota-list`                                            | Show every source and what it installed                        |
 | `/dota-concept [explain\|show]`                         | Open the diagrams of how `dota` works in the browser           |

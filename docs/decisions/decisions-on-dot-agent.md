@@ -15,7 +15,7 @@
 ## Command line
 
 - Built per the `ruby-cli-tools` skill: dry-cli, dry-cli-help, dry-cli-autocomplete, dry-cli-ui, Zeitwerk, a `Launcher`, and an in-process Aruba suite. Specs run commands through the Launcher rather than spawning processes, so the suite stays fast.
-- A human runs these commands to create and manage the local agentic environment. Coding agents never run the gem afterwards.
+- A human runs these commands to create and manage the local agentic environment. Coding agents run it only when that person asks, through the slash commands it installs.
 - Every command that sets up the agentic environment is a subcommand of `dota`:
   - `concept explain`: print what dota is for, in words, from one AsciiDoc document; `--less`, `--markdown` and `--pdf` show it in a pager or another application. `-o FILE` writes the text, Markdown or PDF to FILE and opens nothing; it replaces a file only with `--overwrite`, and `-` is STDOUT, where a PDF is refused on a terminal.
   - `concept show`: draw how the commands fit together, as boxes and arrows in the terminal. All boxes are equally wide. The background says what a box is: a dota command, one that runs git, a destructive one (white on red), a note or a repository; a legend follows the last diagram. Headings are bold yellow capitals on the dark band of the page, or its nearest of the 256 colours when `COLORTERM` does not promise true colour. The colours differ in lightness or in blue, for people who see red and green alike. Without colour there is no legend, only capitals and blank lines around the headings.

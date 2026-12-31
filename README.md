@@ -100,7 +100,7 @@ sources:
 
 Tighten a filter or delete a source, and the next `dota install` removes the skills it installed before and no longer installs.
 
-`dota` is for the person who sets up the machine. Coding agents never run it; they read what it installed.
+`dota` is for the person who sets up the machine. Your agents read what it installed, and run it when you ask them to, through the [slash commands](#the-skills-about-dota-itself) it gives them.
 
 It belongs to a set of three gems:
 
@@ -530,7 +530,7 @@ Every `dota install`, `--no-skills` included, and every `dota agents install` al
 | :------------------------------------------------------ | :----------------------------------------------------------------------------------------------- |
 | `dot-agent`                                             | Teaches an agent `dota`, and how to take a pull request through review with `pr-review-labels`   |
 | `/dota-generate [REPO]`                                 | Creates your profile, then its configuration                                                     |
-| `/dota-install [agents] [skills] [executables] [hooks]` | Installs those parts, or everything the profile lists                                            |
+| `/dota-install [agents] [skills] [executables] [hooks]` | Installs those parts, or everything the profile lists except hooks                               |
 | `/dota-refresh`                                         | Moves every source to its newest commit                                                          |
 | `/dota-list`                                            | Shows every source and what it installed                                                         |
 | `/dota-concept [explain\|show]`                         | Opens the diagrams of how `dota` works in your browser, or explains or draws them in the session |
