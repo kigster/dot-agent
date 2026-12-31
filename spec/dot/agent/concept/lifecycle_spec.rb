@@ -25,5 +25,15 @@ RSpec.describe Dot::Agent::Concept::Lifecycle do
     expect(drawn.reject { |text, kind| kind == labelled.fetch(text, kind == "completed" ? "completed" : "work") }).to be_empty
   end
 
+  it "opens the charts of the review cycle, not those of the commands" do
+    page = nil
+    programs = instance_double(Dot::Agent::Concept::Programs)
+    allow(programs).to receive(:open) { page = File.read(it) }
+    Dir.mktmpdir do |scratch|
+      Dot::Agent::Concept.sdlc(paths: Dot::Agent::Paths.default(env: {}, home: scratch), reporter: Dot::Agent::Reporter.new(err: StringIO.new), programs:, scratch:)
+    end
+    expect(swatches.drop(1).map(&:label).reject { page.include?("[ #{it} ]") }).to be_empty
+  end
+
   it("can be read") { expect(swatches.map { contrast(it.text, it.box) }).to all(be >= 4.4) }
 end

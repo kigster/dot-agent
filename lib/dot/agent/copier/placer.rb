@@ -140,9 +140,11 @@ module Dot
           return Summary.zero unless entry.generated? && File.directory?(target) && !File.symlink?(target)
 
           wanted = entry.items.map { File.basename(it) }
-          unwanted = provenance.retired(entry.label, wanted).reject { OwnSkills.include?(entry.label, it) }
-          kept, retired = unwanted.partition { held.include?("#{entry.label}/#{it}") }
+          kept, unwanted = provenance.retired(entry.label, wanted).partition { held.include?("#{entry.label}/#{it}") }
           kept.each { gone("#{entry.label}/#{it}") }
+          own, retired = unwanted.partition { OwnSkills.include?(entry.label, it) }
+          # No source has them, so the manifest names none, and the files stay.
+          own.each { outcomes["#{entry.label}/#{it}"] = :retired }
           retired.sum(Summary.zero) { retire_item(entry.label, File.join(target, it)) }
         end
 

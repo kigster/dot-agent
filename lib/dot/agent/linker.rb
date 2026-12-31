@@ -54,14 +54,7 @@ module Dot
       # @raise [MissingSourceError] when ~/.agents is missing on a real run, or
       #   has no AGENTS.md while the run links it
       # @raise [ConfigError] when the install record is not one dota wrote
-      def call
-        record = InstallRecord.load(paths)
-        context = Context.new(paths:, reporter:, tally: Tally.new, dry_run:, overwrite:, selection:, record:)
-        Run.new(context).call
-      ensure
-        # The links made before an error are recorded all the same.
-        record.save if record && !dry_run
-      end
+      def call = recorded { Run.new(it).call }
 
       # Links items of ~/.agents one by one, by the same rules, and records the links.
       #
@@ -69,15 +62,24 @@ module Dot
       # @return [void]
       # @raise [ConfigError] when the install record is not one dota wrote
       def link_items(links)
-        record = InstallRecord.load(paths)
-        context = Context.new(paths:, reporter:, tally: Tally.new, dry_run:, overwrite:, selection:, record:)
-        link = Link.new(context)
-        links.each { |dest, source| link.call(source:, dest:, label: dest.start_with?("#{paths.home}/") ? "~#{dest.delete_prefix(paths.home)}" : dest) }
-      ensure
-        record.save if record && !dry_run
+        recorded do |context|
+          link = Link.new(context)
+          links.each { |dest, source| link.call(source:, dest:, label: dest.start_with?("#{paths.home}/") ? "~#{dest.delete_prefix(paths.home)}" : dest) }
+        end
       end
 
       private
+
+      # @yieldparam context [Context] of a run that counts from zero
+      # @return [Object] what the block returns
+      # @raise [ConfigError] when the install record is not one dota wrote
+      def recorded
+        record = InstallRecord.load(paths)
+        yield Context.new(paths:, reporter:, tally: Tally.new, dry_run:, overwrite:, selection:, record:)
+      ensure
+        # The links made before an error are recorded all the same.
+        record.save if record && !dry_run
+      end
 
       # @return [Paths]
       attr_reader :paths

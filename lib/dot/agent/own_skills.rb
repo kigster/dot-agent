@@ -12,12 +12,15 @@ module Dot
     # `dota` edits installed copies by hand.
     #
     # They follow the gem: an unedited copy is brought up to date. An edited one
-    # is left alone, or under overwrite saved to ~/.agents/.backups first.
+    # is left alone, or under overwrite saved to ~/.agents/.backups first. A
+    # skill of the same name that a source of the profile brings wins: it is not
+    # touched.
     #
     # @example
     #   skills = Dot::Agent::OwnSkills.new(paths:, reporter:)
     #   skills.copy
     #   skills.link
+    #   skills.finish!
     class OwnSkills
       # @return [Array<String>] their folders in resources/skills, and the names agents know them by
       NAMES = %w[dot-agent dota-concept dota-generate dota-install dota-list dota-refresh dota-sdlc github-complete].freeze
@@ -27,9 +30,11 @@ module Dot
 
       # @param paths [Paths]
       # @return [Hash{String => String}] the first folder each agent reads skills from, by the agent's own folder
-      def self.folders(paths)
-        AgentHomes.new(paths).agents.to_h { |home| [home.root, home.places.find { it.kind == :skills }.directory] }
-      end
+      def self.folders(paths) = places(paths).to_h { [it.root, it.directory] }
+
+      # @param paths [Paths]
+      # @return [Array<AgentHomes::Place>] the same folders, as places
+      def self.places(paths) = AgentHomes.new(paths).agents.map { |home| home.places.find { it.kind == :skills } }
 
       # @param paths [Paths]
       # @return [Array<String>] every link an agent may get
@@ -44,18 +49,21 @@ module Dot
       # @param reporter [Reporter]
       # @param dry_run [Boolean] say what would happen, write nothing
       # @param overwrite [Boolean] replace an edited copy, and repoint links that aim elsewhere
-      def initialize(paths:, reporter:, dry_run: false, overwrite: false)
+      # @param owners [Hash{String => String}] what the profile's sources bring, `skills/tidy` => the source, see {Sources::Assembly}
+      def initialize(paths:, reporter:, dry_run: false, overwrite: false, owners: {})
         @paths = paths
         @reporter = reporter
         @dry_run = dry_run
         @overwrite = overwrite
+        @owners = owners
+        @failed = []
       end
 
       # @return [void]
       # @raise [ConfigError] when the install record is not one dota wrote
       # @raise [Error] when a file cannot be copied
       def copy
-        return reporter.warn("#{folder} is a symlink, so the skills about dota are not put there") if File.symlink?(folder)
+        return reporter.warn("#{linked} is a symlink, so the skills about dota are not put there") if linked
 
         record = Copier.installed(paths)
         NAMES.each { place(it, record) }
@@ -64,16 +72,26 @@ module Dot
         record.save if record && !dry_run
       end
 
-      # Links the skills into every agent that is here. An agent whose folder is
-      # ~/.agents/skills itself has them already.
+      # Links the skills that are there into every agent that is here. An agent
+      # whose folder is ~/.agents/skills itself has them already. One whose
+      # folder cannot be written does not keep the others from theirs, see {#finish!}.
       #
       # @return [void]
       # @raise [ConfigError] when the install record is not one dota wrote
       def link
-        here = self.class.folders(paths).select { |root, _| File.directory?(root) }
-        dests = here.reject { |root, dest| shared?(dest) || elsewhere?(root, dest) }.values
-        links = dests.product(NAMES).to_h { |dest, name| [File.join(dest, name), File.join(folder, name)] }
-        Linker.new(paths:, reporter:, dry_run:, overwrite:).link_items(links)
+        return if linked
+
+        names = NAMES.select { !rival(it) && (dry_run || File.directory?(File.join(folder, it))) }
+        here = self.class.places(paths).select { File.directory?(it.root) }.reject { shared?(it.directory) }
+        elsewhere, own = here.partition(&:link_on_the_way)
+        elsewhere.map(&:link_on_the_way).uniq.each { left_out(it) }
+        own.each { link_into(it.directory, names) }
+      end
+
+      # @return [void]
+      # @raise [Error] naming every agent's folder {#link} could not write to
+      def finish!
+        raise Error, "the skills about dota could not be linked into #{failed.join(", ")}. See the ✗ lines above" if failed.any?
       end
 
       private
@@ -90,6 +108,31 @@ module Dot
       # @return [Boolean]
       attr_reader :overwrite
 
+      # @return [Hash{String => String}]
+      attr_reader :owners
+
+      # @return [Array<String>] the agents' folders that could not be written
+      attr_reader :failed
+
+      # @param name [String]
+      # @return [String, nil] the source of the profile that brings a skill of this name
+      def rival(name) = owners["#{LABEL}/#{name}"]
+
+      # Somebody keeps what a link leads to, often in a repository, so nothing is written through one.
+      #
+      # @return [String, nil] ~/.agents or its skills folder, when that is a symlink
+      def linked = [paths.agents, folder].find { File.symlink?(it) }
+
+      # @param dest [String] an agent's skills folder
+      # @param names [Array<String>]
+      # @return [void]
+      def link_into(dest, names)
+        Linker.new(paths:, reporter:, dry_run:, overwrite:).link_items(names.to_h { [File.join(dest, it), File.join(folder, it)] })
+      rescue SystemCallError => e
+        reporter.bad("#{dest}: #{e.message}")
+        failed << dest
+      end
+
       # @return [String] ~/.agents/skills
       def folder = File.join(paths.agents, LABEL)
 
@@ -97,6 +140,8 @@ module Dot
       # @param record [InstallRecord]
       # @return [void]
       def place(name, record)
+        return reporter.note("#{LABEL}/#{name} comes from #{rival(name)} in your profile, so dota's own is not installed") if rival(name)
+
         source = File.join(paths.skills_source, name)
         target = File.join(folder, name)
         return found(name, target, record) if current?(source, target)
@@ -158,13 +203,10 @@ module Dot
       # A folder kept somewhere else, such as with the dotfiles, is somebody's
       # repository, and a link in it could not be told from one of theirs.
       #
-      # @param root [String]
-      # @param dest [String]
-      # @return [Boolean]
-      def elsewhere?(root, dest)
-        linked = [root, dest].find { File.symlink?(it) }
-        reporter.warn("#{linked} is a symlink to #{File.readlink(linked)}, so the skills about dota are not linked there") if linked
-        !linked.nil?
+      # @param link [String] on the way to an agent's skills folder
+      # @return [void]
+      def left_out(link)
+        reporter.warn("#{link} is a symlink to #{File.readlink(link)}, so the skills about dota are not linked there")
       end
     end
   end
