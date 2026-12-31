@@ -36,7 +36,7 @@ module Dot
         concept.register "explain", Concept::Explain
         concept.register "show", Concept::Show
         concept.register "mermaid", Concept::Mermaid
-        concept.register "sdlc", Concept::Sdlc
+        concept.register "sdlc", Concept::Sdlc, aliases: ["lifecycle"]
       end
       register "local", Local do |local|
         local.register "generate", Local::Generate, aliases: ["g"]

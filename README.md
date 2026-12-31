@@ -149,7 +149,7 @@ We strongly recommend that you run `dota concept mermaid` or `dota concept show`
 | `dota concept explain [OPTIONS]`         | Explain in words what `dota` does: on the terminal, as Markdown or PDF in your own viewer (use -m or -p flags), or in a file (-o) |
 | `dota concept show`                      | Draw how you use `dota`, from a new machine to leaving, as boxes and arrows                                                       |
 | `dota concept mermaid`                   | Open the same flowcharts in your browser, drawn by Mermaid                                                                        |
-| `dota concept sdlc`                      | Open the review cycle in your browser, from an issue to the merge, with the labels of `pr-review-labels`                          |
+| `dota concept sdlc`                      | Open the review cycle in your browser, from an issue to the merge, with the labels of `pr-review-labels`. Alias `lifecycle`       |
 | `dota local generate [REPO] [DIRECTORY]` | Create your profile, a private git repository, and publish it to REPO, by default `dot-agent-$USER`. Alias `g`                    |
 | `dota local commit [-m MESSAGE]`         | Run the `config validate` checks, name what looks like a secret, then commit every change in the profile. Alias `c`               |
 | `dota local push`                        | Push the profile's commits to `origin`. Alias `p`                                                                                 |

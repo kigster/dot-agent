@@ -169,15 +169,17 @@ RSpec.describe Dot::Agent::CLI::Concept, type: :aruba do
     end
   end
 
-  describe "concept sdlc" do
-    let(:argv) { "concept sdlc" }
+  ["concept sdlc", "concept lifecycle"].each do |line|
+    describe line do
+      let(:argv) { line }
 
-    it "opens a page with every label, in the colours of the labels", :aggregate_failures do
-      expect(command).to have_exit_status(0)
-      expect(opened).to match([end_with("dota-sdlc.html")])
-      expect(File.read(opened.first)).to include("review-rejected", "human-should-merge-this", ".completed { --box: #00ff00; --text: #000000; }")
-      expect(File.read(opened.first)).not_to include("or run dota concept show")
-      expect(command.stdout).to be_empty
+      it "opens a page with every label, in the colours of the labels", :aggregate_failures do
+        expect(command).to have_exit_status(0)
+        expect(opened).to match([end_with("dota-sdlc.html")])
+        expect(File.read(opened.first)).to include("review-rejected", "human-should-merge-this", ".completed { --box: #00ff00; --text: #000000; }")
+        expect(File.read(opened.first)).not_to include("or run dota concept show")
+        expect(command.stdout).to be_empty
+      end
     end
   end
 end
