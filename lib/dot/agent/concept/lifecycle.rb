@@ -17,6 +17,13 @@ module Dot
           "/github-complete anything-else" => "Says what is wrong, and prints its help"
         }.freeze
 
+        # What the page is about.
+        #
+        # @return [String]
+        INTRO = "The software development lifecycle implemented by this gem uses agents to advance a PR or a GitHub Issue one step further in " \
+                "the state diagram shown below. It also assigns labels, which it auto-creates on the repo it's pointed at. When invoked " \
+                "from a coding agent, the default repo is the repo the agent is running in. Or you can pass a full URL of an issue or a PR."
+
         # @return [String]
         BLACK = "#000000"
 

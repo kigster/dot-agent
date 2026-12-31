@@ -115,7 +115,7 @@ module Dot
         def sdlc(paths:, reporter:, programs: Programs.new, scratch: Dir.tmpdir)
           flowcharts = Diagrams.new(directory: paths.sdlc_diagrams, renderer: paths.merbmaid).flowcharts
           page = Page.new(template: paths.concept_page, flowcharts:, title: "Software development life cycle", swatches: Lifecycle::SWATCHES,
-                          usage: Lifecycle::USAGE)
+                          usage: Lifecycle::USAGE, intro: Lifecycle::INTRO)
           hand_over("dota-sdlc.html", scratch:, programs:, reporter:) { File.write(it, page.html) }
         end
 

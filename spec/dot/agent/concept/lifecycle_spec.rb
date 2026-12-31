@@ -33,7 +33,7 @@ RSpec.describe Dot::Agent::Concept::Lifecycle do
       Dot::Agent::Concept.sdlc(paths: Dot::Agent::Paths.default(env: {}, home: scratch), reporter: Dot::Agent::Reporter.new(err: StringIO.new), programs:, scratch:)
     end
     expect(swatches.drop(1).map(&:label).reject { page.include?("[ #{it} ]") }).to be_empty
-    expect(page).to include("<code>/github-complete &lt;URL&gt;</code>")
+    expect(page).to include("<code>/github-complete &lt;URL&gt;</code>", "one step further in the state diagram shown below")
   end
 
   it("can be read") { expect(swatches.map { contrast(it.text, it.box) }).to all(be >= 4.4) }

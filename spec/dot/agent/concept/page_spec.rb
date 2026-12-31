@@ -28,6 +28,13 @@ RSpec.describe Dot::Agent::Concept::Page do
     expect(page[%r{</h1>\n<table id="usage">.*?</table>}m]).to include("<code>/go &lt;URL&gt;</code></th><td>Goes &amp; stops</td>")
   end
 
+  it("has no introduction, unless told") { is_expected.not_to include('id="intro"') }
+
+  it "puts the introduction above the legend, as text" do
+    page = described_class.new(template: paths.concept_page, flowcharts:, title: "How", swatches: [], intro: "It's <b>here</b>").html
+    expect(page).to match(%r{<p id="intro">It&#39;s &lt;b&gt;here&lt;/b&gt;</p>\n<p id="status".*?<ul id="legend"}m)
+  end
+
   describe "with a flowchart that holds HTML" do
     let(:hostile) { %(</pre><script>alert("1")</script>&amp;) }
     let(:flowcharts) { [flowchart(hostile, hostile)] }

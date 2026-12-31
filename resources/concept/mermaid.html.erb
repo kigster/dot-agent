@@ -1,7 +1,7 @@
 <%#
   The page of `dota concept mermaid` and `dota concept sdlc`. `charts` holds
-  Concept::Flowchart values whose title and source are already escaped, and so is
-  `usage`, what to type => what happens, for the box at the top; `title`,
+  Concept::Flowchart values whose title and source are already escaped, and so are
+  `usage`, what to type => what happens, for the box at the top, and `intro`; `title`,
   `swatches` (Concept::Swatch) and `offline` are text of the gem's own.
 
   Mermaid is one exact version, and the browser refuses any other bytes. It is the
@@ -192,6 +192,7 @@ header p { max-width: 65ch; margin-block: 0.75rem 0; color: var(--quiet); }
   #usage tbody tr:first-child th { border-top: 0; }
 }
 
+header #intro { color: var(--ink); }
 code, pre { font: 0.9375rem/1.5 ui-monospace, monospace; }
 
 /* What a box stands for: the classes of the flowcharts. */
@@ -269,6 +270,9 @@ summary { width: fit-content; cursor: pointer; color: var(--quiet); }
 </tbody>
 </table>
 <% end -%>
+<% unless intro.empty? -%>
+<p id="intro"><%= intro %></p>
+<% end -%>
 <p id="status" role="status">Mermaid, a script from cdn.jsdelivr.net, draws the charts. Until it has loaded, or when JavaScript is off, you see the source of each one.</p>
 <ul id="legend" hidden>
 <% swatches.each do |swatch| -%>
@@ -336,7 +340,7 @@ async function drawAll() {
     }
   }
   say(failures.length === 0
-    ? "The colour of a box says what it stands for."
+    ? "The color of a box says what it stands for."
     : `Mermaid could not draw these charts, so you see their source. ${failures.join("; ")}`);
 }
 
