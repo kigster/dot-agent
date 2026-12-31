@@ -33,7 +33,7 @@ The user can type these. When they ask for the same thing in words, do what that
 | `/dota-list`                                            | Show every source and what it installed                        |
 | `/dota-concept [explain\|show]`                         | Open the diagrams of how `dota` works in the browser           |
 | `/dota-sdlc`                                            | Open the diagram of the review cycle and its labels            |
-| `/pr-review-labels [URL]`                               | Work out what a pull request or an issue needs next, and do it |
+| `/github-complete <pr-url or issue-url>`                | Work out what a pull request or an issue needs next, and do it |
 
 Each is a skill of its own beside this one, in `../<name>/SKILL.md`.
 
@@ -66,7 +66,7 @@ Labels show where a pull request is in its review. `pr-review-labels`, which the
 1. **Completed:** once it is approved or passed, every thread is answered and CI is green, `pr-review-labels <url> complete` says that nothing is left to do.
 1. **Merge:** a pull request that is approved or passed, and completed, is merged. A block (`review-rejected`, `review-opsec-issue`) must be lifted first, by the reviewer who set it, and `human-should-merge-this` needs a yes from the user. Then mark the issue it closes `complete` too.
 
-To find out what a pull request or an issue needs next, and do it: `/pr-review-labels <url>`. To see the cycle as a diagram: `/dota-sdlc`.
+To find out what a pull request or an issue needs next, and do it: `/github-complete <pr-url or issue-url>`. To see the cycle as a diagram: `/dota-sdlc`.
 
 Never set a verdict on your own pull request, and never take off a label another agent set.
 

@@ -1,11 +1,11 @@
 ---
-name: pr-review-labels
+name: github-complete
 description: "Work out what a GitHub pull request or issue needs next from its labels, and do that one step: build it, review it, fix it, mark it completed, or merge it."
-argument-hint: "[pull request or issue URL]"
+argument-hint: "<pr-url | issue-url>"
 disable-model-invocation: true
 ---
 
-# /pr-review-labels
+# /github-complete
 
 Take one pull request or issue one step further. Read where it is, say what the next step is and why, do that step, and report. One run does one step: run it again for the next.
 
