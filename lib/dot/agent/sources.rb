@@ -121,12 +121,18 @@ module Dot
       # @raise [ConfigError]
       def refresh(dry_run: false) = assemble(dry_run:, executables: false, newest: true)
 
+      # A profile with no configuration yet has no sources, and that is an answer:
+      # the skills about dota may be installed all the same.
+      #
       # @return [String] what is configured and what is installed
-      # @raise [ConfigError] when there is no valid profile
+      # @raise [ConfigError] when there is no profile, its configuration is invalid,
+      #   or the install record is not one dota wrote
       def list
         work = resolved
+        file.profile!
         Listing.new(reporter:, runner:, staging: work.staging, divergent: Divergent.new(paths: work, manifest:))
-               .render(file.load.sources, manifest, commits: Commits.load(work.profile), config_label: file.label)
+               .render(file.unwritten? ? nil : file.load.sources, manifest, commits: Commits.load(work.profile), config_label: file.label,
+                                                                            own: own_skills)
       end
 
       # Everything `install` would refuse about the profile, refused without
@@ -208,6 +214,10 @@ module Dot
       def sync_schema(dry_run:) = file.sync_schema(dry_run:)
 
       private
+
+      # @return [Array<String>] the skills about dota that the gem installed: one
+      #   that a source brought under the same name is that source's
+      def own_skills = OwnSkills.installed(paths) - Assembly.owners_in(manifest).keys.map { it.delete_prefix("skills/") }
 
       # @param run [String]
       # @return [String]
