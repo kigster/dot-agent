@@ -88,12 +88,13 @@ Take the first row that fits.
 
 **An issue:**
 
-| It is                        | Next step                                                       |
-| ---------------------------- | --------------------------------------------------------------- |
-| closed, or labelled `merged` | Nothing. Say so                                                 |
-| has an open pull request     | Go on with that pull request, in the table below                |
-| has a merged pull request    | Verify the work is on the default branch, then mark it `merged` |
-| anything else                | **Build** it                                                    |
+| It is                                 | Next step                                                       |
+| ------------------------------------- | --------------------------------------------------------------- |
+| labelled `merged`                     | Nothing. Say so                                                 |
+| has an open pull request              | Go on with that pull request, in the table below                |
+| has a merged pull request             | Verify the work is on the default branch, then mark it `merged` |
+| closed, without a merged pull request | Nothing. Say so                                                 |
+| anything else                         | **Build** it                                                    |
 
 **A pull request:**
 
@@ -124,7 +125,7 @@ Take the first row that fits.
   1. Review the diff against what the issue asks, and post one review, on the commit you read: `gh api repos/<owner>/<repo>/pulls/<n>/reviews` with `commit_id` set to the `headRefOid` of section 1. When the head has moved meanwhile, review the new commits before you set a verdict.
   1. Set `opsec`, then `risk`, and `verdict` last, so that a verdict always means that all three are there. `rejected` takes `completed` off.
   1. Exit code 3 means that a block is in the way and nothing changed. The reviewer who set it lifts it, with `--clear-blocking`, once the fix is in. When this session did not set it, ask the user whether you may lift it. Without a yes, leave the block, take off the `review-in-progress` you put on, report who set the block, and stop.
-- **Fix:** answer every open thread in its thread, with a fix or with evidence. Get the checks green, push, and submit it again: `pr-review-labels <url> addressed` sets `review-addressed`, and `completed` with it. Leave the reviewer's labels alone.
+- **Fix:** answer every open thread in its thread, with a fix or with evidence. Get the checks green, push, run `pr-review-labels <url> conflicts resolved` when there were conflicts, and submit it again: `pr-review-labels <url> addressed` sets `review-addressed`, and `completed` with it. Leave the reviewer's labels alone.
 - **Merge:**
   1. Ask the user first when it is labelled `human-should-merge-this`, or when you cannot tell how risky it is. This holds even where `pr-review-cycle` lets its merger judge the risk.
   1. Merge the way the repository does, and only the commit you read in section 1: `gh pr merge <url> --squash --match-head-commit <headRefOid>`, or `--merge` or `--rebase`. When it refuses, somebody pushed since: stop, and start again at section 1.

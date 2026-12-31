@@ -17,18 +17,19 @@
 #   pr-review-labels -n <pr-url> verdict passed         # print the gh commands, change nothing
 #   pr-review-labels --clear-blocking <pr-url> verdict passed   # lift your own review-rejected
 #
-# Follows the review label rules in config/AGENTS.md: a review ends with
-# exactly one verdict label, plus at most one opsec and one risk label. Each
-# call adds the label it names and removes the other labels of the same group,
-# except a blocking one (review-rejected, review-opsec-issue, do not merge),
-# which may be another reviewer's: start leaves it in place, and a verdict or
-# opsec call that would remove it refuses (exit 3) unless --clear-blocking says
-# the reviewer who put it there is lifting it. completed says that the change is
-# built and ready for review: a rejection takes it off, and addressed, which
-# says that the rejection is answered, puts it back. start takes
-# review-addressed off. complete and merged take no other label off, so they never lift a block, and --label adds more labels
-# beside completed, though never one that has a command of its own. A label the repository lacks is
-# created first, with its colour and description.
+# Follows the review label rules in config/AGENTS.md: a review ends with exactly
+# one verdict label, plus at most one opsec and one risk label. Each call adds
+# the label it names and removes the other labels of the same group, except a
+# blocking one (review-rejected, review-opsec-issue, do not merge), which may be
+# another reviewer's: start leaves it in place, and a verdict or opsec call that
+# would remove it refuses (exit 3) unless --clear-blocking says the reviewer who
+# put it there is lifting it. completed says that the change is built and ready
+# for review: a rejection takes it off, and addressed, which says that the
+# rejection is answered, puts it back. start takes review-addressed off.
+# complete and merged take no other label off, so they never lift a block, and
+# --label adds more labels beside completed, though never one that has a command
+# of its own. A label the repository lacks is created first, with its colour and
+# description.
 #
 # Installed into ~/.agents/bin by `dota install`. Deliberately dependency-free and
 # written for any Ruby from 2.6 on, because macOS ships 2.6 as /usr/bin/ruby:

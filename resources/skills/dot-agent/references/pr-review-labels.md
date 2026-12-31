@@ -26,7 +26,7 @@ It needs `gh`, logged in. The dot-agent gem puts it on `PATH`, and `dota install
 
 A pull request holds one verdict, one opsec and one risk label at most. Setting one takes off the others of its group. `complete` and `merged` take nothing off.
 
-`completed` means that the change is built and ready for review. A rejection takes it off, and `addressed` puts it back. It stays on during the review and after an approval, so the pull requests that wait for a reviewer are those with `completed` and none of `review-in-progress`, `review-approved` and `review-passed`.
+`completed` means that the change is built and ready for review. A rejection takes it off, and `addressed` puts it back. It stays on during the review and after an approval, so the pull requests that wait for a reviewer are those with `completed` and none of `review-in-progress`, `review-approved` and `review-passed`, and those with `review-addressed`, whatever their verdict was.
 
 After a rejection is answered, `review-rejected` stays beside `review-addressed` until the reviewer who set it lifts it.
 
