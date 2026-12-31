@@ -22,6 +22,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title><%= title %></title>
+<script>
+// Before anything is shown, so that the other mode never flashes.
+try {
+  const kept = localStorage.getItem("dota-theme");
+  if (kept === "light" || kept === "dark") document.documentElement.dataset.theme = kept;
+} catch { /* Then the page follows the browser. */ }
+</script>
 <style>
 /*
 The font Barlow Condensed SemiBold, embedded below, comes with this licence.
@@ -382,10 +389,6 @@ const theme = document.getElementById("theme");
 const prefersDark = matchMedia("(prefers-color-scheme: dark)");
 const isDark = () => (document.documentElement.dataset.theme ?? (prefersDark.matches ? "dark" : "light")) === "dark";
 const nameTheme = () => { theme.textContent = isDark() ? "Light mode" : "Dark mode"; };
-try {
-  const kept = localStorage.getItem("dota-theme");
-  if (kept === "light" || kept === "dark") document.documentElement.dataset.theme = kept;
-} catch { /* Then the page follows the browser. */ }
 theme.addEventListener("click", () => {
   const picked = isDark() ? "light" : "dark";
   document.documentElement.dataset.theme = picked;
