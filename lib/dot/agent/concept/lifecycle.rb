@@ -41,16 +41,18 @@ module Dot
         # @return [Array<Swatch>] in the order of the legend
         SWATCHES = [
           ["work", "something to do", "#d0d0d0", BLACK],
+          ["completed", "completed", "#00ff00", BLACK],
           ["started", "review-in-progress", "#ffbe20", BLACK],
           ["approved", "review-approved", "#0e8a16", WHITE],
           ["passed", "review-passed", "#e8e890", BLACK],
           ["rejected", "review-rejected", "#b60205", WHITE],
           ["addressed", "review-addressed", "#a2ff02", BLACK],
-          ["completed", "completed", "#00ff00", BLACK],
           ["secure", "review-opsec-ok", "#0e8a16", WHITE],
           ["insecure", "review-opsec-issue", "#ff9050", BLACK],
           ["low", "low-risk-ai-mergeable", "#c2e0c6", BLACK],
-          ["human", "human-should-merge-this", "#c2e0c6", BLACK]
+          ["human", "human-should-merge-this", "#c2e0c6", BLACK],
+          ["resolved", "conflicts-resolved", "#008b75", BLACK],
+          ["merged", "merged", "#8250df", WHITE]
         ].map { |name, label, box, text| Swatch.new(name:, label:, box:, text:, pill: name != "work") }.freeze
       end
     end

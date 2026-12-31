@@ -1,6 +1,6 @@
 ---
 name: github-complete
-description: "Work out what a GitHub pull request or issue needs next from its labels, and do that one step: build it, review it, fix it, mark it completed, or merge it."
+description: "Work out what a GitHub pull request or issue needs next from its labels, and do that one step: build it, submit it for review, review it, fix it, or merge it."
 argument-hint: "<number | pr-url | issue-url>"
 disable-model-invocation: true
 ---
@@ -36,15 +36,16 @@ One run does one step: run it again for the next.
   /github-complete           this help, and the diagrams in your browser
 
 The next step, for an issue:
-  no pull request yet        build it, and open one
+  no pull request yet        build it, open one, and label that completed:
+                             ready for review
   its pull request is open   go on with that pull request
-  its work is merged         label it completed
+  its work is merged         label it merged
 
 The next step, for a pull request:
   not reviewed, new commits  review it, and set the labels
   rejected, or CI is red     fix it, answer the threads, submit it again
-  approved or passed         label it completed, once nothing is open
-  ... and completed          merge it
+  approved or passed         merge it when it is low risk and CI is green,
+                             and label it merged
   under review, a draft,     nothing: it says what it waits for
   CI running, or closed
 
@@ -87,49 +88,48 @@ Take the first row that fits.
 
 **An issue:**
 
-| It is                           | Next step                                                         |
-| ------------------------------- | ----------------------------------------------------------------- |
-| closed, or labelled `completed` | Nothing. Say so                                                   |
-| has an open pull request        | Go on with that pull request, in the table below                  |
-| has a merged pull request       | Verify the work is on the default branch, then mark it `complete` |
-| anything else                   | **Build** it                                                      |
+| It is                        | Next step                                                       |
+| ---------------------------- | --------------------------------------------------------------- |
+| closed, or labelled `merged` | Nothing. Say so                                                 |
+| has an open pull request     | Go on with that pull request, in the table below                |
+| has a merged pull request    | Verify the work is on the default branch, then mark it `merged` |
+| anything else                | **Build** it                                                    |
 
 **A pull request:**
 
 | It is                                                                    | Next step                                                                                                      |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| merged                                                                   | Mark the issues it closes `complete`, when the work is on the default branch                                   |
+| merged, and labelled `merged`                                            | Nothing. Say so                                                                                                |
+| merged                                                                   | Verify the work is on the default branch, then mark it and the issues it closes `merged`                       |
 | closed without a merge, or labelled `do not merge`                       | Nothing. Say so                                                                                                |
 | a draft                                                                  | Nothing. Say what seems to be missing, and ask                                                                 |
 | `review-in-progress`                                                     | Nothing: somebody is reviewing it. Say since when                                                              |
 | `review-addressed`                                                       | **Review** it again                                                                                            |
 | `review-rejected` or `review-opsec-issue`                                | **Fix** it                                                                                                     |
 | `reviewDecision` is `CHANGES_REQUESTED`                                  | **Fix** what that person asked for. When all of it is answered and pushed, nothing: say that it waits for them |
-| no `review-approved` and no `review-passed`                              | **Review** it                                                                                                  |
+| no `review-approved` and no `review-passed`, `completed` or not          | **Review** it                                                                                                  |
 | approved or passed, with new commits since that review                   | **Review** the new commits                                                                                     |
 | approved or passed, without `review-opsec-ok`                            | **Review** its security, and set `opsec`                                                                       |
 | approved or passed, with failing checks, conflicts or unanswered threads | **Fix** it                                                                                                     |
 | approved or passed, with checks still running, or `mergeable` `UNKNOWN`  | Nothing yet. Say which. GitHub works `mergeable` out after it is asked, so ask once more                       |
 | approved or passed, with no checks at all                                | That is not green. Ask the user whether the repository has none                                                |
-| approved or passed, not `completed`                                      | Mark it `complete`: nothing is left to do                                                                      |
-| approved or passed, with `review-opsec-ok` and `completed`               | **Merge** it                                                                                                   |
+| approved or passed, with `human-should-merge-this` or no risk label      | **Merge** it, once the user says yes                                                                           |
+| approved or passed, with `review-opsec-ok` and `low-risk-ai-mergeable`   | **Merge** it                                                                                                   |
 
 ## 3. Do it
 
-- **Build:** work in a new worktree. When the issue leaves a product decision open, ask before you write code. Test first, get the project's checks green, open a pull request that says `Closes #<n>`, and stop. Do not review it yourself.
+- **Build:** work in a new worktree. When the issue leaves a product decision open, ask before you write code. Test first, get the project's checks green, open a pull request that says `Closes #<n>`, and mark it completed: `pr-review-labels <pull request url> complete`. That tells other agents that it is ready for review. Then stop. Do not review it yourself.
 - **Review:** when this session wrote the change, give the review to a separate agent.
-  1. `pr-review-labels <url> start`.
-  1. Take off what the last round left, whichever of the two is there: `gh pr edit <url> --remove-label review-addressed`, and the same for `completed`.
+  1. `pr-review-labels <url> start`. It takes `review-addressed` off, when the last round left it.
   1. Review the diff against what the issue asks, and post one review, on the commit you read: `gh api repos/<owner>/<repo>/pulls/<n>/reviews` with `commit_id` set to the `headRefOid` of section 1. When the head has moved meanwhile, review the new commits before you set a verdict.
-  1. Set `opsec`, then `risk`, and `verdict` last, so that a verdict always means that all three are there.
+  1. Set `opsec`, then `risk`, and `verdict` last, so that a verdict always means that all three are there. `rejected` takes `completed` off.
   1. Exit code 3 means that a block is in the way and nothing changed. The reviewer who set it lifts it, with `--clear-blocking`, once the fix is in. When this session did not set it, ask the user whether you may lift it. Without a yes, leave the block, take off the `review-in-progress` you put on, report who set the block, and stop.
-- **Fix:** answer every open thread in its thread, with a fix or with evidence. Get the checks green, push, and add `review-addressed`. Leave the reviewer's labels alone.
-- **Complete:** `pr-review-labels <url> complete`.
+- **Fix:** answer every open thread in its thread, with a fix or with evidence. Get the checks green, push, and submit it again: `pr-review-labels <url> addressed` sets `review-addressed`, and `completed` with it. Leave the reviewer's labels alone.
 - **Merge:**
   1. Ask the user first when it is labelled `human-should-merge-this`, or when you cannot tell how risky it is. This holds even where `pr-review-cycle` lets its merger judge the risk.
   1. Merge the way the repository does, and only the commit you read in section 1: `gh pr merge <url> --squash --match-head-commit <headRefOid>`, or `--merge` or `--rebase`. When it refuses, somebody pushed since: stop, and start again at section 1.
   1. Never merge past a failing check or a missing approval, and never with `--admin`.
-  1. Verify that the work reached the default branch, then mark the issues it closes `complete`.
+  1. Verify that the work reached the default branch, then mark the pull request and each issue it closes: `pr-review-labels <url> merged`.
 
 The steps in full, for each role: the `pr-review-cycle` skill, when it is installed. Where the two differ, this one counts. Every label command and exit code: `../dot-agent/references/pr-review-labels.md`.
 

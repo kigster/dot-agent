@@ -26,7 +26,7 @@ You review one pull request. When you are a Claude Code sub-agent the dispatcher
 
 The dispatcher resumes you once the implementer reports its fixes.
 
-1. `~/.agents/bin/pr-review-labels <PR URL> start`, then take off the implementer's flag for the round you are now reviewing: `(unset GH_TOKEN; gh pr edit <n> --remove-label review-addressed)`.
+1. `~/.agents/bin/pr-review-labels <PR URL> start`. It takes off `review-addressed`, the implementer's flag for the round you are now reviewing.
 1. `cd <worktree> && git fetch origin && git merge --ff-only origin/<branch>`, then read the new commits and every open thread with the implementer's reply.
 1. A fix that holds needs nothing more. A rebuttal whose evidence holds: say so in its thread in plain text, with no emoji, so the thread reads as answered. One that does not: answer in its thread with why, opening the reply with the finding's emoji (🔴, 🛑, 🚫 or 🤔). On a shared login the implementer's survey tells your comment from its answer by that emoji; a plain-text rejection reads as an answer and the implementer never sees it. The finding stays open.
 1. Post a new `COMMENT` review for new findings only, and a new verdict comment, as in section 1.
@@ -91,5 +91,7 @@ set -o pipefail; git -C <worktree> diff --name-only -z <base sha> <branch> |
 ```
 
 The names travel NUL-separated, so spaces, emoji and other non-ASCII characters in a path survive. The last command exits 0 when every file the branch changed reached the default branch as the branch had it. A non-zero exit means they differ: report its output and stop.
+
+Then label the PR, and each issue it closes, `merged`: `~/.agents/bin/pr-review-labels <PR or issue URL> merged`.
 
 Report "PR #<n> merged as <merge commit>, verified on <base>". The worktree stays: the dispatcher removes it.

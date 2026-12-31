@@ -60,15 +60,14 @@ Each is a skill of its own beside this one, in `../<name>/SKILL.md`.
 
 Labels show where a pull request is in its review. `pr-review-labels`, which the gem installs, sets them:
 
-1. **Submit:** push, and open the pull request. No label is needed: one without a review label is waiting for its first review.
+1. **Submit:** push, open the pull request, and run `pr-review-labels <url> complete`. `completed` says that the change is built, and tells other agents that it is ready for review.
 1. **Review:** the reviewer runs `pr-review-labels <url> start`, reviews, then sets a verdict: `approved`, `passed` or `rejected`.
-1. **Rejected:** answer every thread, fix, push, and add `review-addressed`. That label is how you submit it again.
-1. **Completed:** once it is approved or passed, every thread is answered and CI is green, `pr-review-labels <url> complete` says that nothing is left to do.
-1. **Merge:** a pull request that is approved or passed, and completed, is merged. A block (`review-rejected`, `review-opsec-issue`) must be lifted first, by the reviewer who set it, and `human-should-merge-this` needs a yes from the user. Then mark the issue it closes `complete` too.
+1. **Rejected:** answer every thread, fix, push, and run `pr-review-labels <url> addressed`. A rejection takes `completed` off; this sets `review-addressed` and puts `completed` back, which submits it again.
+1. **Merge:** once it is approved or passed, labelled `low-risk-ai-mergeable`, every thread is answered and CI is green, it is merged. A block (`review-rejected`, `review-opsec-issue`) must be lifted first, by the reviewer who set it, and `human-should-merge-this` needs a yes from the user. Then `pr-review-labels <url> merged` marks the pull request, and the issue it closes.
 
 To find out what a pull request or an issue needs next, and do it: `/github-complete <number or URL>`. To see the cycle as a diagram: `/dota-sdlc`.
 
-Never set a verdict on your own pull request, and never take off a label another agent set, with one exception: the reviewer takes `review-addressed` and `completed` off when a new review starts.
+Never set a verdict on your own pull request, and never take off a label another agent set, except through these commands: `start` takes `review-addressed` off, and `verdict rejected` takes `completed` off.
 
 - Every label command, its exit codes and its errors: [`references/pr-review-labels.md`](references/pr-review-labels.md)
 - What the implementer and the reviewer each do, step by step: the `pr-review-cycle` skill, when it is installed.

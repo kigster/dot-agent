@@ -14,15 +14,15 @@ RSpec.describe Dot::Agent::Concept::Lifecycle do
   let(:script) { File.read(File.expand_path("../../../../exe/pr-review-labels", __dir__)) }
   let(:labels) { script[/LABELS = \[(.*?)\n  \]/m, 1].scan(/\["([^"]+)", "(\h{6})"/).to_h { |name, color| [name, "##{color.downcase}"] } }
 
-  it "has every label of pr-review-labels, and the implementer's, in its colour on GitHub" do
-    expect(swatches.drop(1).to_h { [it.label, it.box] }).to eq(labels.merge("review-addressed" => "#a2ff02"))
+  it "has every label of pr-review-labels in its colour on GitHub" do
+    expect(swatches.drop(1).to_h { [it.label, it.box] }).to eq(labels)
   end
 
   it("draws every label") { expect(swatches.drop(1).map { [it.label, it.name] } - drawn).to be_empty }
 
   it "draws each box in the colour of what it says" do
     labelled = swatches.drop(1).to_h { [it.label, it.name] }
-    expect(drawn.reject { |text, kind| kind == labelled.fetch(text, kind == "completed" ? "completed" : "work") }).to be_empty
+    expect(drawn.reject { |text, kind| kind == labelled.fetch(text, "work") }).to be_empty
   end
 
   it "opens the charts of the review cycle, not those of the commands", :aggregate_failures do
