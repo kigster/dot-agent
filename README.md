@@ -565,7 +565,7 @@ pr-review-labels <pr-or-issue-url> show                # the labels that are the
 - `review-rejected` and `review-opsec-issue` block the merge. Only the reviewer who set one lifts it, with `--clear-blocking`.
 - `-n` prints the `gh` commands and changes nothing.
 
-`/github-complete <number or URL>` reads the labels and takes the next step: it builds an issue, reviews a pull request nobody has reviewed, fixes a rejected one, and merges one that is approved or passed, cleared for security, and completed. One run does one step. A number is a pull request or an issue of the repository you are in; without an argument it only explains itself. It never merges over changes a person asked for, or commits nobody reviewed, and asks first when a label says that a person should merge.
+`/github-complete <number or URL>` reads the labels and takes the next step: it builds an issue, reviews a pull request nobody has reviewed, fixes a rejected one, and merges one that is approved or passed, cleared for security, and completed. One run does one step. A number is a pull request or an issue of the repository you are in; without an argument it prints its help. It never merges over changes a person asked for, or commits nobody reviewed, and asks first when a label says that a person should merge.
 
 ### Instructions
 
