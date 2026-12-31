@@ -31,7 +31,7 @@ RSpec.describe Dot::Agent::Concept::Heading do
     let(:page) { File.read(Dot::Agent::Paths.default(env: {}, home: "/home/alan").concept_page) }
     let(:rule) { page[/^h2 \{(.*?)^\}/m, 1] }
 
-    it("are those of the page") { expect(rule).to include("background: #{described_class::BACKGROUND};", "color: #{described_class::FOREGROUND};") }
+    it("are the yellow of the page in the dark") { expect(page[/--signal: light-dark\(#\h{6}, (#\h{6})\);/, 1]).to eq(described_class::FOREGROUND) }
 
     { FOREGROUND: :PALETTE_FOREGROUND, BACKGROUND: :PALETTE_BACKGROUND }.each do |exact, nearest|
       it "come closest to #{exact} in the palette with #{nearest}" do

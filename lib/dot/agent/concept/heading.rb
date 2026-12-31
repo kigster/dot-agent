@@ -3,13 +3,13 @@
 module Dot
   module Agent
     module Concept
-      # The heading of a diagram: bold yellow on a dark band, as on the page. The
+      # The heading of a diagram: bold yellow, as on the page, on a dark band. The
       # band is there because yellow on a light terminal cannot be read.
       module Heading
         # @return [String] yellow, as the page has it
         FOREGROUND = "#ffd91a"
 
-        # @return [String] the band, as the page has it
+        # @return [String] the band
         BACKGROUND = "#1d3136"
 
         # @return [PaletteColor] the nearest yellow of the 256 colours

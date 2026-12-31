@@ -24,6 +24,14 @@ module Dot
                 "the state diagram shown below. It also assigns labels, which it auto-creates on the repo it's pointed at. When invoked " \
                 "from a coding agent, the default repo is the repo the agent is running in. Or you can pass a full URL of an issue or a PR."
 
+        # The two verdicts that let a pull request be merged, by the names of their swatches.
+        #
+        # @return [Hash{String => String}]
+        EXPLAINED = {
+          "approved" => "Nothing blocks the merge, and the reviewer has nothing left to improve: the change is well written, fully tested and easy to read.",
+          "passed" => "Nothing blocks the merge, but the reviewer sees what could be better, and says so in comments. It is good enough to merge as it is."
+        }.freeze
+
         # @return [String]
         BLACK = "#000000"
 
@@ -43,7 +51,7 @@ module Dot
           ["insecure", "review-opsec-issue", "#ff9050", BLACK],
           ["low", "low-risk-ai-mergeable", "#c2e0c6", BLACK],
           ["human", "human-should-merge-this", "#c2e0c6", BLACK]
-        ].map { |name, label, box, text| Swatch.new(name:, label:, box:, text:) }.freeze
+        ].map { |name, label, box, text| Swatch.new(name:, label:, box:, text:, pill: name != "work") }.freeze
       end
     end
   end

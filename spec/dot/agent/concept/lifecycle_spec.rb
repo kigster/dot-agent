@@ -25,7 +25,7 @@ RSpec.describe Dot::Agent::Concept::Lifecycle do
     expect(drawn.reject { |text, kind| kind == labelled.fetch(text, kind == "completed" ? "completed" : "work") }).to be_empty
   end
 
-  it "opens the charts of the review cycle, not those of the commands" do
+  it "opens the charts of the review cycle, not those of the commands", :aggregate_failures do
     page = nil
     programs = instance_double(Dot::Agent::Concept::Programs)
     allow(programs).to receive(:open) { page = File.read(it) }
@@ -34,6 +34,7 @@ RSpec.describe Dot::Agent::Concept::Lifecycle do
     end
     expect(swatches.drop(1).map(&:label).reject { page.include?("[ #{it} ]") }).to be_empty
     expect(page).to include("<code>/github-complete &lt;URL&gt;</code>", "one step further in the state diagram shown below")
+    expect(page.scan(/<dt class="(\w+)">/).flatten).to eq(%w[approved passed])
   end
 
   it("can be read") { expect(swatches.map { contrast(it.text, it.box) }).to all(be >= 4.4) }

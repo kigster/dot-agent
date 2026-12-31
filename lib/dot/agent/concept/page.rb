@@ -14,8 +14,9 @@ module Dot
         # @param swatches [Array<Swatch>] what the classes of the flowcharts look like
         # @param offline [String] what to do when Mermaid does not load, beside going online; a sentence without its full stop
         # @param usage [Hash{String => String}] what to type => what happens, for a box at the top; empty for none
-        # @param intro [String] a paragraph above the legend; empty for none
-        def initialize(template:, flowcharts:, title:, swatches:, offline: "", usage: {}, intro: "")
+        # @param intro [String] what the page is about, in a box above the legend; empty for none
+        # @param explained [Hash{String => String}] below the legend, more about some of the swatches, by their names
+        def initialize(template:, flowcharts:, title:, swatches:, offline: "", usage: {}, intro: "", explained: {})
           @template = template
           @flowcharts = flowcharts
           @title = title
@@ -23,13 +24,15 @@ module Dot
           @offline = offline
           @usage = usage
           @intro = intro
+          @explained = explained
         end
 
         # @return [String] the page; titles and sources are escaped before the template sees them
         # @raise [Error] when the template cannot be read
         def html
-          charts = flowcharts.map { it.with(title: ERB::Util.html_escape(it.title), source: ERB::Util.html_escape(it.source)) }
-          ERB.new(File.read(template, encoding: Encoding::UTF_8), trim_mode: "-").result_with_hash(charts:, title:, swatches:, offline:, usage: escaped_usage, intro: ERB::Util.html_escape(intro))
+          charts = flowcharts.map { it.with(title: marked(it.title), source: ERB::Util.html_escape(it.source)) }
+          ERB.new(File.read(template, encoding: Encoding::UTF_8), trim_mode: "-")
+             .result_with_hash(charts:, title:, heading: marked(title), swatches:, offline:, usage: escaped(usage), intro: marked(intro), explained: escaped(explained))
         rescue SystemCallError => e
           raise Error, "cannot read #{template} (#{e.message}); reinstall dot-agent"
         end
@@ -57,8 +60,16 @@ module Dot
         # @return [String]
         attr_reader :intro
 
-        # @return [Hash{String => String}] {#usage} as HTML
-        def escaped_usage = usage.to_h { |typed, meaning| [ERB::Util.html_escape(typed), ERB::Util.html_escape(meaning)] }
+        # @return [Hash{String => String}]
+        attr_reader :explained
+
+        # @param texts [Hash{String => String}]
+        # @return [Hash{String => String}] the same as HTML
+        def escaped(texts) = texts.to_h { |key, text| [ERB::Util.html_escape(key), marked(text)] }
+
+        # @param text [String]
+        # @return [String] the same as HTML, where the word dota has a colour of its own
+        def marked(text) = ERB::Util.html_escape(text).gsub(/\bdota\b/, '<span class="dota">dota</span>')
       end
     end
   end
