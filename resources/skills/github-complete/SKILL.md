@@ -13,12 +13,12 @@ Run this only when the user asks for it, by name or in words. It can merge.
 
 ## The argument
 
-| Argument                                          | What to do                                                                                                                                                           |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| none                                              | Print the help screen below, word for word. Then run `dota concept sdlc`, which opens the diagrams of these workflows in the browser, and stop. Run no other command |
-| a number, such as `12`                            | The pull request or issue of that number in the repository of the current directory. Get its URL: `gh api 'repos/{owner}/{repo}/issues/12' --jq .html_url`           |
-| the full URL of a pull request or issue on GitHub | That one                                                                                                                                                             |
-| anything else, or a number outside a repository   | Say in one line what is wrong with it, print the help screen, and stop                                                                                               |
+| Argument                                                                 | What to do                                                                                                                                                           |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| none                                                                     | Print the help screen below, word for word. Then run `dota concept sdlc`, which opens the diagrams of these workflows in the browser, and stop. Run no other command |
+| a number, such as `12` or `#12`                                          | The pull request or issue of that number in the repository of the current directory. Get its URL: `gh api 'repos/{owner}/{repo}/issues/12' --jq .html_url`           |
+| the full URL of a pull request or issue on GitHub                        | That one                                                                                                                                                             |
+| anything else, a number outside a repository, or one that does not exist | Say in one line what is wrong with it, print the help screen, and stop                                                                                               |
 
 `gh` fills in `{owner}` and `{repo}` itself. Never guess the pull request from the branch or from the conversation. Name the one you took, with its title, before you do anything. Below, `<url>` is its full URL: `pr-review-labels` refuses a bare number.
 
@@ -43,8 +43,10 @@ The next step, for an issue:
 The next step, for a pull request:
   not reviewed, new commits  review it, and set the labels
   rejected, or CI is red     fix it, answer the threads, submit it again
-  approved, nothing open     label it completed
-  approved and completed     merge it
+  approved or passed         label it completed, once nothing is open
+  ... and completed          merge it
+  under review, a draft,     nothing: it says what it waits for
+  CI running, or closed
 
 It asks before it merges what is labelled human-should-merge-this. It never
 merges past a failing check, an open request for changes or a block.
