@@ -175,15 +175,36 @@ RSpec.describe Dot::Agent::Concept do
   describe ".show" do
     before { described_class.show(paths:, out:, reporter:, env:, columns:) }
 
-    it("prints headings in bold yellow capitals on a dark band, between blank lines") do
-      expect(out.string).to start_with("\n\e[1;38;5;220;48;5;236m SET UP A MACHINE \e[0m\n\n")
-      expect(out.string).to include("\n\n\e[1;38;5;220;48;5;236m EVERYDAY USE: CHANGE, UPDATE OR REMOVE \e[0m\n\n")
+    let(:theme) { described_class::Theme.new(env) }
+    let(:plain) { out.string.gsub(/\e\[[\d;]*m/, "") }
+
+    it "opens with the title of the page, dota in its own colour, then the legend", :aggregate_failures do
+      title = "\e[#{theme.code(:ink, :paper, bold: true)}mHow you use \e[0m\e[#{theme.code(:dota, :paper, bold: true)}mdota\e[0m"
+      legend = described_class::Kinds.all.map { "\e[#{it.code}m #{it.label} \e[0m" }.join("\e[#{theme.code(:ink, :paper)}m  \e[0m")
+      expect(out.string).to include(title, legend)
+      expect([title, "The color of a box says", legend, "Set up a machine"].map { out.string.index(it) }).to eq([title, "The color of a box says", legend, "Set up a machine"].map { out.string.index(it) }.sort)
     end
+
+    it("has yellow headings on the panel of their diagram") do
+      ["Set up a machine", "Everyday use: change, update or remove"].each { expect(out.string).to include("\e[#{theme.code(:signal, :panel, bold: true)}m#{it}\e[0m") }
+    end
+
+    it("tells an arrow from what it says") do
+      expect(out.string).to match(/\e\[#{theme.code(:edge, :panel)}m▼\e\[0m/).and match(/\e\[#{theme.code(:ink, :panel)}m *on another machine\e\[0m/)
+    end
+
+    it("paints every line over the same width") { expect(plain.lines(chomp: true).reject(&:empty?).map(&:length).uniq.size).to eq(1) }
 
     describe "on a terminal with true colour" do
       let(:env) { { "COLORTERM" => "truecolor" } }
 
-      it("has the headings of the page") { expect(out.string).to start_with("\n\e[1;38;2;255;217;26;48;2;29;49;54m SET UP A MACHINE \e[0m\n\n") }
+      it("has the colours of the page") { expect(out.string).to include("\e[1;38;2;255;217;26;48;2;27;25;99mSet up a machine\e[0m") }
+    end
+
+    describe "on a terminal as wide as the drawing" do
+      let(:columns) { 91 }
+
+      it("leaves out the margins") { expect(plain.lines(chomp: true).map(&:length).max).to be <= 91 }
     end
 
     { "dota install" => :dota, "dota local commit" => :git, "dota local remove" => :destructive,
@@ -191,11 +212,6 @@ RSpec.describe Dot::Agent::Concept do
       it("paints #{label} as #{kind}") do
         expect(out.string).to match(/\e\[#{described_class::Kinds.fetch(kind).code}m│ +#{label} +│\e\[0m/)
       end
-    end
-
-    it("explains the colours on the last line, each label on its own") do
-      legend = described_class::Kinds.all.map { "\e[#{it.code}m #{it.label} \e[0m" }.join("  ")
-      expect(out.string).to end_with("\n\n#{legend}\n")
     end
 
     it("prints nothing wider than 95 columns") do

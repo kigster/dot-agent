@@ -127,7 +127,7 @@ RSpec.describe Dot::Agent::Concept::Page do
   describe "the chart headings" do
     it("are yellow in the dark, as on the terminal") do
       expect(html[/^h2 \{(.*?)^\}/m, 1]).to include("color: var(--signal);")
-      expect(html).to match(/--signal: light-dark\(#\h{6}, #{Dot::Agent::Concept::Heading::FOREGROUND}\);/o)
+      expect(html).to match(/--signal: light-dark\(#\h{6}, #{Dot::Agent::Concept::Theme::COLORS.fetch(:signal)}\);/o)
     end
 
     it("go to paper on the page of their chart") { is_expected.to match(/^@media print {\n(?:(?!^}).*\n)*?  section { break-inside: avoid; }$/) }

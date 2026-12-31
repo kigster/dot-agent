@@ -56,7 +56,7 @@ RSpec.describe Dot::Agent::Concept::Diagrams do
   end
 
   describe "painted" do
-    subject(:painted) { diagrams.map { |diagram| diagram.drawing { |text, kind| "<#{kind}>#{text}" } }.join("\n") }
+    subject(:painted) { diagrams.flat_map(&:lines).map { |runs| runs.map { |text, kind| kind ? "<#{kind}>#{text}" : text }.join }.join("\n") }
 
     it { is_expected.to include("<git>│    dota local commit    │", "<git>│     dota local pull     │", "<note>│  work with your agents  │", "<repository>│    GitHub repository    │") }
     it { is_expected.to include("<dota>│    dota local gather    │", "<destructive>│    dota local remove    │", "<destructive>│    dota local purge     │") }
