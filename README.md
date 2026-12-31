@@ -125,7 +125,7 @@ dota install            # do it, then offer to commit and push the profile
 dota refresh            # later: move every source to its newest commit, update what is installed
 ```
 
-The command is `dota`. The gem also puts `pr-review-labels` on your `PATH`, a standalone helper that sets review-verdict labels on a pull request, or marks a pull request or an issue `completed`.
+The command is `dota`. The gem also puts `pr-review-labels` on your `PATH`, a standalone helper that sets review-verdict labels on a pull request, or marks a pull request or an issue `completed` or `merged`.
 
 The first command that looks into a git repository installs one more gem, [rugged](https://github.com/libgit2/rugged), which lets `dota` read repositories without starting `git` each time. It is compiled, which takes about a minute, once, and needs `cmake`. Without it `dota` works the same, only slower. A dry run never installs it.
 
@@ -526,12 +526,12 @@ Sources that run a command, agents and executables are not covered: `dota` canno
 
 Add `~/.agents/bin` to your `PATH`; `install` reminds you when it is missing. It holds:
 
-| Script               | What it does                                                                                           |
-| :------------------- | :----------------------------------------------------------------------------------------------------- |
-| `create-worktree`    | Cuts a worktree under the checkout's `.worktrees/` from the latest default branch, and prints its path |
-| `create-branch-name` | Turns a few words into a branch name                                                                   |
-| `setup-worktree`     | Copies the git-ignored files a new worktree needs (`.env*`, keys)                                      |
-| `pr-review-labels`   | Applies review-verdict labels to a GitHub pull request, or `completed` to a pull request or an issue   |
+| Script               | What it does                                                                                                     |
+| :------------------- | :--------------------------------------------------------------------------------------------------------------- |
+| `create-worktree`    | Cuts a worktree under the checkout's `.worktrees/` from the latest default branch, and prints its path           |
+| `create-branch-name` | Turns a few words into a branch name                                                                             |
+| `setup-worktree`     | Copies the git-ignored files a new worktree needs (`.env*`, keys)                                                |
+| `pr-review-labels`   | Applies review-verdict labels to a GitHub pull request, or `completed` or `merged` to a pull request or an issue |
 
 ### The skills about dota itself
 
@@ -546,7 +546,7 @@ Every `dota install`, `--no-skills` included, and every `dota agents install` al
 | `/dota-list`                                            | Shows every source and what it installed                                                              |
 | `/dota-concept [explain\|show]`                         | Opens the diagrams of how `dota` works in your browser, or explains or draws them in the session      |
 | `/dota-sdlc`                                            | Opens the diagram of the review cycle and its labels in your browser                                  |
-| `/github-complete <pr-url or issue-url>`                | Works out what a pull request or an issue needs next, and does that step: build, review, fix or merge |
+| `/github-complete <number or URL>`                      | Works out what a pull request or an issue needs next, and does that step: build, review, fix or merge |
 
 - An unedited copy follows the gem. An edited one is left alone; `--overwrite` saves it under `~/.agents/.backups` and replaces it. `dota refresh` does not touch them.
 - A skill of the same name in your profile wins: `dota` leaves it alone and says so.
@@ -559,24 +559,28 @@ In Claude Code you type them as slash commands. There, none of them but `dot-age
 
 `pr-review-labels` marks where a pull request is on its way from an issue to the merge, so that people and agents pick up where the last one stopped. `dota concept sdlc`, or `/dota-sdlc` in an agent, opens this diagram:
 
-![The software development life cycle: an issue is built into a pull request, reviewed, fixed while it is rejected, completed once it is approved or passed, and merged](docs/images/software-development-life-cycle.png)
+![The software development life cycle: an issue is built into a pull request and labelled completed, which makes it ready for review. A rejection takes completed off until the review is addressed. Approved or passed, it is merged, and labelled merged](docs/images/software-development-life-cycle.png)
 
 ```bash
 pr-review-labels <pr-url> start                        # review-in-progress
 pr-review-labels <pr-url> verdict approved             # or passed, rejected
 pr-review-labels <pr-url> opsec ok                     # or issue
 pr-review-labels <pr-url> risk low                     # or human
-pr-review-labels <pr-or-issue-url> complete            # completed
+pr-review-labels <pr-url> addressed                    # review-addressed, and completed again
+pr-review-labels <pr-url> conflicts resolved           # conflicts-resolved
+pr-review-labels <pr-or-issue-url> complete            # completed: ready for review
 pr-review-labels <pr-or-issue-url> complete --label shipped "needs docs"
+pr-review-labels <pr-or-issue-url> merged              # merged
 pr-review-labels <pr-or-issue-url> show                # the labels that are there
 ```
 
-- `completed` on a pull request says that nothing is left to do before the merge; on an issue, that the work is merged. `--label` adds more labels beside it.
+- `completed` says that the change is built and its pull request is ready for review. `verdict rejected` takes it off, and `addressed` puts it back once the fixes are in. `--label` adds more labels beside it.
+- `merged`, in the purple of GitHub, says that the work is on the default branch. It goes on the pull request and on the issues it closes.
 - A label the repository lacks is created, in its colour.
 - `review-rejected` and `review-opsec-issue` block the merge. Only the reviewer who set one lifts it, with `--clear-blocking`.
 - `-n` prints the `gh` commands and changes nothing.
 
-`/github-complete <pr-url or issue-url>` reads the labels and takes the next step: it builds an issue, reviews a pull request nobody has reviewed, fixes a rejected one, and merges one that is approved or passed, cleared for security, and completed. One run does one step. It never merges over changes a person asked for, or commits nobody reviewed, and asks first when a label says that a person should merge.
+`/github-complete <number or URL>` reads the labels and takes the next step: it builds an issue and labels its pull request `completed`, reviews a pull request nobody has reviewed, fixes a rejected one, and merges one that is approved or passed, cleared for security, and low risk, then labels it `merged`. One run does one step. A number is a pull request or an issue of the repository you are in; without an argument it prints its help and opens the diagram above in your browser. It never merges over changes a person asked for, or commits nobody reviewed, and asks first when a label says that a person should merge.
 
 ### Instructions
 

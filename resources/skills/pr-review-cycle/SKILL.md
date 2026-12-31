@@ -29,17 +29,17 @@ Find your role and read its reference before your first step:
 
 ```mermaid
 flowchart LR
-  I[Implementer: build, push, open PR] --> R[Reviewer: start, emoji review, labels]
+  I[Implementer: build, push, open PR, completed] --> R[Reviewer: start, emoji review, labels]
   R -->|rejected| F[Implementer: answer every thread, fix, push, review-addressed]
   F --> R
-  R -->|approved or passed| M[Merger: rebase, push with lease, green CI, merge, verify]
+  R -->|approved or passed| M[Merger: rebase, push with lease, green CI, merge, verify, merged]
   M -->|red CI| F
 ```
 
-1. **Implementer** opens the PR, reports its URL and waits.
+1. **Implementer** opens the PR, labels it `completed`, which says that it is ready for review, reports its URL and waits.
 1. **Reviewer** marks the review started, posts one review and a verdict comment, and sets the labels. `rejected`: it reports and waits. `approved` or `passed`: a Claude Code reviewer goes straight on to step 4 in the same run; any other reviewer reports, and the dispatcher takes step 4.
-1. **Rejected:** the dispatcher sends the review to the same implementer. It answers every thread, fixes, pushes, adds `review-addressed` and reports. The dispatcher resumes the same reviewer, which re-reviews and lifts its own block once nothing blocks. After three rounds on one finding, the human decides.
-1. **Approved or passed:** the merger rebases onto the default branch, pushes with a lease, waits for green CI, merges and verifies the merge, as `references/reviewer.md` sections 3 and 4 say. Red CI goes back to step 3. On a `human-should-merge-this` PR the merger first makes the judgment call below.
+1. **Rejected:** the dispatcher sends the review to the same implementer. It answers every thread, fixes, pushes, runs `pr-review-labels <PR URL> addressed`, which puts `completed` back, and reports. The dispatcher resumes the same reviewer, which re-reviews and lifts its own block once nothing blocks. After three rounds on one finding, the human decides.
+1. **Approved or passed:** the merger rebases onto the default branch, pushes with a lease, waits for green CI, merges, verifies the merge and labels the PR `merged`, as `references/reviewer.md` sections 3 and 4 say. Red CI goes back to step 3. On a `human-should-merge-this` PR the merger first makes the judgment call below.
 
 Done when the merger reports the merge verified on the default branch, or the owner has been asked about a `human-should-merge-this` PR.
 
@@ -76,22 +76,24 @@ When reviewer and implementer post as one GitHub login, `scripts/pr-reviews` tel
 
 ## Labels
 
-The reviewer sets its labels with `~/.agents/bin/pr-review-labels` (`--help` for usage). Each call creates a missing label with its colour, removes the other labels of its group, and refuses with exit 3 to remove a blocking label unless `--clear-blocking` says the reviewer who set it is lifting it. The implementer sets `review-addressed`, and whoever resolves conflicts with the base sets `conflicts-resolved`, both with `gh`.
+The reviewer sets its labels with `~/.agents/bin/pr-review-labels` (`--help` for usage). Each call creates a missing label with its colour, removes the other labels of its group, and refuses with exit 3 to remove a blocking label unless `--clear-blocking` says the reviewer who set it is lifting it. The implementer sets `completed` and `review-addressed` with it, the merger `merged`, and whoever resolves conflicts with the base `conflicts-resolved`: every label has its command.
 
-| Label                     | Colour    | Meaning                                                         | Set by                       | Removed by                                                                      |
-| ------------------------- | --------- | --------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------- |
-| `review-in-progress`      | `#FFBE20` | Review started, no verdict yet                                  | Reviewer: `start`            | The reviewer's verdict call                                                     |
-| `review-approved`         | `#0e8a16` | No open 🔴, 🛑 or 🚫; follows SOLID, fully tested, well written | Reviewer: `verdict approved` | The reviewer's next `start` or verdict                                          |
-| `review-passed`           | `#E8E890` | No open 🔴, 🛑 or 🚫; has 🤔 points                             | Reviewer: `verdict passed`   | The reviewer's next `start` or verdict                                          |
-| `review-rejected`         | `#b60205` | A 🔴, 🛑 or 🚫 is open                                          | Reviewer: `verdict rejected` | Only the reviewer who set it: `--clear-blocking <url> verdict approved\|passed` |
-| `review-opsec-ok`         | `#0e8a16` | No exploitable hole, no leaked secret                           | Reviewer: `opsec ok`         | The reviewer's next opsec call                                                  |
-| `review-opsec-issue`      | `#FF9050` | A hole or a secret must be fixed                                | Reviewer: `opsec issue`      | Only the reviewer who set it: `--clear-blocking <url> opsec ok`                 |
-| `low-risk-ai-mergeable`   | `#c2e0c6` | Merging is very unlikely to break production                    | Reviewer: `risk low`         | The reviewer's next risk call                                                   |
-| `human-should-merge-this` | `#c2e0c6` | Production or risky gem change: see "Who merges"                | Reviewer: `risk human`       | The reviewer's next risk call                                                   |
-| `review-addressed`        | `#A2FF02` | Every thread answered, every blocking point fixed and pushed    | Implementer                  | The reviewer, when it starts the re-review                                      |
-| `conflicts-resolved`      | `#008B75` | Conflicts with the base were resolved on the branch             | Whoever resolved them        | Nobody                                                                          |
+| Label                     | Colour    | Meaning                                                         | Set by                                      | Removed by                                                                      |
+| ------------------------- | --------- | --------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
+| `completed`               | `#00FF00` | Built, and ready for review                                     | Implementer: `complete`                     | The reviewer's `verdict rejected`; `addressed` puts it back                     |
+| `review-in-progress`      | `#FFBE20` | Review started, no verdict yet                                  | Reviewer: `start`                           | The reviewer's verdict call                                                     |
+| `review-approved`         | `#0e8a16` | No open 🔴, 🛑 or 🚫; follows SOLID, fully tested, well written | Reviewer: `verdict approved`                | The reviewer's next `start` or verdict                                          |
+| `review-passed`           | `#E8E890` | No open 🔴, 🛑 or 🚫; has 🤔 points                             | Reviewer: `verdict passed`                  | The reviewer's next `start` or verdict                                          |
+| `review-rejected`         | `#b60205` | A 🔴, 🛑 or 🚫 is open                                          | Reviewer: `verdict rejected`                | Only the reviewer who set it: `--clear-blocking <url> verdict approved\|passed` |
+| `review-opsec-ok`         | `#0e8a16` | No exploitable hole, no leaked secret                           | Reviewer: `opsec ok`                        | The reviewer's next opsec call                                                  |
+| `review-opsec-issue`      | `#FF9050` | A hole or a secret must be fixed                                | Reviewer: `opsec issue`                     | Only the reviewer who set it: `--clear-blocking <url> opsec ok`                 |
+| `low-risk-ai-mergeable`   | `#c2e0c6` | Merging is very unlikely to break production                    | Reviewer: `risk low`                        | The reviewer's next risk call                                                   |
+| `human-should-merge-this` | `#c2e0c6` | Production or risky gem change: see "Who merges"                | Reviewer: `risk human`                      | The reviewer's next risk call                                                   |
+| `review-addressed`        | `#A2FF02` | Every thread answered, every blocking point fixed and pushed    | Implementer: `addressed`                    | The reviewer's `start`                                                          |
+| `merged`                  | `#8250df` | The work is on the default branch                               | Merger: `merged`                            | Nobody                                                                          |
+| `conflicts-resolved`      | `#008B75` | Conflicts with the base were resolved on the branch             | Whoever resolved them: `conflicts resolved` | Nobody                                                                          |
 
 - `review-rejected`, `review-opsec-issue` and the older `do not merge` block a merge. Risk labels never block by themselves: `human-should-merge-this` only decides who merges, as "Who merges" says.
 - A verdict may be set while checks are still pending. The merge waits for green CI, and red CI goes back to the implementer.
-- `~/.agents/bin/pr-review-labels <PR or issue URL> complete` adds a bright green `completed` (`#00FF00`), and `--label <label>...` more labels beside it, except those the other commands set. On a pull request it says that nothing is left to do before the merge; on an issue, that the work is merged. It is outside the review: it changes no other label and does not replace a verdict.
+- `complete` and `merged` take an issue as well as a pull request, change no other label and do not replace a verdict. `complete --label <label>...` adds more labels beside `completed`, except those the other commands set.
 - Every label belongs to the agent that set it. A tool that replaces a PR's whole label set reads it first and writes back the full set.

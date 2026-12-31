@@ -25,6 +25,9 @@ module Dot
       # @return [Array<String>] their folders in resources/skills, and the names agents know them by
       NAMES = %w[dot-agent dota-concept dota-generate dota-install dota-list dota-refresh dota-sdlc github-complete].freeze
 
+      # @return [String] what `list` calls the gem as the owner of these skills
+      OWNER = "dota itself"
+
       # @return [String] the folder of ~/.agents they go into
       LABEL = "skills"
 
@@ -44,6 +47,14 @@ module Dot
       # @param name [String] an item in it
       # @return [Boolean] whether it is one of these skills
       def self.include?(label, name) = label == LABEL && NAMES.include?(name)
+
+      # @param paths [Paths]
+      # @return [Array<String>] the names of those in ~/.agents/skills that dota put there
+      # @raise [ConfigError] when the install record is not one dota wrote
+      def self.installed(paths)
+        record = InstallRecord.load(paths)
+        NAMES.select { record.installed?(File.join(paths.agents, LABEL, it)) }
+      end
 
       # @param paths [Paths]
       # @param reporter [Reporter]

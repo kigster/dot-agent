@@ -18,6 +18,7 @@ Skip this when you were resumed with a review, or asked to answer reviews on pul
 1. Run the project's checks until they pass: `just lint && just test` where there is a justfile, otherwise whatever the project uses.
 1. Commit atomically: imperative subjects of at most 50 characters, no AI attribution or co-author lines.
 1. `git push -u origin HEAD`, open the PR (the `/create-pr` skill when installed, else `(unset GH_TOKEN; gh pr create --fill)`), and confirm it holds your commits with `(unset GH_TOKEN; gh pr view <n> --json state,commits)`.
+1. Mark it ready for review: `~/.agents/bin/pr-review-labels <PR URL> complete`. The label `completed` tells reviewers that the change is built.
 1. Report the PR number and URL, what changed and the check results. Then stop: the dispatcher resumes you with the review.
 
 ## 2. Survey
@@ -42,7 +43,7 @@ When the survey fails, `pending` exits 4 and prints `gh`'s error on STDERR. That
 
 ### Resumed with failing checks
 
-The dispatcher may resume you with failing checks instead of a review: CI went red after the merger's rebase. `pending <n>` may report `answered`; that does not matter. Work in the PR's worktree (section 3, "Workspace"), read the failing checks with `(unset GH_TOKEN; gh pr checks <n>)` and the failed run's log, fix spec-first, run the project's checks, commit and push. Then add `review-addressed`, report the fix's SHA and say it needs a re-review, and stop: the dispatcher resumes the reviewer, and nothing merges until it has read your fix.
+The dispatcher may resume you with failing checks instead of a review: CI went red after the merger's rebase. `pending <n>` may report `answered`; that does not matter. Work in the PR's worktree (section 3, "Workspace"), read the failing checks with `(unset GH_TOKEN; gh pr checks <n>)` and the failed run's log, fix spec-first, run the project's checks, commit and push. Then run `~/.agents/bin/pr-review-labels <PR URL> addressed`, report the fix's SHA and say it needs a re-review, and stop: the dispatcher resumes the reviewer, and nothing merges until it has read your fix.
 
 ## 3. Respond to one pull request
 
@@ -122,15 +123,17 @@ Write replies plainly: what you did, or why not, and nothing else.
 
 ### Labels
 
-The two labels in SKILL.md's table that are yours, each created first when the repository lacks it:
+Besides `completed` (section 1), two labels in SKILL.md's table are yours:
 
 - **`review-addressed`**, once every thread is answered and every fix pushed, whoever reviewed and whatever the verdict:
 
   ```bash
-  (unset GH_TOKEN; gh label create review-addressed --color A2FF02 2>/dev/null; gh pr edit <n> --add-label review-addressed)
+  ~/.agents/bin/pr-review-labels <PR URL> addressed
   ```
 
-- **`conflicts-resolved`**, after you resolve conflicts with the base: the same command with `conflicts-resolved` and `--color 008B75`.
+  It puts `completed` back, which a rejection took off.
+
+- **`conflicts-resolved`**, after you resolve conflicts with the base: `~/.agents/bin/pr-review-labels <PR URL> conflicts resolved`.
 
 Every other review label is the reviewer's, `review-rejected` and `review-opsec-issue` above all: the reviewer who set one lifts it.
 

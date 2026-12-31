@@ -53,6 +53,16 @@ module Dot
           lost! unless File.file?(path)
         end
 
+        # @return [Boolean] whether the profile has no configuration yet; false for one that is there and cannot be read
+        def unwritten?
+          File.lstat(path)
+          false
+        rescue Errno::ENOENT
+          true
+        rescue SystemCallError
+          false
+        end
+
         # Refuses anything that is not a profile; a profile with no
         # configuration yet passes, since writing one is what `configure` does.
         #
