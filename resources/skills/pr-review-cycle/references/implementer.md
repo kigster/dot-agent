@@ -132,7 +132,7 @@ The two labels in SKILL.md's table that are yours, each created first when the r
 
 - **`conflicts-resolved`**, after you resolve conflicts with the base: the same command with `conflicts-resolved` and `--color 008B75`.
 
-Every other label is the reviewer's, `review-rejected` and `review-opsec-issue` above all: the reviewer who set one lifts it.
+Every other review label is the reviewer's, `review-rejected` and `review-opsec-issue` above all: the reviewer who set one lifts it.
 
 ### Done when
 

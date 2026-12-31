@@ -196,6 +196,26 @@ RSpec.describe "exe/pr-review-labels" do
     end
   end
 
+  context "when the block on the pull request is spelled Review-Rejected" do
+    let(:pr_labels) { ["Review-Rejected"] }
+    let(:repo_labels) { ["Review-Rejected"] }
+
+    before { result }
+
+    context "and a second review passes it" do
+      let(:argv) { [url, "verdict", "passed"] }
+
+      its(:code) { is_expected.to eq(3) }
+      it("changes no label") { expect([edits, labels_after]).to eq([0, pr_labels]) }
+    end
+
+    context "and the reviewer lifts it with --clear-blocking" do
+      let(:argv) { ["--clear-blocking", url, "verdict", "passed"] }
+
+      it("takes it off by its own spelling") { expect(labels_after).to eq(["review-passed"]) }
+    end
+  end
+
   context "when a rejection replaces the old do-not-merge label" do
     let(:argv) { [url, "verdict", "rejected"] }
     let(:pr_labels) { ["do not merge"] }
@@ -246,7 +266,7 @@ RSpec.describe "exe/pr-review-labels" do
   end
 
   context "with a URL that is neither a pull request nor an issue" do
-    let(:argv) { ["https://github.com/acme/widgets", "completed"] }
+    let(:argv) { ["https://github.com/acme/widgets", "complete"] }
 
     its(:code) { is_expected.to eq(2) }
     its(:err) { is_expected.to include("not a pull request or issue URL", "Usage:") }
@@ -265,7 +285,7 @@ RSpec.describe "exe/pr-review-labels" do
   end
 
   context "when a pull request is complete" do
-    let(:argv) { [url, "completed"] }
+    let(:argv) { [url, "complete"] }
     let(:pr_labels) { %w[review-in-progress review-rejected low-risk-ai-mergeable needs-docs] }
 
     before { result }
@@ -282,7 +302,7 @@ RSpec.describe "exe/pr-review-labels" do
 
   [[], ["--clear-blocking"]].each do |flags|
     context "when a pull request with every other label is complete #{flags.join}".strip do
-      let(:argv) { [*flags, url, "completed"] }
+      let(:argv) { [*flags, url, "complete"] }
       let(:repo_labels) { LABEL_NAMES }
       let(:pr_labels) { LABEL_NAMES - ["completed"] }
 
@@ -293,7 +313,7 @@ RSpec.describe "exe/pr-review-labels" do
   end
 
   context "when the repository spells the label Completed" do
-    let(:argv) { [url, "completed"] }
+    let(:argv) { [url, "complete"] }
     let(:repo_labels) { ["Completed"] }
 
     before { result }
@@ -303,7 +323,7 @@ RSpec.describe "exe/pr-review-labels" do
   end
 
   context "when an issue is complete" do
-    let(:argv) { [ISSUE_URL, "completed"] }
+    let(:argv) { [ISSUE_URL, "complete"] }
     let(:repo_labels) { ["completed"] }
     let(:pr_labels) { ["bug"] }
 
@@ -321,7 +341,7 @@ RSpec.describe "exe/pr-review-labels" do
   end
 
   context "when an issue is complete in a repository without the label" do
-    let(:argv) { [ISSUE_URL, "completed"] }
+    let(:argv) { [ISSUE_URL, "complete"] }
 
     before { result }
 
@@ -330,17 +350,73 @@ RSpec.describe "exe/pr-review-labels" do
   end
 
   context "when an issue is complete, with --dry-run" do
-    let(:argv) { ["-n", ISSUE_URL, "completed"] }
+    let(:argv) { ["-n", ISSUE_URL, "complete"] }
     let(:repo_labels) { ["completed"] }
 
     its(:out) { is_expected.to eq("gh issue edit 7 --repo acme/widgets --add-label completed\n") }
   end
 
-  context "with an unexpected value after completed" do
-    let(:argv) { [url, "completed", "now"] }
+  context "with an unexpected value after complete" do
+    let(:argv) { [url, "complete", "now"] }
 
     its(:code) { is_expected.to eq(2) }
-    its(:err) { is_expected.to include("unknown command: completed now") }
+    its(:err) { is_expected.to include("unknown command: complete now") }
+  end
+
+  context "when complete names more labels, some of them new to the repository" do
+    let(:argv) { [url, "complete", "--label", "shipped", "Needs Docs"] }
+    let(:repo_labels) { ["completed", "needs docs"] }
+    let(:pr_labels) { ["review-approved"] }
+
+    before { result }
+
+    its(:code) { is_expected.to eq(0) }
+    it("adds them all beside what is there") { expect(labels_after).to eq(["review-approved", "completed", "shipped", "Needs Docs"]) }
+    it("creates only the missing one, in a colour gh picks") { expect(created).to eq([%w[label create shipped --repo acme/widgets]]) }
+    it("changes the labels in one call") { expect(edits).to eq(1) }
+  end
+
+  [
+    ["--label", "a,b", "--label", "c"],
+    ["--label", "a", "b,c"],
+    ["--label", "a, b", "c", "A", "Completed"]
+  ].each do |names|
+    context "with complete #{Shellwords.join(names)}" do
+      let(:argv) { [ISSUE_URL, "complete", *names] }
+
+      before { result }
+
+      it("adds each label once") { expect(labels_after).to eq(%w[completed a b c]) }
+    end
+  end
+
+  # --label must not be a way round the rules that guard the review labels.
+  ["review-approved", "Review-Rejected", "low-risk-ai-mergeable", "do not merge"].each do |name|
+    context "when complete --label names #{name}, which has its own command" do
+      let(:argv) { [url, "complete", "--label", "shipped", name] }
+
+      before { result }
+
+      its(:code) { is_expected.to eq(2) }
+      its(:err) { is_expected.to include("--label cannot set a review label: #{name}", "Usage:") }
+      it("fails before calling gh") { expect(state["calls"]).to be_empty }
+    end
+  end
+
+  context "with --label on another command" do
+    let(:argv) { [url, "start", "--label", "shipped"] }
+
+    its(:code) { is_expected.to eq(2) }
+    its(:err) { is_expected.to include("--label only goes with complete") }
+  end
+
+  [["--label"], ["--label", ""], ["--label", " , "]].each do |names|
+    context "with complete #{names.inspect}, which names no label" do
+      let(:argv) { [url, "complete", *names] }
+
+      its(:code) { is_expected.to eq(2) }
+      its(:err) { is_expected.to match(/missing argument: --label|--label needs a label name/) }
+    end
   end
 
   context "with show on an issue" do
@@ -443,7 +519,7 @@ RSpec.describe "exe/pr-review-labels" do
     %w[opsec issue] => "review-opsec-issue",
     %w[risk low] => "low-risk-ai-mergeable",
     %w[risk human] => "human-should-merge-this",
-    %w[completed] => "completed"
+    %w[complete] => "completed"
   }.each do |command, label|
     context "with #{command.join(" ")} on an unlabelled pull request" do
       let(:argv) { [url, *command] }
