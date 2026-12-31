@@ -77,9 +77,9 @@ Take the first row that fits.
 - **Review:** when this session wrote the change, give the review to a separate agent.
   1. `pr-review-labels <url> start`.
   1. Take off what the last round left, whichever of the two is there: `gh pr edit <url> --remove-label review-addressed`, and the same for `completed`.
-  1. Review the diff against what the issue asks, and post one review.
+  1. Review the diff against what the issue asks, and post one review, on the commit you read: `gh api repos/<owner>/<repo>/pulls/<n>/reviews` with `commit_id` set to the `headRefOid` of section 1. When the head has moved meanwhile, review the new commits before you set a verdict.
   1. Set `opsec`, then `risk`, and `verdict` last, so that a verdict always means that all three are there.
-  1. Exit code 3 means that a block is in the way and nothing changed. The reviewer who set it lifts it, with `--clear-blocking`, once the fix is in. When this session did not set it, ask the user whether you may lift it. Without a yes, take nothing off, report who set it, and stop.
+  1. Exit code 3 means that a block is in the way and nothing changed. The reviewer who set it lifts it, with `--clear-blocking`, once the fix is in. When this session did not set it, ask the user whether you may lift it. Without a yes, leave the block, take off the `review-in-progress` you put on, report who set the block, and stop.
 - **Fix:** answer every open thread in its thread, with a fix or with evidence. Get the checks green, push, and add `review-addressed`. Leave the reviewer's labels alone.
 - **Complete:** `pr-review-labels <url> complete`.
 - **Merge:**

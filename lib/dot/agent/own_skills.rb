@@ -140,7 +140,7 @@ module Dot
       # @param record [InstallRecord]
       # @return [void]
       def place(name, record)
-        return reporter.note("#{LABEL}/#{name} comes from #{rival(name)} in your profile, so dota's own is not installed") if rival(name)
+        return reporter.note("#{LABEL}/#{name} is left to #{rival(name)}, a source in your profile that has one of that name") if rival(name)
 
         source = File.join(paths.skills_source, name)
         target = File.join(folder, name)
@@ -160,14 +160,16 @@ module Dot
         !File.symlink?(target) && SafePath.content_fingerprint(source) == SafePath.content_fingerprint(target)
       end
 
-      # Clears the way for the shipped copy, where that is allowed.
+      # Clears the way for the shipped copy, where that is allowed. When nothing
+      # is known of what the sources brought, as after the work directory was
+      # cleared, the old copy may be one of theirs, so it is saved.
       #
       # @param target [String]
       # @param record [InstallRecord]
       # @return [String, nil] what the report says of the copy to be made; nil when none may be
       def outcome(target, record)
         return "new" unless File.exist?(target) || File.symlink?(target)
-        return "updated" if record.unchanged?(target) && !record.adopted?(target)
+        return "updated" if record.unchanged?(target) && !record.adopted?(target) && owners.any?
 
         "replaced; the old one is saved as #{Copier.set_aside(paths.agents, LABEL, target, dry_run:)}" if overwrite || record.unchanged?(target)
       end

@@ -266,7 +266,7 @@ RSpec.describe Dot::Agent::OwnSkills, type: :aruba do
 
     it "wins, and is said to", :aggregate_failures do
       expect(command).to have_exit_status(0)
-      expect(command.stderr).to include("skills/dot-agent comes from own in your profile, so dota's own is not installed")
+      expect(command.stderr).to include("skills/dot-agent is left to own, a source in your profile")
       expect(File.read(skill)).to eq("the team's")
       expect(File).to exist(File.join(home, ".agents", "skills", "dota-list", "SKILL.md"))
     end
@@ -292,8 +292,7 @@ RSpec.describe Dot::Agent::OwnSkills, type: :aruba do
     let(:setup) do
       FileUtils.mkdir_p(File.join(repository, "skills", "dot-agent"))
       File.write(File.join(repository, "skills", "dot-agent", "SKILL.md"), "the team's")
-      git = "git -C #{repository} -c user.name=Alan -c user.email=alan@example.com"
-      system("git init -q #{repository} && #{git} add . && #{git} commit -qm one", exception: true)
+      [%w[init -q], %w[add .], %w[commit -qm one]].each { HermeticGit.git(repository, *it) }
       run_command_and_stop("dota install")
       work = Dot::Agent::Paths.default(env: {}, home:).work
       clones = Dir.glob("#{work}/**/team", File::FNM_DOTMATCH).select { File.directory?(it) }
@@ -306,6 +305,20 @@ RSpec.describe Dot::Agent::OwnSkills, type: :aruba do
       expect(command).to have_exit_status(1)
       expect(File.read(skill)).to eq("the team's")
     end
+  end
+
+  describe "a team's skill, once the work directory was cleared" do
+    let(:configuration) { "sources:\n  - name: own\n    type: skills\n    local: src/skills\n" }
+    let(:arguments) { "install --agents-md" }
+    let(:setup) do
+      source = File.join(home, ".config", "dot-agent", "profile", "src", "skills", "dot-agent")
+      FileUtils.mkdir_p(source)
+      File.write(File.join(source, "SKILL.md"), "the team's")
+      run_command_and_stop("dota install")
+      FileUtils.rm_rf(Dot::Agent::Paths.default(env: {}, home:).work)
+    end
+
+    it("is saved aside before it is replaced") { expect([File.read(skill), backups.map { File.read(it) }]).to eq([shipped, ["the team's"]]) }
   end
 
   describe "a copy dota found there, which is behind the gem" do

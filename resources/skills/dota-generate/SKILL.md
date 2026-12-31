@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Create the user's profile with `dota local generate`, then its configuration with `dota configure`.
 
-1. Look for a profile: `dota config validate` finds one, or exits 78 when there is none. With one there, stop, and see below.
+1. Look for a profile: the folder `~/.config/dot-agent/profile`. With one there, stop, and see below.
 1. Run `dota local generate -n`, with the repository the user named after it, if any. Without one it is `dot-agent-$USER`.
 1. Show the user what it would create and where it would push, and ask whether to go on. It creates a **private** repository on GitHub.
 1. On a yes, run the same command with `-y` in place of `-n`.
