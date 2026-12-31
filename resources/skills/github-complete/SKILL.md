@@ -13,12 +13,12 @@ Run this only when the user asks for it, by name or in words. It can merge.
 
 ## The argument
 
-| Argument                                          | What to do                                                                                                                                                 |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| none                                              | Print the help screen below, word for word, and stop. Run no command                                                                                       |
-| a number, such as `12`                            | The pull request or issue of that number in the repository of the current directory. Get its URL: `gh api 'repos/{owner}/{repo}/issues/12' --jq .html_url` |
-| the full URL of a pull request or issue on GitHub | That one                                                                                                                                                   |
-| anything else, or a number outside a repository   | Say in one line what is wrong with it, print the help screen, and stop                                                                                     |
+| Argument                                          | What to do                                                                                                                                                           |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| none                                              | Print the help screen below, word for word. Then run `dota concept sdlc`, which opens the diagrams of these workflows in the browser, and stop. Run no other command |
+| a number, such as `12`                            | The pull request or issue of that number in the repository of the current directory. Get its URL: `gh api 'repos/{owner}/{repo}/issues/12' --jq .html_url`           |
+| the full URL of a pull request or issue on GitHub | That one                                                                                                                                                             |
+| anything else, or a number outside a repository   | Say in one line what is wrong with it, print the help screen, and stop                                                                                               |
 
 `gh` fills in `{owner}` and `{repo}` itself. Never guess the pull request from the branch or from the conversation. Name the one you took, with its title, before you do anything. Below, `<url>` is its full URL: `pr-review-labels` refuses a bare number.
 
@@ -33,7 +33,7 @@ One run does one step: run it again for the next.
 
   /github-complete 12        number 12 in the repository you are in
   /github-complete https://github.com/acme/widgets/pull/12
-  /github-complete           this help
+  /github-complete           this help, and the diagrams in your browser
 
 The next step, for an issue:
   no pull request yet        build it, and open one
@@ -49,8 +49,10 @@ The next step, for a pull request:
 It asks before it merges what is labelled human-should-merge-this. It never
 merges past a failing check, an open request for changes or a block.
 
-The whole cycle as a diagram: /dota-sdlc
+The diagrams alone: /dota-sdlc
 ```
+
+The help comes first, so that it is there even when no browser can open, as over SSH. Then say so in one line, and name the page that `dota` printed. After a wrong argument, print the help and open nothing.
 
 ## 1. Read where it is
 
