@@ -535,7 +535,7 @@ Every `dota install`, `--no-skills` included, and every `dota agents install` al
 | `/dota-list`                                            | Shows every source and what it installed                                                              |
 | `/dota-concept [explain\|show]`                         | Opens the diagrams of how `dota` works in your browser, or explains or draws them in the session      |
 | `/dota-sdlc`                                            | Opens the diagram of the review cycle and its labels in your browser                                  |
-| `/github-complete <pr-url or issue-url>`                | Works out what a pull request or an issue needs next, and does that step: build, review, fix or merge |
+| `/github-complete <number or URL>`                      | Works out what a pull request or an issue needs next, and does that step: build, review, fix or merge |
 
 - An unedited copy follows the gem. An edited one is left alone; `--overwrite` saves it under `~/.agents/.backups` and replaces it. `dota refresh` does not touch them.
 - A skill of the same name in your profile wins: `dota` leaves it alone and says so.
@@ -565,7 +565,7 @@ pr-review-labels <pr-or-issue-url> show                # the labels that are the
 - `review-rejected` and `review-opsec-issue` block the merge. Only the reviewer who set one lifts it, with `--clear-blocking`.
 - `-n` prints the `gh` commands and changes nothing.
 
-`/github-complete <pr-url or issue-url>` reads the labels and takes the next step: it builds an issue, reviews a pull request nobody has reviewed, fixes a rejected one, and merges one that is approved or passed, cleared for security, and completed. One run does one step. It never merges over changes a person asked for, or commits nobody reviewed, and asks first when a label says that a person should merge.
+`/github-complete <number or URL>` reads the labels and takes the next step: it builds an issue, reviews a pull request nobody has reviewed, fixes a rejected one, and merges one that is approved or passed, cleared for security, and completed. One run does one step. A number is a pull request or an issue of the repository you are in; without an argument it only explains itself. It never merges over changes a person asked for, or commits nobody reviewed, and asks first when a label says that a person should merge.
 
 ### Instructions
 

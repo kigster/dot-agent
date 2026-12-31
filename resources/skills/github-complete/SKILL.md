@@ -1,7 +1,7 @@
 ---
 name: github-complete
 description: "Work out what a GitHub pull request or issue needs next from its labels, and do that one step: build it, review it, fix it, mark it completed, or merge it."
-argument-hint: "<pr-url | issue-url>"
+argument-hint: "<number | pr-url | issue-url>"
 disable-model-invocation: true
 ---
 
@@ -11,9 +11,18 @@ Take one pull request or issue one step further. Read where it is, say what the 
 
 Run this only when the user asks for it, by name or in words. It can merge.
 
-## 1. Read where it is
+## The argument
 
-Without an argument take the pull request of the current branch (`gh pr view --json url`). Ask when there is none.
+| Argument                                          | What to do                                                                                                                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| none                                              | Explain in a few lines what this skill does: one run takes a pull request or an issue one step further, the steps there are, and how to call it. Read nothing, do nothing else |
+| a number, such as `12`                            | The pull request or issue of that number in the repository of the current directory. Get its URL: `gh api 'repos/{owner}/{repo}/issues/12' --jq .html_url`                     |
+| the full URL of a pull request or issue on GitHub | That one                                                                                                                                                                       |
+| anything else, or a number outside a repository   | Say what is wrong with it and how to call the skill, and stop                                                                                                                  |
+
+`gh` fills in `{owner}` and `{repo}` itself. Never guess the pull request from the branch or from the conversation. Name the one you took, with its title, before you do anything. Below, `<url>` is its full URL: `pr-review-labels` refuses a bare number.
+
+## 1. Read where it is
 
 **A pull request:**
 
