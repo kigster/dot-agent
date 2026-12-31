@@ -346,6 +346,16 @@ RSpec.describe "exe/pr-review-labels" do
     end
   end
 
+  context "when an issue with a longer number is complete, in a repository with a label that only starts alike" do
+    let(:argv) { ["https://github.com/acme/widgets/issues/110#issuecomment-1", "complete"] }
+    let(:repo_labels) { ["completed-by-bot"] }
+
+    before { result }
+
+    it("names that issue") { expect(state["calls"].map { |c| c["args"] }).to include(start_with("issue", "edit", "110")) }
+    it("creates the label") { expect(created.map { |args| args[2] }).to eq(["completed"]) }
+  end
+
   context "when an issue is complete in a repository without the label" do
     let(:argv) { [ISSUE_URL, "complete"] }
 

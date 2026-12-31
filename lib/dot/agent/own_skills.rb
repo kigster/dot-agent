@@ -20,7 +20,7 @@ module Dot
     #   skills.link
     class OwnSkills
       # @return [Array<String>] their folders in resources/skills, and the names agents know them by
-      NAMES = %w[dot-agent dota-concept dota-generate dota-install dota-list dota-refresh].freeze
+      NAMES = %w[dot-agent dota-concept dota-generate dota-install dota-list dota-refresh dota-sdlc pr-review-labels].freeze
 
       # @return [String] the folder of ~/.agents they go into
       LABEL = "skills"

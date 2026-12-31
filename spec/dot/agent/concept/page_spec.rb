@@ -5,7 +5,7 @@ require_relative "../../../support/wcag_contrast"
 RSpec.describe Dot::Agent::Concept::Page do
   include WcagContrast
 
-  subject(:html) { described_class.new(template: paths.concept_page, flowcharts:).html }
+  subject(:html) { described_class.new(template: paths.concept_page, flowcharts:, title: "How", swatches: Dot::Agent::Concept::Kinds.all.map(&:swatch)).html }
 
   let(:paths) { Dot::Agent::Paths.default(env: {}, home: "/home/alan") }
   let(:flowcharts) { [flowchart("First", "flowchart TD\n  a --> b\n"), flowchart("Second", "flowchart TD\n  c --> d\n")] }

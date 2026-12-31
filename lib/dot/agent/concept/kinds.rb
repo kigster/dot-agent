@@ -22,6 +22,9 @@ module Dot
         Kind = Data.define(:name, :label, :foreground, :background) do
           # @return [String] the ANSI SGR code of the two colours
           def code = "38;5;#{foreground.index};48;5;#{background.index}"
+
+          # @return [Swatch] the same on a page
+          def swatch = Swatch.new(name: name.to_s, label:, box: background.hex, text: foreground.hex)
         end
 
         # @return [PaletteColor]

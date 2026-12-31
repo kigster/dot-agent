@@ -5,21 +5,27 @@ require "erb"
 module Dot
   module Agent
     module Concept
-      # The HTML page that draws the flowcharts with Mermaid. All of it but the
-      # charts is in the template, `resources/concept/mermaid.html.erb`.
+      # The HTML page that draws flowcharts with Mermaid. All of it but its title,
+      # its colours and the charts is in the template, `resources/concept/mermaid.html.erb`.
       class Page
         # @param template [String] the ERB file
         # @param flowcharts [Array<Flowchart>]
-        def initialize(template:, flowcharts:)
+        # @param title [String]
+        # @param swatches [Array<Swatch>] what the classes of the flowcharts look like
+        # @param offline [String] what to do when Mermaid does not load, beside going online; a sentence without its full stop
+        def initialize(template:, flowcharts:, title:, swatches:, offline: "")
           @template = template
           @flowcharts = flowcharts
+          @title = title
+          @swatches = swatches
+          @offline = offline
         end
 
         # @return [String] the page; titles and sources are escaped before the template sees them
         # @raise [Error] when the template cannot be read
         def html
           charts = flowcharts.map { it.with(title: ERB::Util.html_escape(it.title), source: ERB::Util.html_escape(it.source)) }
-          ERB.new(File.read(template, encoding: Encoding::UTF_8), trim_mode: "-").result_with_hash(charts:)
+          ERB.new(File.read(template, encoding: Encoding::UTF_8), trim_mode: "-").result_with_hash(charts:, title:, swatches:, offline:)
         rescue SystemCallError => e
           raise Error, "cannot read #{template} (#{e.message}); reinstall dot-agent"
         end
@@ -31,6 +37,15 @@ module Dot
 
         # @return [Array<Flowchart>]
         attr_reader :flowcharts
+
+        # @return [String]
+        attr_reader :title
+
+        # @return [Array<Swatch>]
+        attr_reader :swatches
+
+        # @return [String]
+        attr_reader :offline
       end
     end
   end

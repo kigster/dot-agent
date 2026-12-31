@@ -129,6 +129,9 @@ module Dot
       # @return [String] the flowcharts `concept show` and `concept mermaid` draw
       def concept_diagrams = File.join(resources, "concept")
 
+      # @return [String] the flowcharts of the review cycle
+      def sdlc_diagrams = File.join(concept_diagrams, "sdlc")
+
       # @return [String] the template of the page `concept mermaid` puts them in
       def concept_page = File.join(concept_diagrams, "mermaid.html.erb")
 

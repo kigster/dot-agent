@@ -6,22 +6,24 @@ It needs `gh`, logged in. The dot-agent gem puts it on `PATH`, and `dota install
 
 ## Commands
 
-| Command                                   | Label it sets             | Colour    | Who runs it, and when                                   |
-| ----------------------------------------- | ------------------------- | --------- | ------------------------------------------------------- |
-| `pr-review-labels <pr> start`             | `review-in-progress`      | `#FFBE20` | Reviewer, before reading the diff                       |
-| `pr-review-labels <pr> verdict approved`  | `review-approved`         | `#0e8a16` | Reviewer: nothing to fix                                |
-| `pr-review-labels <pr> verdict passed`    | `review-passed`           | `#E8E890` | Reviewer: nothing blocks, but it could be better        |
-| `pr-review-labels <pr> verdict rejected`  | `review-rejected`         | `#b60205` | Reviewer: something must be fixed. Blocks the merge     |
-| `pr-review-labels <pr> opsec ok`          | `review-opsec-ok`         | `#0e8a16` | Reviewer: no exploitable hole, no leaked secret         |
-| `pr-review-labels <pr> opsec issue`       | `review-opsec-issue`      | `#FF9050` | Reviewer: a hole or a secret. Blocks the merge          |
-| `pr-review-labels <pr> risk low`          | `low-risk-ai-mergeable`   | `#c2e0c6` | Reviewer: very unlikely to break production             |
-| `pr-review-labels <pr> risk human`        | `human-should-merge-this` | `#c2e0c6` | Reviewer: high blast radius, so a human should merge it |
-| `pr-review-labels <pr or issue> complete` | `completed`               | `#00FF00` | Whoever finished the work, once it is merged            |
-| `pr-review-labels <pr or issue> show`     | none                      |           | Anyone: prints the labels, one per line                 |
+| Command                                   | Label it sets             | Colour    | Who runs it, and when                                                                      |
+| ----------------------------------------- | ------------------------- | --------- | ------------------------------------------------------------------------------------------ |
+| `pr-review-labels <pr> start`             | `review-in-progress`      | `#FFBE20` | Reviewer, before reading the diff                                                          |
+| `pr-review-labels <pr> verdict approved`  | `review-approved`         | `#0e8a16` | Reviewer: nothing to fix                                                                   |
+| `pr-review-labels <pr> verdict passed`    | `review-passed`           | `#E8E890` | Reviewer: nothing blocks, but it could be better                                           |
+| `pr-review-labels <pr> verdict rejected`  | `review-rejected`         | `#b60205` | Reviewer: something must be fixed. Blocks the merge                                        |
+| `pr-review-labels <pr> opsec ok`          | `review-opsec-ok`         | `#0e8a16` | Reviewer: no exploitable hole, no leaked secret                                            |
+| `pr-review-labels <pr> opsec issue`       | `review-opsec-issue`      | `#FF9050` | Reviewer: a hole or a secret. Blocks the merge                                             |
+| `pr-review-labels <pr> risk low`          | `low-risk-ai-mergeable`   | `#c2e0c6` | Reviewer: very unlikely to break production                                                |
+| `pr-review-labels <pr> risk human`        | `human-should-merge-this` | `#c2e0c6` | Reviewer: high blast radius, so a human should merge it                                    |
+| `pr-review-labels <pr or issue> complete` | `completed`               | `#00FF00` | A pull request: whoever sees that nothing is left to do. An issue: whoever merged the work |
+| `pr-review-labels <pr or issue> show`     | none                      |           | Anyone: prints the labels, one per line                                                    |
 
 `<pr>` is `https://github.com/OWNER/REPO/pull/N`, and an issue is `https://github.com/OWNER/REPO/issues/N`. A bare number is refused.
 
 A pull request holds one verdict, one opsec and one risk label at most. Setting one takes off the others of its group. `complete` takes nothing off.
+
+`completed` on a pull request means it is ready to merge: approved or passed, every thread answered, CI green. On an issue it means the work is on the default branch.
 
 ## Flags
 

@@ -25,13 +25,15 @@ Propose a change to the profile to the user before you make it: it reaches every
 
 The user can type these. When they ask for the same thing in words, do what that skill says.
 
-| Command                                                 | What it does                                         |
-| ------------------------------------------------------- | ---------------------------------------------------- |
-| `/dota-generate [REPO]`                                 | Create the profile, then its configuration           |
-| `/dota-install [agents] [skills] [executables] [hooks]` | Install those parts, or everything                   |
-| `/dota-refresh`                                         | Move every source to its newest commit               |
-| `/dota-list`                                            | Show every source and what it installed              |
-| `/dota-concept [explain\|show]`                         | Open the diagrams of how `dota` works in the browser |
+| Command                                                 | What it does                                                   |
+| ------------------------------------------------------- | -------------------------------------------------------------- |
+| `/dota-generate [REPO]`                                 | Create the profile, then its configuration                     |
+| `/dota-install [agents] [skills] [executables] [hooks]` | Install those parts, or everything                             |
+| `/dota-refresh`                                         | Move every source to its newest commit                         |
+| `/dota-list`                                            | Show every source and what it installed                        |
+| `/dota-concept [explain\|show]`                         | Open the diagrams of how `dota` works in the browser           |
+| `/dota-sdlc`                                            | Open the diagram of the review cycle and its labels            |
+| `/pr-review-labels [URL]`                               | Work out what a pull request or an issue needs next, and do it |
 
 Each is a skill of its own beside this one, in `../<name>/SKILL.md`.
 
@@ -61,8 +63,10 @@ Labels show where a pull request is in its review. `pr-review-labels`, which the
 1. **Submit:** push, and open the pull request. No label is needed: one without a review label is waiting for its first review.
 1. **Review:** the reviewer runs `pr-review-labels <url> start`, reviews, then sets a verdict: `approved`, `passed` or `rejected`.
 1. **Rejected:** answer every thread, fix, push, and add `review-addressed`. That label is how you submit it again.
-1. **Approved or passed:** it is merged once CI is green. A block (`review-rejected`, `review-opsec-issue`) must be lifted first, by the reviewer who set it.
-1. **Completed:** `pr-review-labels <url> complete` marks a pull request, or the issue it closes, as completed. Do it once the work is merged and verified.
+1. **Completed:** once it is approved or passed, every thread is answered and CI is green, `pr-review-labels <url> complete` says that nothing is left to do.
+1. **Merge:** a pull request that is approved or passed, and completed, is merged. A block (`review-rejected`, `review-opsec-issue`) must be lifted first, by the reviewer who set it, and `human-should-merge-this` needs a yes from the user. Then mark the issue it closes `complete` too.
+
+To find out what a pull request or an issue needs next, and do it: `/pr-review-labels <url>`. To see the cycle as a diagram: `/dota-sdlc`.
 
 Never set a verdict on your own pull request, and never take off a label another agent set.
 

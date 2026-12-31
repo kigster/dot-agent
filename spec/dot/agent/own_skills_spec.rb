@@ -51,10 +51,10 @@ RSpec.describe Dot::Agent::OwnSkills, type: :aruba do
       end
     end
 
-    it("answer to their folder's name") { expect(front.map { |name, it| it["name"] == name }).to all(be(true)) }
+    it("answer to their folder's name") { expect(front.map { |name, matter| matter["name"] == name }).to all(be(true)) }
 
     it "leave a slash command to the person who types it, and dot-agent to the agent" do
-      expect(front.reject { |_, it| it["disable-model-invocation"] }.keys).to eq(%w[dot-agent])
+      expect(front.reject { |_, matter| matter["disable-model-invocation"] }.keys).to eq(%w[dot-agent])
     end
   end
 

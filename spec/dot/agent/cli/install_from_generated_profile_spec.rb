@@ -39,7 +39,7 @@ RSpec.describe Dot::Agent::CLI::Install, type: :aruba do
     expect(File.read(agents_skill)).to eq("---\nname: notes\n---\n")
     expect(File.symlink?(agents_skill) || File.symlink?(File.dirname(agents_skill))).to be(false)
     expect(File.realpath(File.join(home, ".claude", "skills", "notes", "SKILL.md"))).to eq(File.realpath(agents_skill))
-    expect(Dir.children(File.join(agents, "skills"))).to match_array(["notes", *Dot::Agent::OwnSkills::NAMES])
+    expect(Dir.children(File.join(agents, "skills"))).to contain_exactly("notes", *Dot::Agent::OwnSkills::NAMES)
   end
 
   # The warning keeps a configuration tried on one machine from being mistaken

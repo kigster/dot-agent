@@ -10,7 +10,7 @@ Integration::Journey.step "install puts everything the configuration names in pl
   desk.moved(".claude/CLAUDE.md", ".claude/#{saved.first}")
 
   skills = Dir.children(desk.path(".agents/skills")).sort
-  expect "~/.agents/skills holds the four skills, those about dota and the older one", skills == %w[bombe colossus dot-agent dota-concept dota-generate dota-install dota-list dota-refresh enigma older-than-dota pr-review-cycle]
+  expect "~/.agents/skills holds the four skills, those about dota and the older one", skills == %w[bombe colossus dot-agent dota-concept dota-generate dota-install dota-list dota-refresh dota-sdlc enigma older-than-dota pr-review-cycle pr-review-labels]
   expect "the upstream skill came whole",
          desk.snapshot(".agents/skills/bombe").transform_values(&:last) ==
          { "SKILL.md" => Digest::SHA256.hexdigest(skill("bombe", "First edition.")), "notes.md" => Digest::SHA256.hexdigest("Kept beside the skill.\n") }

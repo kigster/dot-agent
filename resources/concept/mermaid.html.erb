@@ -1,6 +1,7 @@
 <%#
-  The page of `dota concept mermaid`. `charts` holds Concept::Flowchart values
-  whose title and source are already escaped.
+  The page of `dota concept mermaid` and `dota concept sdlc`. `charts` holds
+  Concept::Flowchart values whose title and source are already escaped; `title`,
+  `swatches` (Concept::Swatch) and `offline` are text of the gem's own.
 
   Mermaid is one exact version, and the browser refuses any other bytes. It is the
   classic single-file build, which loads nothing later, so the one hash covers all
@@ -18,7 +19,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>How you use dota</title>
+<title><%= title %></title>
 <style>
 /*
 The font Barlow Condensed SemiBold, embedded below, comes with this licence.
@@ -170,12 +171,10 @@ h2 {
 header p { max-width: 65ch; margin-block: 0.75rem 0; color: var(--quiet); }
 code, pre { font: 0.9375rem/1.5 ui-monospace, monospace; }
 
-/* What a box stands for: the classes of the flowcharts, in the colours of `dota concept show`. */
-.dota { --box: #005f87; --text: #ffffff; }
-.git { --box: #ffaf00; --text: #000000; }
-.destructive { --box: #af0000; --text: #ffffff; }
-.note { --box: #d0d0d0; --text: #000000; }
-.repository { --box: #8700d7; --text: #ffffff; }
+/* What a box stands for: the classes of the flowcharts. */
+<% swatches.each do |swatch| -%>
+.<%= swatch.name %> { --box: <%= swatch.box %>; --text: <%= swatch.text %>; }
+<% end -%>
 
 #legend { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 #legend[hidden] { display: none; }
@@ -236,14 +235,12 @@ summary { width: fit-content; cursor: pointer; color: var(--quiet); }
 </head>
 <body>
 <header>
-<h1>How you use dota</h1>
+<h1><%= title %></h1>
 <p id="status" role="status">Mermaid, a script from cdn.jsdelivr.net, draws the charts. Until it has loaded, or when JavaScript is off, you see the source of each one.</p>
 <ul id="legend" hidden>
-<li class="dota">dota command</li>
-<li class="git">dota command that runs git</li>
-<li class="destructive">destructive command</li>
-<li class="note">note</li>
-<li class="repository">repository</li>
+<% swatches.each do |swatch| -%>
+<li class="<%= swatch.name %>"><%= swatch.label %></li>
+<% end -%>
 </ul>
 </header>
 <main>
@@ -324,8 +321,7 @@ function loaded() {
 
 function notLoaded() {
   say("Mermaid did not load from cdn.jsdelivr.net, so you see the source of each chart. Either there is no network, or something " +
-    "blocked or changed the script. Reload the page once you are online, or run dota concept show, which draws the same charts " +
-    "in the terminal.");
+    "blocked or changed the script. Reload the page once you are online<%= offline %>.");
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js" integrity="sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F" crossorigin="anonymous" onload="loaded()" onerror="notLoaded()"></script>
