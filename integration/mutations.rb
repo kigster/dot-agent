@@ -110,13 +110,13 @@ module Integration
         ["lib/dot/agent/linker/instructions.rb", 'File.join(paths.config_home, "agents", "AGENTS.md")', ""]
       ],
       "~/.codex has the dot-agent skill" => [
-        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\".codex\") }"]
+        ["lib/dot/agent/own_skills.rb", "File.directory?(it.root) }", "File.directory?(it.root) && !it.root.end_with?(\".codex\") }"]
       ],
       "~/.config/opencode has the dot-agent skill" => [
-        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\"opencode\") }"]
+        ["lib/dot/agent/own_skills.rb", "File.directory?(it.root) }", "File.directory?(it.root) && !it.root.end_with?(\"opencode\") }"]
       ],
       "~/.gemini/config has the dot-agent skill" => [
-        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\".gemini\") }"]
+        ["lib/dot/agent/own_skills.rb", "File.directory?(it.root) }", "File.directory?(it.root) && !it.root.end_with?(\".gemini\") }"]
       ],
       "the agent and the executable are installed" => [
         ["lib/dot/agent/sources/toolbox.rb", "Vocabulary::TOOL_KINDS.each", "Vocabulary::TOOL_KINDS.first(1).each"]
