@@ -27,7 +27,8 @@ The `pr-review-cycle` skill (`resources/skills/pr-review-cycle/`) is the single 
 
 ## Labels
 
-- The reviewer owns every `pr-review-labels` label. Only the reviewer who set `review-rejected` or `review-opsec-issue` lifts it, with `--clear-blocking`.
+- The reviewer owns every review label `pr-review-labels` sets. Only the reviewer who set `review-rejected` or `review-opsec-issue` lifts it, with `--clear-blocking`.
+- `completed` is not a review label: it goes on a pull request or an issue, and changes no other label.
 - The implementer adds `review-addressed` (`#A2FF02`) once every thread is answered and every fix pushed, whatever the verdict. Whoever resolves conflicts with the base, implementer or merger, adds `conflicts-resolved` (`#008B75`). Either label is created when missing.
 - The reviewer takes `review-addressed` off when it starts a re-review, so the label always describes the latest round.
 
