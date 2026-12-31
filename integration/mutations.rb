@@ -92,15 +92,6 @@ module Integration
       "Claude finds every skill" => [
         ["lib/dot/agent/linker/shared_folders.rb", "children(source).select { File.exist?(File.join(source, it)) }", 'children(source).reject { it == "enigma" }']
       ],
-      "~/.codex has the dot-agent skill" => [
-        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\".codex\") }"]
-      ],
-      "~/.config/opencode has the dot-agent skill" => [
-        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\"opencode\") }"]
-      ],
-      "~/.gemini/config has the dot-agent skill" => [
-        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\".gemini\") }"]
-      ],
       "~/.agents/bin holds the four scripts, ready to run" => [
         ["lib/dot/agent/copier/tree.rb", "& 0o7777", "& 0o600"],
         ["lib/dot/agent/copier/table.rb", 'File.join(paths.resources, "bin", "*")', 'File.join(paths.resources, "bin", "create-*")']
@@ -117,6 +108,15 @@ module Integration
       "~/.gemini/AGENTS.md is the one AGENTS.md" => [["lib/dot/agent/linker/instructions.rb", 'File.join(paths.home, ".gemini", "AGENTS.md"),', ""]],
       "~/.config/agents/AGENTS.md is the one AGENTS.md" => [
         ["lib/dot/agent/linker/instructions.rb", 'File.join(paths.config_home, "agents", "AGENTS.md")', ""]
+      ],
+      "~/.codex has the dot-agent skill" => [
+        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\".codex\") }"]
+      ],
+      "~/.config/opencode has the dot-agent skill" => [
+        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\"opencode\") }"]
+      ],
+      "~/.gemini/config has the dot-agent skill" => [
+        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\".gemini\") }"]
       ],
       "the agent and the executable are installed" => [
         ["lib/dot/agent/sources/toolbox.rb", "Vocabulary::TOOL_KINDS.each", "Vocabulary::TOOL_KINDS.first(1).each"]

@@ -23,15 +23,15 @@ Integration::Journey.step "install puts everything the configuration names in pl
   expect("~/.agents holds real files, no links", desk.snapshot(".agents").values.none? { |(type, *)| type == "link" })
 
   expect("Claude finds every skill", skills.all? { desk.read(".claude/skills/#{it}/SKILL.md") == desk.read(".agents/skills/#{it}/SKILL.md") })
-  %w[.codex .config/opencode .gemini/config].each do |agent|
-    expect("~/#{agent} has the dot-agent skill", File.symlink?(desk.path("#{agent}/skills/dot-agent")) &&
-                                                 desk.read("#{agent}/skills/dot-agent/SKILL.md") == desk.read(".agents/skills/dot-agent/SKILL.md"))
-  end
   scripts = %w[create-branch-name create-worktree pr-review-labels setup-worktree]
   expect("~/.agents/bin holds the four scripts, ready to run",
          Dir.children(desk.path(".agents/bin")).sort == scripts && scripts.all? { File.executable?(desk.path(".agents/bin/#{it}")) })
   %w[AGENTS.md .claude/CLAUDE.md .codex/AGENTS.md .config/AGENTS.md .config/opencode/AGENTS.md .gemini/AGENTS.md .config/agents/AGENTS.md].each do |link|
     expect("~/#{link} is the one AGENTS.md", File.symlink?(desk.path(link)) && File.identical?(desk.path(link), desk.path(".agents/AGENTS.md")))
+  end
+  %w[.codex .config/opencode .gemini/config].each do |agent|
+    expect("~/#{agent} has the dot-agent skill", File.symlink?(desk.path("#{agent}/skills/dot-agent")) &&
+                                                 desk.read("#{agent}/skills/dot-agent/SKILL.md") == desk.read(".agents/skills/dot-agent/SKILL.md"))
   end
   expect("the agent and the executable are installed", %w[fake-agent fake-tool].all? { File.executable?(desk.path("bin/#{it}")) })
 end
