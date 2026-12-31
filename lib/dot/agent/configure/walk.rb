@@ -47,8 +47,7 @@ module Dot
           return preview(configuration) if dry_run
 
           write(configuration, (chosen unless shipped?(flow:, given:, yes:)))
-          note = topics.note(chosen.flow) if chosen
-          reporter.note(note) if note
+          chosen&.flows&.filter_map { topics.note(it) }&.each { reporter.note(it) }
           more_sections(yes:, with:)
         end
 
@@ -88,7 +87,7 @@ module Dot
         # @param chosen [Answers]
         # @return [Hash] the configuration
         def shape(chosen)
-          return starting.call(chosen.flow, agents: chosen.agents) if starting.include?(chosen.flow)
+          return starting.call(chosen.flows, agents: chosen.agents) if starting.include?(chosen.flows)
 
           Shaper.new(example:, blocks:, topics:).call(chosen)
         end
@@ -113,39 +112,40 @@ module Dot
         def collect(flow:, given:, yes:)
           parsed = Answers.parse(given, blocks:, agents: topics.agent_names)
           as_shipped = shipped?(flow:, given:, yes:)
-          flow ||= parsed.flow || unnamed_flow(given:, yes:)
-          return start_from(flow, given: parsed, yes:) if starting.include?(flow)
+          flows = flow ? Flows.parse(flow) : parsed.flows
+          flows = unnamed_flows(given:, yes:) if flows.empty?
+          return start_from(flows, given: parsed, yes:) if starting.include?(flows)
 
-          parsed = parsed.with(agents: chosen_agents(yes:)) if flow == "curated" && parsed.agents.nil? && !as_shipped
-          questionnaire.call(flow:, given: parsed, saved:, yes:)
+          parsed = parsed.with(agents: chosen_agents(yes:)) if flows == ["curated"] && parsed.agents.nil? && !as_shipped
+          questionnaire.call(flow: flows.first, given: parsed, saved:, yes:)
         end
 
-        # The flow when neither `--flow` nor the answers file names one. An
+        # The flows when neither `--flow` nor the answers file names one. An
         # answers file is about the blocks, so what it leaves out is asked.
         #
         # @param given [Hash]
         # @param yes [Boolean]
-        # @return [String]
-        def unnamed_flow(given:, yes:)
-          return "curated" if yes
+        # @return [Array<String>]
+        def unnamed_flows(given:, yes:)
+          return ["curated"] if yes
 
-          given.empty? ? questionnaire.flow(saved:) : "manual"
+          given.empty? ? questionnaire.flows(saved:) : ["manual"]
         end
 
-        # @param flow [String] a {Starting} configuration
+        # @param flows [Array<String>] {Starting} configurations
         # @param given [Answers]
         # @param yes [Boolean]
-        # @return [Answers] the flow and its agents: the ones given, else the ones it names, else the person's
+        # @return [Answers] the flows and their agents: the ones given, else the ones they name, else the person's
         # @raise [ConfigError] when the answers choose blocks, which only the complete configuration has
-        def start_from(flow, given:, yes:)
+        def start_from(flows, given:, yes:)
           if given.choices.any?
-            raise ConfigError, "answers: #{flow} is a configuration of its own, so it takes only agents; " \
+            raise ConfigError, "answers: #{flows.join(", ")} #{flows.one? ? "is a configuration" : "are configurations"} of #{flows.one? ? "its" : "their"} own, so only agents may be named; " \
                                "sources, skills and executables go with manual, curated or minimal"
           end
 
-          agents = given.agents || starting.call(flow).fetch("agents").map { it.fetch("name") }
+          agents = given.agents || starting.call(flows).fetch("agents").map { it.fetch("name") }
           agents = chosen_agents(yes:) if given.agents.nil? && agents.empty?
-          Answers.new(flow:, choices: {}, agents:)
+          Answers.new(flows:, choices: {}, agents:)
         end
 
         # The agents of a configuration that names none: the person's answer,

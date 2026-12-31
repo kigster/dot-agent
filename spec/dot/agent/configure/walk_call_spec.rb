@@ -15,11 +15,13 @@ RSpec.describe Dot::Agent::Configure::Walk, "#call" do
   let(:paths) { Dot::Agent::Paths.default(env: {}, home: tmp) }
   let(:reporter) { Dot::Agent::Reporter.new(err: StringIO.new, color: false) }
   let(:asked) { [] }
-  let(:prompt) { instance_double(TTY::Prompt, select: "keep") }
+  let(:prompt) { instance_double(TTY::Prompt) }
   let(:walk) { described_class.new(paths:, reporter:, prompt:, editor: ->(**) {}) }
 
   before do
-    allow(prompt).to receive(:multi_select) do
+    allow(prompt).to receive(:multi_select) do |question, menu, **|
+      next menu.values unless question == "Which coding agents do you use?"
+
       asked << flow
       ["claude"]
     end
@@ -28,7 +30,7 @@ RSpec.describe Dot::Agent::Configure::Walk, "#call" do
 
   after { FileUtils.remove_entry(tmp) }
 
-  Dot::Agent::Configure::Questionnaire::FLOWS.each do |name|
+  Dot::Agent::Configure::Flows::NAMES.each do |name|
     describe "--flow #{name}" do
       let(:flow) { name }
 

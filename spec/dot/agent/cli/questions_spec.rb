@@ -135,7 +135,7 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
   end
 
   # The question, by the arguments that lead straight to it.
-  { "which configuration to start from" => [[], /start from\?/], "about a block" => [["--flow", "manual"], /keep it as it is/],
+  { "which configuration to start from" => [[], /start from\?/], "which sources you want" => [["--flow", "manual"], /Which sources do you want\?/],
     "which agents you use" => [["--flow", "ruby"], /Which coding agents do you use\?/] }.each do |name, (flags, shown)|
     describe "configure's menu #{name}" do
       let(:arguments) { ["configure", *flags] }
@@ -163,6 +163,22 @@ RSpec.describe "a question at a terminal" do # rubocop:disable RSpec/DescribeCla
         expect(session).to be_running
         expect(File.read(configuration)).to eq("agents: []\n")
       end
+    end
+  end
+
+  describe "configure, with two languages picked by the space bar" do
+    let(:arguments) { %w[configure --no-context] }
+
+    before do
+      session.wait_for(/start from\?/).press(" ", "\e[B", " ", "\r")
+      session.wait_for(/Which coding agents do you use\?/).press(" ", "\r")
+      session.wait_for(/Add more sections/).press("\r")
+    end
+
+    it "installs what both of them do", :aggregate_failures do
+      expect(session.finish.exitstatus).to eq(0)
+      expect(File.read(configuration)).to include("ruby-marketplace", "pydantic", "name: claude")
+      expect(File.read(File.join(profile, ".dota.customizations.yml"))).to include("flow:\n- ruby\n- python\n")
     end
   end
 

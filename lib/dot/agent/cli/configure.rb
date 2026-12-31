@@ -4,15 +4,15 @@ module Dot
   module Agent
     module CLI
       # Writes the profile's configuration from one the gem ships, asking
-      # which, and for a manual selection about each block; or, with --edit, opens it in an editor and
+      # which, and for a manual selection what to take from the complete one; or, with --edit, opens it in an editor and
       # validates it. Then opens the context files, and commits only those
       # the person wrote in.
       class Configure < Command
-        desc "Write the profile's configuration from one the gem ships, or block by block; --edit opens it in your editor instead"
+        desc "Write the profile's configuration from one or more that the gem ships; --edit opens it in your editor instead"
 
-        option :flow, values: Dot::Agent::Configure.flows,
-                      desc: "The configuration to start from (asked at a terminal). minimal: nothing; " \
-                            "curated: everything dot-agent ships; manual: ask about each block of it"
+        option :flow, desc: "The configurations to start from (asked at a terminal): one or more of " \
+                            "#{Dot::Agent::Configure::Starting::NAMES.join(", ")}, with commas between them, which are merged. " \
+                            "Or one of these alone: minimal, nothing; curated, everything dot-agent ships; manual, ask what to take from it"
         option :answers, desc: "A YAML file of answers (flow, sources, skills, executables, agents), " \
                                "or a whole configuration to use as it is"
         option :yes, type: :boolean, default: false, aliases: ["-y"],
@@ -25,7 +25,7 @@ module Dot
         option :dry_run, type: :boolean, default: false, aliases: ["-n"],
                          desc: "Ask and check, then print the configuration; write nothing. With --edit, print the editor command"
 
-        example ["", "-y", "--flow ruby", "--flow minimal", "--answers answers.yml --dry-run", "--edit --with vscode", "--edit -n"]
+        example ["", "-y", "--flow ruby", "--flow ruby,python,claude-code", "--flow minimal", "--answers answers.yml --dry-run", "--edit --with vscode", "--edit -n"]
 
         # @param options [Hash] the flags above, and --profile
         # @return [void]

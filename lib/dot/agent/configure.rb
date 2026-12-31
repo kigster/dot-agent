@@ -12,7 +12,7 @@ module Dot
         # @param paths [Paths] where the profile lives
         # @param reporter [Reporter]
         # @param prompt [#select, #multi_select, #yes?, nil] asks at a terminal; nil when there is none
-        # @param flow [String, nil] which configuration to start from, one of {flows}; nil asks, or takes the complete one under -y
+        # @param flow [String, nil] which configurations to start from, of {flows}, with commas between them; nil asks, or takes the complete one under -y
         # @param answers [String, nil] a YAML file of answers, or a whole configuration to use as it is
         # @param yes [Boolean] take the shipped configuration (or each saved answer), then open the editor
         # @param with [String, nil] the editor to open afterwards
@@ -81,7 +81,7 @@ module Dot
         def editor_names = Editors.names
 
         # @return [Array<String>] the `--flow` values, in the order the first question offers them
-        def flows = Questionnaire::FLOWS
+        def flows = Flows::NAMES
 
         private
 

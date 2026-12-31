@@ -275,7 +275,7 @@ module Dot
       ASKING = {
         "agents" => ["coding agents",
                      "`dota configure` asks which ones you use, unless you start from Minimal, Claude Code, Codex or Gemini Neon"],
-        "executables" => ["executables", "`dota configure --flow manual` asks about each one in the complete configuration"]
+        "executables" => ["executables", "`dota configure --flow manual` lists those of the complete configuration"]
       }.freeze
       private_constant :ASKING
 

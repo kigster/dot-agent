@@ -3,7 +3,7 @@
 module Dot
   module Agent
     module Configure
-      # The answers one `configure` run was given or collected: the flow, one
+      # The answers one `configure` run was given or collected: the flows, one
       # choice per block, and the agents. It is the `--answers` format, and
       # what `.dota.customizations.yml` holds:
       #
@@ -17,18 +17,19 @@ module Dot
       #     openlanes: keep
       #   agents: [claude, codex]
       #
+      # `flow` is a list when several were combined: `flow: [ruby, python]`.
       # Any part may be left out; a missing choice is asked, or taken from
       # the flow. `true` and `false` mean keep and drop.
       #
-      # @!attribute [r] flow
-      #   @return [String, nil]
+      # @!attribute [r] flows
+      #   @return [Array<String>] the configurations to start from; empty when not answered
       # @!attribute [r] choices
       #   @return [Hash{String => String}] block id (`sources/bundled`) => keep, unfilter or drop
       # @!attribute [r] agents
       #   @return [Array<String>, nil] the agents chosen; nil when not answered
-      Answers = Data.define(:flow, :choices, :agents) do
+      Answers = Data.define(:flows, :choices, :agents) do
         # @return [Answers] nothing answered
-        def self.none = new(flow: nil, choices: {}, agents: nil)
+        def self.none = new(flows: [], choices: {}, agents: nil)
 
         # Reads a document in the answers format.
         #
@@ -50,7 +51,7 @@ module Dot
         # @return [Hash] the answers format, ready for YAML
         def to_document
           by_kind = Blocks::KINDS.to_h { |kind| [kind, sections(kind)] }.reject { |_, section| section.empty? }
-          { "flow" => flow, **by_kind, "agents" => agents }.compact
+          { "flow" => flows.one? ? flows.first : flows, **by_kind, "agents" => agents }.compact
         end
 
         private

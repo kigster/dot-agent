@@ -50,7 +50,7 @@ A profile is a private git repository. It holds:
 
 === Configure
 
-`dota configure` writes the configuration: from a small one for your language or agent, from the complete one, or block by block.
+`dota configure` writes the configuration: from the small ones for your languages and agents, merged, from the complete one, or from what you pick out of it.
 
 It then offers to open the templates in `context/` in your editor, one by one. There you tell your agents who you are and how you like to work. It commits the ones you write in, and nothing else.
 
