@@ -55,7 +55,7 @@ module Dot
         # @param config_label [String]
         # @return [Array<String>]
         def configured(sources, config_label)
-          return [note("none yet — run `dota configure` to write #{config_label}")] unless sources
+          return [note("none: there is no #{config_label} — run `dota configure` to write one, or restore it from git")] unless sources
 
           sources.empty? ? [note("none — add one to #{config_label}")] : sources.flat_map { describe(it) }
         end
