@@ -87,6 +87,8 @@ module PrReviewLabels
   # is ready for review or past it, so it goes with a rejection and comes back
   # with the answer to one.
   ALSO_ADDS = { "review-addressed" => ["completed"].freeze }.freeze
+
+  # What start and a rejection take off besides the labels of their group.
   ALSO_REMOVES = { "review-in-progress" => ["review-addressed"].freeze, "review-rejected" => ["completed"].freeze }.freeze
 
   # Labels that keep a pull request from merging. Removing one may undo another
