@@ -14,7 +14,7 @@ PrReviewLabelsRun = Struct.new(:out, :err, :code)
 # Every label the script knows, for a repository that already has them all.
 LABEL_NAMES = %w[review-in-progress review-approved review-passed review-rejected
                  review-opsec-ok review-opsec-issue low-risk-ai-mergeable human-should-merge-this
-                 completed].freeze
+                 review-addressed conflicts-resolved completed merged].freeze
 
 # An issue in the same repository as the pull request the examples use.
 ISSUE_URL = "https://github.com/acme/widgets/issues/7"
@@ -300,7 +300,7 @@ RSpec.describe "exe/pr-review-labels" do
 
     it "creates the label bright green" do
       expect(created).to eq([["label", "create", "completed", "--repo", "acme/widgets", "--color", "00FF00",
-                              "--description", "The work is complete"]])
+                              "--description", "Built, and ready for review"]])
     end
 
     it("takes no other label off") { expect(labels_after).to match_array(pr_labels + ["completed"]) }
@@ -326,6 +326,46 @@ RSpec.describe "exe/pr-review-labels" do
 
     its(:code) { is_expected.to eq(0) }
     it("uses it, since GitHub ignores case") { expect(created).to be_empty }
+  end
+
+  # completed says that the change is ready for review, or past it.
+  {
+    %w[start] => [%w[completed review-addressed], %w[completed review-in-progress]],
+    %w[verdict passed] => [%w[completed review-in-progress], %w[completed review-passed]],
+    %w[verdict rejected] => [%w[Completed review-in-progress bug], %w[bug review-rejected]],
+    %w[addressed] => [%w[bug review-rejected], %w[bug review-rejected review-addressed completed]]
+  }.each do |command, (before, after)|
+    context "with #{command.join(" ")} on a pull request that has #{before.join(", ")}" do
+      let(:argv) { [url, *command] }
+      let(:pr_labels) { before }
+
+      before { result }
+
+      it("leaves #{after.join(", ")}") { expect([result.code, labels_after]).to eq([0, after]) }
+    end
+  end
+
+  context "when a rejection is answered in a repository without the labels" do
+    let(:argv) { [url, "addressed"] }
+
+    before { result }
+
+    it("creates both") { expect(created.map { |args| args.values_at(2, 6) }).to eq([%w[review-addressed A2FF02], %w[completed 00FF00]]) }
+  end
+
+  { "a pull request" => "https://github.com/acme/widgets/pull/7", "an issue" => ISSUE_URL }.each do |subject, subject_url|
+    context "when #{subject} is merged" do
+      let(:argv) { [subject_url, "merged"] }
+      let(:pr_labels) { %w[completed review-approved low-risk-ai-mergeable] }
+
+      before { result }
+
+      it "adds the purple of GitHub, and takes nothing off", :aggregate_failures do
+        expect(created).to eq([["label", "create", "merged", "--repo", "acme/widgets", "--color", "8250df",
+                                "--description", "Merged, and verified on the default branch"]])
+        expect(labels_after).to match_array(pr_labels + ["merged"])
+      end
+    end
   end
 
   context "when an issue is complete" do
@@ -407,7 +447,7 @@ RSpec.describe "exe/pr-review-labels" do
   end
 
   # --label must not be a way round the rules that guard the review labels.
-  ["review-approved", "Review-Rejected", "review-opsec-ok", "low-risk-ai-mergeable", "do not merge"].each do |name|
+  ["review-approved", "Review-Rejected", "review-opsec-ok", "low-risk-ai-mergeable", "do not merge", "review-addressed", "conflicts-resolved", "merged"].each do |name|
     context "when complete --label names #{name}, which has its own command" do
       let(:argv) { [url, "complete", "--label", "shipped", name] }
 
@@ -552,7 +592,9 @@ RSpec.describe "exe/pr-review-labels" do
     %w[opsec issue] => "review-opsec-issue",
     %w[risk low] => "low-risk-ai-mergeable",
     %w[risk human] => "human-should-merge-this",
-    %w[complete] => "completed"
+    %w[conflicts resolved] => "conflicts-resolved",
+    %w[complete] => "completed",
+    %w[merged] => "merged"
   }.each do |command, label|
     context "with #{command.join(" ")} on an unlabelled pull request" do
       let(:argv) { [url, *command] }

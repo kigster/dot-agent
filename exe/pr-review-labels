@@ -2,28 +2,34 @@
 # frozen_string_literal: true
 
 # pr-review-labels — put review labels on a GitHub pull request, or mark a pull
-# request or an issue completed.
+# request or an issue completed or merged.
 #
 #   pr-review-labels <pr-url> start                     # review-in-progress
 #   pr-review-labels <pr-url> verdict approved          # or passed, rejected
 #   pr-review-labels <pr-url> opsec ok                  # or issue
 #   pr-review-labels <pr-url> risk low                  # or human
-#   pr-review-labels <pr-or-issue-url> complete         # completed
+#   pr-review-labels <pr-url> addressed                 # review-addressed, and completed again
+#   pr-review-labels <pr-url> conflicts resolved        # conflicts-resolved
+#   pr-review-labels <pr-or-issue-url> complete         # completed: ready for review
 #   pr-review-labels <pr-or-issue-url> complete --label shipped "needs docs"   # and these
+#   pr-review-labels <pr-or-issue-url> merged           # merged
 #   pr-review-labels <pr-or-issue-url> show             # print the labels on it
 #   pr-review-labels -n <pr-url> verdict passed         # print the gh commands, change nothing
 #   pr-review-labels --clear-blocking <pr-url> verdict passed   # lift your own review-rejected
 #
-# Follows the review label rules in config/AGENTS.md: a review ends with
-# exactly one verdict label, plus at most one opsec and one risk label. Each
-# call adds the label it names and removes the other labels of the same group,
-# except a blocking one (review-rejected, review-opsec-issue, do not merge),
-# which may be another reviewer's: start leaves it in place, and a verdict or
-# opsec call that would remove it refuses (exit 3) unless --clear-blocking says
-# the reviewer who put it there is lifting it. completed stands alone: it takes
-# no other label off, so it never lifts a block, and --label adds more labels
-# beside it, though never a review label. A label the repository lacks is
-# created first, with its colour and description.
+# Follows the review label rules in config/AGENTS.md: a review ends with exactly
+# one verdict label, plus at most one opsec and one risk label. Each call adds
+# the label it names and removes the other labels of the same group, except a
+# blocking one (review-rejected, review-opsec-issue, do not merge), which may be
+# another reviewer's: start leaves it in place, and a verdict or opsec call that
+# would remove it refuses (exit 3) unless --clear-blocking says the reviewer who
+# put it there is lifting it. completed says that the change is built and ready
+# for review: a rejection takes it off, and addressed, which says that the
+# rejection is answered, puts it back. start takes review-addressed off.
+# complete and merged take no other label off, so they never lift a block, and
+# --label adds more labels beside completed, though never one that has a command
+# of its own. A label the repository lacks is created first, with its colour and
+# description.
 #
 # Installed into ~/.agents/bin by `dota install`. Deliberately dependency-free and
 # written for any Ruby from 2.6 on, because macOS ships 2.6 as /usr/bin/ruby:
@@ -39,7 +45,7 @@ require "shellwords"
 # keyword_init: true is redundant from Ruby 3.2 on, but 2.6 needs it to build
 # these Structs from keywords at all.
 
-# Review labels for GitHub pull requests, and completed for issues too: the
+# Review labels for GitHub pull requests, and completed and merged for issues too: the
 # label table, the rules that pick which labels to add and remove, and the
 # command line that applies them.
 module PrReviewLabels
@@ -57,7 +63,10 @@ module PrReviewLabels
     ["review-opsec-issue", "FF9050", "The security pass found a hole or a secret that must be fixed"],
     ["low-risk-ai-mergeable", "c2e0c6", "Merging is very unlikely to break production"],
     ["human-should-merge-this", "c2e0c6", "High blast radius, so a human should merge it"],
-    ["completed", "00FF00", "The work is complete"]
+    ["review-addressed", "A2FF02", "Every thread is answered and every fix pushed: review it again"],
+    ["conflicts-resolved", "008B75", "The conflicts with the base branch are resolved"],
+    ["completed", "00FF00", "Built, and ready for review"],
+    ["merged", "8250df", "Merged, and verified on the default branch"]
   ].map { |name, color, description| [name, Label.new(name: name, color: color, description: description).freeze] }.to_h.freeze
 
   # Labels that hold at most one member at a time. The verdict group also
@@ -68,8 +77,19 @@ module PrReviewLabels
               "ready for merge", "do not merge"].freeze,
     opsec: ["review-opsec-ok", "review-opsec-issue"].freeze,
     risk: ["low-risk-ai-mergeable", "human-should-merge-this"].freeze,
-    completion: ["completed"].freeze # alone, so it takes nothing off
+    addressed: ["review-addressed"].freeze,
+    conflicts: ["conflicts-resolved"].freeze,
+    completion: ["completed"].freeze, # alone, so it takes nothing off
+    merge: ["merged"].freeze
   }.freeze
+
+  # What a label changes outside its group. completed is there while the change
+  # is ready for review or past it, so it goes with a rejection and comes back
+  # with the answer to one.
+  ALSO_ADDS = { "review-addressed" => ["completed"].freeze }.freeze
+
+  # What start and a rejection take off besides the labels of their group.
+  ALSO_REMOVES = { "review-in-progress" => ["review-addressed"].freeze, "review-rejected" => ["completed"].freeze }.freeze
 
   # Labels that keep a pull request from merging. Removing one may undo another
   # reviewer's verdict, so it never happens without --clear-blocking.
@@ -85,14 +105,17 @@ module PrReviewLabels
     ["opsec", "issue"] => "review-opsec-issue",
     ["risk", "low"] => "low-risk-ai-mergeable",
     ["risk", "human"] => "human-should-merge-this",
-    ["complete", nil] => "completed"
+    ["addressed", nil] => "review-addressed",
+    ["conflicts", "resolved"] => "conflicts-resolved",
+    ["complete", nil] => "completed",
+    ["merged", nil] => "merged"
   }.freeze
 
   # The commands that take an issue as well as a pull request.
-  ISSUE_ACTIONS = ["complete", "show"].freeze
+  ISSUE_ACTIONS = ["complete", "merged", "show"].freeze
 
   # The labels --label refuses: each has a command that keeps its group's rules.
-  REVIEW_LABELS = GROUPS.values_at(:verdict, :opsec, :risk).flatten.freeze
+  REVIEW_LABELS = GROUPS.values_at(:verdict, :opsec, :risk, :addressed, :conflicts, :merge).flatten.freeze
 
   # Raised for anything the user typed wrong; the CLI prints it with the usage.
   class UsageError < StandardError; end
@@ -130,16 +153,16 @@ module PrReviewLabels
   module Rules
     module_function
 
-    # @param action [String] start, verdict, opsec, risk or complete
-    # @param value [String, nil] the verdict, opsec or risk value
+    # @param action [String] start, verdict, opsec, risk, addressed, conflicts, complete or merged
+    # @param value [String, nil] the verdict, opsec, risk or conflicts value
     # @return [String] the name of the label the command puts on
     # @raise [UsageError] for an unknown action or value
     def target(action, value)
       TARGETS.fetch([action, value]) { raise UsageError, "unknown command: #{[action, value].compact.join(" ")}" }
     end
 
-    # @param action [String] start, verdict, opsec, risk or complete
-    # @param value [String, nil] the verdict, opsec or risk value
+    # @param action [String] start, verdict, opsec, risk, addressed, conflicts, complete or merged
+    # @param value [String, nil] the verdict, opsec, risk or conflicts value
     # @param on_subject [Array<String>] labels already on the pull request or issue
     # @param in_repo [Array<String>] labels the repository has
     # @param clear_blocking [Boolean] whether a blocking label may be removed
@@ -150,7 +173,7 @@ module PrReviewLabels
     def plan(action, value, on_subject:, in_repo:, clear_blocking: false, extra: [])
       name = target(action, value)
       group = GROUPS.values.find { |members| members.include?(name) }
-      remove = on_subject.select { |label| named?(label, group - [name]) }
+      remove = on_subject.select { |label| named?(label, group - [name] + ALSO_REMOVES.fetch(name, [])) }
       blocking = remove.select { |label| named?(label, BLOCKING) }
       if action == "start"
         remove -= blocking
@@ -158,7 +181,7 @@ module PrReviewLabels
         raise Blocked, "#{blocking.join(", ")} is on the pull request and may be another reviewer's. " \
                        "Only the reviewer who put it there lifts it, once the fix is in: rerun with --clear-blocking."
       end
-      add = [LABELS.fetch(name), *extra.map { |label| Label.new(name: label).freeze }]
+      add = [name, *ALSO_ADDS.fetch(name, [])].map { |label| LABELS.fetch(label) } + extra.map { |label| Label.new(name: label).freeze }
       create = add.reject { |label| named?(label.name, in_repo) }
       Plan.new(add: add, create: create, remove: remove).freeze
     end
@@ -283,7 +306,10 @@ module PrReviewLabels
              pr-review-labels [-n] [--clear-blocking] <pr-url> verdict approved|passed|rejected
              pr-review-labels [-n] [--clear-blocking] <pr-url> opsec ok|issue
              pr-review-labels [-n] <pr-url> risk low|human
+             pr-review-labels [-n] <pr-url> addressed
+             pr-review-labels [-n] <pr-url> conflicts resolved
              pr-review-labels [-n] <pr-url|issue-url> complete [--label <label>...]
+             pr-review-labels [-n] <pr-url|issue-url> merged
              pr-review-labels <pr-url|issue-url> show
 
         -n, --dry-run       print the gh commands that would change labels, change nothing

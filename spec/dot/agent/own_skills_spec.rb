@@ -53,6 +53,11 @@ RSpec.describe Dot::Agent::OwnSkills, type: :aruba do
 
     it("answer to their folder's name") { expect(front.map { |name, matter| matter["name"] == name }).to all(be(true)) }
 
+    it "have a help screen for /github-complete that names each way to call it" do
+      help = File.read(File.expand_path("../../../resources/skills/github-complete/SKILL.md", __dir__))[/^### The help screen\n\n```text\n(.*?)^```$/m, 1]
+      expect(help.lines.first.chomp).to eq("/github-complete #{front.fetch("github-complete")["argument-hint"]}")
+    end
+
     it "leave a slash command to the person who types it, and dot-agent to the agent" do
       expect(front.reject { |_, matter| matter["disable-model-invocation"] }.keys).to eq(%w[dot-agent])
     end

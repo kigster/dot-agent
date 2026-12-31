@@ -13,6 +13,9 @@ module Dot
     # The libraries that convert, colour and draw are loaded by the class that
     # uses them, so no other command waits for them.
     module Concept
+      # @return [String] of the diagrams of the commands, on the page and in the terminal
+      TITLE = "How you use dota"
+
       # @return [Array<Symbol>] what `explain` can produce, the default first
       FORMATS = %i[text less markdown pdf].freeze
 
@@ -62,8 +65,9 @@ module Dot
           end
         end
 
-        # Prints every diagram under its heading, then what the colours mean.
-        # Without colour there is nothing to explain, so no legend.
+        # Prints every diagram under its heading. In colour it looks as the page of
+        # {mermaid} does in the dark; without colour there is nothing to explain,
+        # so no legend.
         #
         # @param paths [Paths] where the diagrams are
         # @param out [IO] where the drawings go
@@ -76,12 +80,11 @@ module Dot
         #   Dot::Agent::Concept.show(paths:, out: $stdout, reporter:)
         def show(paths:, out:, reporter:, env: ENV, columns: Screen.columns(out))
           diagrams = Diagrams.new(directory: paths.concept_diagrams, renderer: paths.merbmaid)
-          painter = Reporter.new(err: out, color: color?(out, env))
-          diagrams.each do |diagram|
-            out.puts("", heading(diagram, painter, env), "")
-            out.puts(diagram.drawing { |text, kind| painter.paint(text, Kinds.fetch(kind).code) })
+          if color?(out, env)
+            out.print(Poster.new(title: TITLE, diagrams:, theme: Theme.new(env), columns:))
+          else
+            diagrams.each { out.puts("", it.title.upcase, "", it.drawing) }
           end
-          out.puts("", Kinds.all.map { painter.paint(" #{it.label} ", it.code) }.join("  ")) if painter.color
           return unless out.tty? && columns < diagrams.width
 
           reporter.warn("this terminal is #{columns} columns wide and the drawing needs #{diagrams.width}; widen it to see the boxes whole")
@@ -98,7 +101,7 @@ module Dot
         #   Dot::Agent::Concept.mermaid(paths:, reporter:)
         def mermaid(paths:, reporter:, programs: Programs.new, scratch: Dir.tmpdir)
           flowcharts = Diagrams.new(directory: paths.concept_diagrams, renderer: paths.merbmaid).flowcharts
-          page = Page.new(template: paths.concept_page, flowcharts:, title: "How you use dota", swatches: Kinds.all.map(&:swatch),
+          page = Page.new(template: paths.concept_page, flowcharts:, title: TITLE, swatches: Kinds.all.map(&:swatch),
                           offline: ", or run dota concept show, which draws the same charts in the terminal")
           hand_over("dota-concept.html", scratch:, programs:, reporter:) { File.write(it, page.html) }
         end
@@ -114,20 +117,12 @@ module Dot
         #   Dot::Agent::Concept.sdlc(paths:, reporter:)
         def sdlc(paths:, reporter:, programs: Programs.new, scratch: Dir.tmpdir)
           flowcharts = Diagrams.new(directory: paths.sdlc_diagrams, renderer: paths.merbmaid).flowcharts
-          page = Page.new(template: paths.concept_page, flowcharts:, title: "Software development life cycle", swatches: Lifecycle::SWATCHES)
+          page = Page.new(template: paths.concept_page, flowcharts:, title: "Software development life cycle", swatches: Lifecycle::SWATCHES,
+                          usage: Lifecycle::USAGE, intro: Lifecycle::INTRO, explained: Lifecycle::EXPLAINED)
           hand_over("dota-sdlc.html", scratch:, programs:, reporter:) { File.write(it, page.html) }
         end
 
         private
-
-        # @param diagram [Diagram]
-        # @param painter [Reporter]
-        # @param env [Hash{String => String}]
-        # @return [String] the title in capitals, on a band one space wider at each end when there is colour
-        def heading(diagram, painter, env)
-          title = diagram.title.upcase
-          painter.color ? painter.paint(" #{title} ", Heading.code(env)) : title
-        end
 
         # @param formats [Array<Symbol>]
         # @return [Symbol]

@@ -21,6 +21,26 @@ RSpec.describe Dot::Agent::Concept::Page do
   it("holds each source as text") { is_expected.to include("<pre>flowchart TD\n  a --&gt; b\n</pre>") }
   it("gives every element its own id") { expect(html.scan(/ id="([^"]+)"/).flatten.tally.values).to all(eq(1)) }
 
+  it("has no box for what to type, unless told") { is_expected.not_to include('id="usage"') }
+
+  it "puts what to type in a box above the charts, as text" do
+    page = described_class.new(template: paths.concept_page, flowcharts:, title: "How", swatches: [], usage: { "/go <URL>" => "Goes & stops" }).html
+    expect(page[%r{</h1>\n<table id="usage">.*?</table>}m]).to include("<code>/go &lt;URL&gt;</code></th><td>Goes &amp; stops</td>")
+  end
+
+  it "gives dota a colour of its own in headings and text, and not in a chart" do
+    page = described_class.new(template: paths.concept_page, flowcharts: [flowchart("Use dota", "a[ dota list ]")], title: "How dota works", swatches: [], intro: "Run dota.").html
+    word = '<span class="dota">dota</span>'
+    expect(page).to include("<title>How dota works</title>", "<h1>How #{word} works</h1>", ">Use #{word}</h2>", "Run #{word}.</p>", "<pre>a[ dota list ]</pre>")
+  end
+
+  it("has no introduction, unless told") { is_expected.not_to include('id="intro"') }
+
+  it "puts the introduction above the legend, as text" do
+    page = described_class.new(template: paths.concept_page, flowcharts:, title: "How", swatches: [], intro: "It's <b>here</b>").html
+    expect(page).to match(%r{<p id="intro" role="note"><svg.*?</svg>It&#39;s &lt;b&gt;here&lt;/b&gt;</p>\n<p id="status".*?<ul id="legend"}m)
+  end
+
   describe "with a flowchart that holds HTML" do
     let(:hostile) { %(</pre><script>alert("1")</script>&amp;) }
     let(:flowcharts) { [flowchart(hostile, hostile)] }
@@ -53,38 +73,42 @@ RSpec.describe Dot::Agent::Concept::Page do
     it("comes with its licence") { is_expected.to include("SIL OPEN FONT LICENSE Version 1.1", "The Barlow Project Authors") }
   end
 
-  # The rules for the screen, and those `@media print` puts over them.
+  # Each colour is one `light-dark()` pair; the boxes have one colour for both.
   describe "its colours" do
+    let(:pairs) { html.scan(/^  --(\w+): light-dark\((#\h{6}), (#\h{6})\);/).to_h { |name, light, dark| [name, { light:, dark: }] } }
     let(:print) { html[/^@media print \{\n(.*?)^\}/m, 1] }
-    let(:screen) { html.sub(print, "") }
 
-    # @param rules [String]
-    # @return [Hash{String => String}] name => "#rrggbb"
-    def colors(rules) = rules.scan(/--(paper|panel|ink|quiet|edge): (#\h{6});/).to_h
-
-    it("are dark, and one set") do
-      expect(screen.scan(/--(?:paper|panel): (#\h{6});/).flatten).to eq(["#10201f", "#172b2b"])
+    it("follow the browser until the reader picks") do
+      expect(html).to include('<meta name="color-scheme" content="light dark">', "color-scheme: light dark;",
+                              ':root[data-theme="light"] { color-scheme: light; }', ':root[data-theme="dark"] { color-scheme: dark; }')
     end
 
-    it("follow no preference of the browser") { is_expected.not_to match(/prefers-color-scheme|light-dark\(/) }
-
-    it("tell the browser that its own parts are dark too") do
-      expect(screen.scan(/color-scheme(?:: |" content=")([^;"]+)/).flatten).to eq(%w[dark dark])
-    end
-
-    it("turn to dark ink on white on paper, where headings and legend keep their own background") do
-      expect(colors(print)).to include("paper" => "#ffffff", "panel" => "#ffffff")
-      expect(print).to include("color-scheme: light;", "h2, #legend li { print-color-adjust: exact; }")
+    it("are the light ones on white on paper, whatever was picked, where the legend keeps its own") do
+      expect(print).to include(":root, :root[data-theme] {\n    color-scheme: light;\n    --paper: #ffffff;", "#legend li, #explained dt { print-color-adjust: exact; }")
     end
 
     # Text needs 4.5 to 1; lines, box borders and the focus outline need 3.
-    { "the screen" => :screen, "paper" => :print }.each do |medium, rules|
-      %w[paper panel].product({ "ink" => 4.5, "quiet" => 4.5, "edge" => 3 }.to_a).each do |ground, (color, ratio)|
-        it("meet WCAG AA on #{medium}: #{color} on #{ground}") do
-          set = colors(public_send(rules))
-          expect(contrast(set.fetch(color), set.fetch(ground))).to be >= ratio
-        end
+    %i[light dark].product(%w[paper panel], { "ink" => 4.5, "quiet" => 4.5, "signal" => 4.5, "dota" => 4.5, "info" => 3, "edge" => 3 }.to_a).each do |mode, ground, (color, ratio)|
+      it("meet WCAG AA in #{mode} mode: #{color} on #{ground}") do
+        expect(contrast(pairs.fetch(color).fetch(mode), pairs.fetch(ground).fetch(mode))).to be >= ratio
       end
+    end
+  end
+
+  it "explains some of the swatches below the legend, as text" do
+    swatches = Dot::Agent::Concept::Lifecycle::SWATCHES
+    page = described_class.new(template: paths.concept_page, flowcharts:, title: "How", swatches:, explained: { "passed" => "Good & done" }).html
+    expect(page).to match(%r{</ul>\n<dl id="explained">\n<div><dt class="passed">review-passed</dt><dd>Good &amp; done</dd></div>\n</dl>})
+  end
+
+  it("explains nothing, unless told") { is_expected.not_to include('id="explained"') }
+
+  describe "a label" do
+    subject(:html) { described_class.new(template: paths.concept_page, flowcharts:, title: "How", swatches: Dot::Agent::Concept::Lifecycle::SWATCHES).html }
+
+    it "is a pill with a soft shadow, and something to do is not" do
+      pills = html.scan(/^\.(\w+) \{ --round: 2rem; --lift: 0 0 0\.375rem var\(--shadow\); \}$/).flatten
+      expect(pills).to eq(Dot::Agent::Concept::Lifecycle::SWATCHES.map(&:name) - ["work"])
     end
   end
 
@@ -92,23 +116,19 @@ RSpec.describe Dot::Agent::Concept::Page do
   describe "its boxes" do
     # @param selector [String]
     # @return [Array<String>] the properties that round it
-    def rounding(selector) = html[/^#{Regexp.escape(selector)} \{(.*?)\}/m, 1].scan(/(border-radius|rx|ry): var\(--radius\);/).flatten
+    def rounding(selector) = html[/^#{Regexp.escape(selector)} \{(.*?)\}/m, 1].scan(/(border-radius|rx|ry): (?:var\(--round, )?var\(--radius\)\)?;/).flatten
 
-    it("have one small radius") { expect(html.scan(/--radius: ([^;]+);/).flatten).to eq(["6px"]) }
+    it("have one small radius, unless they are pills") { expect(html.scan(/--radius: ([^;]+);/).flatten).to eq(["6px"]) }
     it("use it in every flowchart") { expect(rounding(".drawing .node rect")).to eq(%w[rx ry]) }
 
-    ["#legend li", ".drawing, pre"].each do |selector|
-      it("use it for #{selector}") { expect(rounding(selector)).to eq(["border-radius"]) }
-    end
+    it("use it in the legend") { expect(rounding("#legend li")).to eq(["border-radius"]) }
   end
 
   describe "the chart headings" do
-    let(:rule) { html[/^h2 \{(.*?)^\}/m, 1] }
-    let(:colors) { rule.scan(/^  (?:background|color): (#\h{6});$/).flatten }
-
-    it("are capitals, by style alone") { expect(rule).to include("text-transform: uppercase;") }
-    it("are yellow on a dark band of their own") { expect(colors).to eq(["#1d3136", "#ffd91a"]) }
-    it("meet WCAG AA") { expect(contrast(*colors)).to be >= 4.5 }
+    it("are yellow in the dark, as on the terminal") do
+      expect(html[/^h2 \{(.*?)^\}/m, 1]).to include("color: var(--signal);")
+      expect(html).to match(/--signal: light-dark\(#\h{6}, #{Dot::Agent::Concept::Theme::COLORS.fetch(:signal)}\);/o)
+    end
 
     it("go to paper on the page of their chart") { is_expected.to match(/^@media print {\n(?:(?!^}).*\n)*?  section { break-inside: avoid; }$/) }
   end

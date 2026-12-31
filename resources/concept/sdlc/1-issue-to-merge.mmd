@@ -2,14 +2,14 @@
 flowchart TD
 
   issue[ an open issue ]:::work --> build[ build it, open a pull request ]:::work
-  build --> started[ review-in-progress ]:::started
+  build --> completed[ completed ]:::completed
+  completed -->|ready for review| started[ review-in-progress ]:::started
   started --> approved[ review-approved ]:::approved
   started --> passed[ review-passed ]:::passed
   started --> rejected[ review-rejected ]:::rejected
-  rejected --> fix[ answer every thread, fix, push ]:::work
+  rejected -->|no longer completed| fix[ answer every thread, fix, push ]:::work
   fix --> addressed[ review-addressed ]:::addressed
-  addressed -->|reviewed again| started
-  approved -->|threads answered, CI green| completed[ completed ]:::completed
-  passed -->|threads answered, CI green| completed
-  completed --> merge[ merge, verify it on main ]:::work
-  merge --> closed[ mark the issue completed ]:::completed
+  addressed -->|completed again| completed
+  approved -->|low risk, CI green| merge[ merge, verify it on main ]:::work
+  passed -->|low risk, CI green| merge
+  merge --> merged[ merged ]:::merged

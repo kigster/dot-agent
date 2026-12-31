@@ -28,9 +28,12 @@ The `pr-review-cycle` skill (`resources/skills/pr-review-cycle/`) is the single 
 ## Labels
 
 - The reviewer owns every review label `pr-review-labels` sets. Only the reviewer who set `review-rejected` or `review-opsec-issue` lifts it, with `--clear-blocking`.
-- `completed` is not a review label: it goes on a pull request or an issue, and changes no other label.
-- The implementer adds `review-addressed` (`#A2FF02`) once every thread is answered and every fix pushed, whatever the verdict. Whoever resolves conflicts with the base, implementer or merger, adds `conflicts-resolved` (`#008B75`). Either label is created when missing.
-- The reviewer takes `review-addressed` off when it starts a re-review, so the label always describes the latest round.
+- `completed` (`#00FF00`) says that the change is built and ready for review. The implementer sets it right after opening the PR; `verdict rejected` takes it off, and `addressed` puts it back. It stays on during the review and after an approval.
+- `merged` (`#8250df`, the purple of GitHub) goes on the PR and the issues it closes, once the merge is verified on the default branch.
+- Both go on a pull request or an issue, and setting one changes no other label.
+- An approved or passed PR that is cleared for security, low risk and green is merged next. `human-should-merge-this` needs a person first.
+- The implementer sets `review-addressed` (`#A2FF02`), with `pr-review-labels <url> addressed`, once every thread is answered and every fix pushed, whatever the verdict. Whoever resolves conflicts with the base, implementer or merger, adds `conflicts-resolved` (`#008B75`). A missing label is created.
+- `start` takes `review-addressed` off, so the label always describes the latest round.
 
 ## Which pull requests the implementer answers
 

@@ -9,6 +9,13 @@ module Dot
       # @!attribute [r] index
       #   @return [Integer] 16 to 255
       PaletteColor = Data.define(:index) do
+        # @param hex [String] "#rrggbb"
+        # @return [PaletteColor] the one closest to it
+        def self.nearest(hex)
+          wanted = hex.scan(/\h\h/).map(&:hex)
+          (16..255).map { new(index: it) }.min_by { |color| color.hex.scan(/\h\h/).zip(wanted).sum { |channel, other| (channel.hex - other)**2 } }
+        end
+
         # The palette holds a cube of six levels a channel, then 24 greys.
         #
         # @return [String] the same colour for a web page
