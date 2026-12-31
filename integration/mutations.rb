@@ -76,7 +76,7 @@ module Integration
       "the instructions that were there are saved beside the link, once" => [
         ["lib/dot/agent/linker/backup.rb", "FileUtils.mv(target, saved)", "FileUtils.rm(target)"]
       ],
-      "~/.agents/skills holds the four skills and the older one" => [
+      "~/.agents/skills holds the four skills, those about dota and the older one" => [
         ["lib/dot/agent/sources/skill_fanout.rb", "kept, dropped = dirs.partition { source.wants?(kind, File.basename(it)) }", "kept, dropped = dirs, []"]
       ],
       "the upstream skill came whole" => [["lib/dot/agent/copier/tree.rb", '[".git"]', '[".git", "notes.md"]']],
@@ -91,6 +91,15 @@ module Integration
       ],
       "Claude finds every skill" => [
         ["lib/dot/agent/linker/shared_folders.rb", "children(source).select { File.exist?(File.join(source, it)) }", 'children(source).reject { it == "enigma" }']
+      ],
+      "~/.codex has the dot-agent skill" => [
+        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\".codex\") }"]
+      ],
+      "~/.config/opencode has the dot-agent skill" => [
+        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\"opencode\") }"]
+      ],
+      "~/.gemini/config has the dot-agent skill" => [
+        ["lib/dot/agent/own_skills.rb", "File.directory?(root) }", "File.directory?(root) && !root.end_with?(\".gemini\") }"]
       ],
       "~/.agents/bin holds the four scripts, ready to run" => [
         ["lib/dot/agent/copier/tree.rb", "& 0o7777", "& 0o600"],

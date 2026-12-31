@@ -29,9 +29,9 @@ module Dot
         end
 
         # @param directory [String] resources/skills
-        # @return [Array<String>] the name of each skill in it, sorted
+        # @return [Array<String>] the name of each skill in it, sorted, without {OwnSkills}, which are not a choice
         def skills_in(directory)
-          Dir.children(directory).select { File.file?(File.join(directory, it, "SKILL.md")) }.sort
+          (Dir.children(directory) - OwnSkills::NAMES).select { File.file?(File.join(directory, it, "SKILL.md")) }.sort
         end
       end
     end

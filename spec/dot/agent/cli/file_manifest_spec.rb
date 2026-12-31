@@ -94,8 +94,8 @@ RSpec.describe "dota install, dota refresh and the file manifest", type: :aruba 
   def installed(name, root: home) = File.readlines(File.join(root, ".agents/skills", name, "SKILL.md"), chomp: true).last
 
   # @param root [String]
-  # @return [Array<String>]
-  def skills_in(root = home) = Dir.children(File.join(root, ".agents/skills")).sort
+  # @return [Array<String>] the skills the profile's sources installed
+  def skills_in(root = home) = (Dir.children(File.join(root, ".agents/skills")) - Dot::Agent::OwnSkills::NAMES).sort
 
   # @return [Array<String>] the skills the manifest lists
   def listed = File.read(manifest).scan(%r{^\.agents/skills/([^/]+)/}).flatten.uniq.sort

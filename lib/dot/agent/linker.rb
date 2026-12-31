@@ -63,6 +63,20 @@ module Dot
         record.save if record && !dry_run
       end
 
+      # Links items of ~/.agents one by one, by the same rules, and records the links.
+      #
+      # @param links [Hash{String => String}] the item under ~/.agents, by where its link goes
+      # @return [void]
+      # @raise [ConfigError] when the install record is not one dota wrote
+      def link_items(links)
+        record = InstallRecord.load(paths)
+        context = Context.new(paths:, reporter:, tally: Tally.new, dry_run:, overwrite:, selection:, record:)
+        link = Link.new(context)
+        links.each { |dest, source| link.call(source:, dest:, label: dest.start_with?("#{paths.home}/") ? "~#{dest.delete_prefix(paths.home)}" : dest) }
+      ensure
+        record.save if record && !dry_run
+      end
+
       private
 
       # @return [Paths]

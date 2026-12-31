@@ -524,6 +524,23 @@ Add `~/.agents/bin` to your `PATH`; `install` reminds you when it is missing. It
 | `setup-worktree`     | Copies the git-ignored files a new worktree needs (`.env*`, keys)                                      |
 | `pr-review-labels`   | Applies review-verdict labels to a GitHub pull request, or `completed` to a pull request or an issue   |
 
+### The skills about dota itself
+
+Every `dota install`, `--no-skills` included, and every `dota agents install` also installs the skills that teach your agents `dota`. They need no line in the profile. They go into `~/.agents/skills` and are linked into the skills folder of each coding agent on the machine: Claude Code, Codex, Amp, opencode, Grok, Pi and Antigravity.
+
+| Skill                                                    | What it does                                                                                     |
+| :------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| `dot-agent`                                              | Teaches an agent `dota`, and how to take a pull request through review with `pr-review-labels`   |
+| `/dota-generate [REPO]`                                  | Creates your profile, then its configuration                                                     |
+| `/dota-install [agents] [skills] [executables] [hooks]`  | Installs those parts, or everything the profile lists                                            |
+| `/dota-refresh`                                          | Moves every source to its newest commit                                                          |
+| `/dota-list`                                             | Shows every source and what it installed                                                         |
+| `/dota-concept [explain\|show]`                          | Opens the diagrams of how `dota` works in your browser, or explains or draws them in the session |
+
+- An unedited copy follows the gem. An edited one is left alone; `--overwrite` saves it under `~/.agents/.backups` and replaces it.
+- A skills folder that is itself a symlink, such as one kept with your dotfiles, gets no links. `dota` says so.
+- `dota local remove` takes the skills and their links off again.
+
 ### Instructions
 
 `~/.agents/AGENTS.md` is the gem's generic `AGENTS.md` followed by the profile's `config/AGENTS.md`. A profile section whose heading matches a generic one replaces it, and `install` says which. Every agent reads the file through a relative symlink:

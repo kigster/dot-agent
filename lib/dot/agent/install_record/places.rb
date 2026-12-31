@@ -13,8 +13,9 @@ module Dot
           @home = File.expand_path(paths.home)
           @agents = File.expand_path(paths.agents)
           @claude = File.expand_path(paths.claude)
-          @roots = [paths.agents, paths.claude, paths.codex, paths.config_home].map { File.expand_path(it) }
+          @roots = [paths.agents, paths.claude, paths.codex, paths.config_home, paths.grok, paths.pi_agent].map { File.expand_path(it) }
           @labels = Copier.labels(paths)
+          @own_skills = OwnSkills.links(paths)
           @instructions = Linker.instruction_links(paths).map { File.expand_path(it) }
         end
 
@@ -85,6 +86,9 @@ module Dot
         # @return [Array<String>] the instruction links
         attr_reader :instructions
 
+        # @return [Array<String>] the links of the skills about dota itself
+        attr_reader :own_skills
+
         # @param path [String]
         # @return [Boolean] a file in one of the copied folders, or AGENTS.md itself; nothing of git's
         def copied?(path)
@@ -96,11 +100,11 @@ module Dot
 
         # @param path [String]
         # @param target [String]
-        # @return [Boolean] an instruction link, or the link of a folder or of one item in it, that leads into ~/.agents
+        # @return [Boolean] an instruction link, one of {OwnSkills}, or the link of a folder or of one item in it, that leads into ~/.agents
         def linked?(path, target)
           return false unless File.expand_path(target, File.dirname(path)).start_with?("#{agents}/")
 
-          instructions.include?(path) || File.dirname(path) == claude ||
+          instructions.include?(path) || own_skills.include?(path) || File.dirname(path) == claude ||
             Linker::DESCEND_DIRS.any? { File.dirname(path) == File.join(claude, it) }
         end
 

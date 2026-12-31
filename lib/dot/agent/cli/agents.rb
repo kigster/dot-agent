@@ -10,6 +10,20 @@ module Dot
 
         example ["", "install", "install claude codex", "install claude codex --reinstall", "update", "update -n"]
 
+        # An agent just installed gets the skills about dota itself, see {OwnSkills}.
+        #
+        # @param verb [String, nil]
+        # @param options [Hash] as {Tools#call} takes them
+        # @return [void]
+        def call(verb: nil, **options)
+          super
+          return unless verb == "install"
+
+          skills = OwnSkills.new(paths: paths(profile: options[:profile]), reporter:, dry_run: options.fetch(:dry_run, false))
+          skills.copy
+          skills.link
+        end
+
         private
 
         # @return [String]

@@ -13,7 +13,8 @@ module Dot
       #
       # `--[no-]skills`, `--[no-]plugins` and `--[no-]agents-md` narrow the run
       # through a {Selection}, and each step runs only when the selection needs
-      # it: `--agents-md` alone fetches no source and runs no installer.
+      # it: `--agents-md` alone fetches no source and runs no installer. The
+      # skills about dota itself go in with every selection, see {OwnSkills}.
       #
       # Afterwards a {ProfileSync} offers to commit and push what the profile
       # holds that its remote does not.
@@ -92,7 +93,12 @@ module Dot
         # @return [void]
         def set_up(paths:, dry_run:, selection:, held:, listing:, overwrite: false, setup: true, yes: false)
           Copier.new(paths:, reporter:, dry_run:, overwrite:, selection:, held:, following: listing.following, listing:).call
-          link(paths:, dry_run:, overwrite:, selection:) if setup
+          own_skills = OwnSkills.new(paths:, reporter:, dry_run:, overwrite:)
+          own_skills.copy
+          if setup
+            link(paths:, dry_run:, overwrite:, selection:)
+            own_skills.link
+          end
           Copier::PathHint.new(paths:, reporter:).call if selection.include?(Selection::CORE)
           ProfileSync.new(paths:, reporter:, prompt:).call(yes:, dry_run:)
         end

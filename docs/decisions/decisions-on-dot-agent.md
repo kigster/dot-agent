@@ -57,6 +57,7 @@
 - Without a valid profile, `install` refuses and points at `local generate`; without a configuration, at `configure`; both before any side effect.
 - After a successful run that left the profile with changes or unpushed commits, `install` offers to commit them (`Update my dot-agent profile`) and push to `origin`. `-y` accepts; `-n` and a run without a terminal print the two commands.
 - The profile's configuration decides everything installed: the gem's bundled skills, the profile's private ones, and every executable.
+- The skills about `dota` itself need no profile entry: `dot-agent`, which teaches an agent `dota` and the review labels, and one for each slash command (`/dota-generate`, `/dota-install`, `/dota-refresh`, `/dota-list`, `/dota-concept`). Every `install`, whatever it selects, and `agents install` put them into `~/.agents/skills` and link them into the skills folder of every coding agent on the machine. An agent without them edits installed copies by hand.
 - Sources are bundled (the gem's skills), remote (git or a command) or local (a path under the profile's `src/`). All of them install the same way: real files in `~/.agents`, then links into `~/.claude` and every agent's instructions file.
 
 ## Publishing a generated profile

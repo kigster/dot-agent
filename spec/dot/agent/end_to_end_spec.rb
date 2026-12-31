@@ -152,8 +152,8 @@ RSpec.describe "the README's walk-throughs", type: :aruba do
       generic = File.read(File.expand_path("../../../resources/config/AGENTS.md", __dir__)).chomp
       mine = File.read(File.join(profile, "config", "AGENTS.md")).chomp
       expect(File.read(File.join(agents, "AGENTS.md"))).to match(/#{Regexp.escape(generic)}.*#{Regexp.escape(mine)}/m)
-      # installs the chosen skills, the profile's context and the helper scripts, and no more
-      expect(Dir.children(File.join(agents, "skills")).sort).to eq(%w[markdown-conventions my-skill])
+      # installs the chosen skills, the profile's context and the helper scripts, the skills about dota, and no more
+      expect(Dir.children(File.join(agents, "skills"))).to match_array(["markdown-conventions", "my-skill", *Dot::Agent::OwnSkills::NAMES])
       expect(Dir.children(File.join(agents, "context")).sort).to eq(Dir.children(File.join(profile, "context")).sort)
       expect(Dir.children(File.join(agents, "bin")).sort).to eq(%w[create-branch-name create-worktree pr-review-labels setup-worktree])
       # links every agent's instructions file, as the README's Instructions table says

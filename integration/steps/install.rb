@@ -10,7 +10,7 @@ Integration::Journey.step "install puts everything the configuration names in pl
   desk.moved(".claude/CLAUDE.md", ".claude/#{saved.first}")
 
   skills = Dir.children(desk.path(".agents/skills")).sort
-  expect "~/.agents/skills holds the four skills and the older one", skills == %w[bombe colossus enigma older-than-dota pr-review-cycle]
+  expect "~/.agents/skills holds the four skills, those about dota and the older one", skills == %w[bombe colossus dot-agent dota-concept dota-generate dota-install dota-list dota-refresh enigma older-than-dota pr-review-cycle]
   expect "the upstream skill came whole",
          desk.snapshot(".agents/skills/bombe").transform_values(&:last) ==
          { "SKILL.md" => Digest::SHA256.hexdigest(skill("bombe", "First edition.")), "notes.md" => Digest::SHA256.hexdigest("Kept beside the skill.\n") }
@@ -23,6 +23,10 @@ Integration::Journey.step "install puts everything the configuration names in pl
   expect("~/.agents holds real files, no links", desk.snapshot(".agents").values.none? { |(type, *)| type == "link" })
 
   expect("Claude finds every skill", skills.all? { desk.read(".claude/skills/#{it}/SKILL.md") == desk.read(".agents/skills/#{it}/SKILL.md") })
+  %w[.codex .config/opencode .gemini/config].each do |agent|
+    expect("~/#{agent} has the dot-agent skill", File.symlink?(desk.path("#{agent}/skills/dot-agent")) &&
+                                                 desk.read("#{agent}/skills/dot-agent/SKILL.md") == desk.read(".agents/skills/dot-agent/SKILL.md"))
+  end
   scripts = %w[create-branch-name create-worktree pr-review-labels setup-worktree]
   expect("~/.agents/bin holds the four scripts, ready to run",
          Dir.children(desk.path(".agents/bin")).sort == scripts && scripts.all? { File.executable?(desk.path(".agents/bin/#{it}")) })
