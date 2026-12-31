@@ -121,12 +121,17 @@ module Dot
       # @raise [ConfigError]
       def refresh(dry_run: false) = assemble(dry_run:, executables: false, newest: true)
 
+      # A profile with no configuration yet has no sources, and that is an answer:
+      # the skills about dota may be installed all the same.
+      #
       # @return [String] what is configured and what is installed
-      # @raise [ConfigError] when there is no valid profile
+      # @raise [ConfigError] when there is no profile, or its configuration is invalid
       def list
         work = resolved
+        file.profile!
         Listing.new(reporter:, runner:, staging: work.staging, divergent: Divergent.new(paths: work, manifest:))
-               .render(file.load.sources, manifest, commits: Commits.load(work.profile), config_label: file.label)
+               .render(file.written? ? file.load.sources : nil, manifest, commits: Commits.load(work.profile), config_label: file.label,
+                                                                          own: OwnSkills.installed(paths))
       end
 
       # Everything `install` would refuse about the profile, refused without

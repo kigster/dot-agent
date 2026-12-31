@@ -50,8 +50,11 @@ module Dot
         #   marker, a link where a profile file should be, or no configuration
         def ready!
           profile!
-          lost! unless File.file?(path)
+          lost! unless written?
         end
+
+        # @return [Boolean] whether the profile has a configuration
+        def written? = File.file?(path)
 
         # Refuses anything that is not a profile; a profile with no
         # configuration yet passes, since writing one is what `configure` does.

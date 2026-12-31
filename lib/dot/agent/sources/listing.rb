@@ -18,17 +18,18 @@ module Dot
           @staging = staging
         end
 
-        # @param sources [Array<Source>]
+        # @param sources [Array<Source>, nil] nil when there is no configuration yet
         # @param manifest [Manifest]
         # @param commits [Commits] what the profile records
         # @param config_label [String] where to add a source, said when there is none
+        # @param own [Array<String>] the skills about dota itself that are installed, which no source has
         # @return [String]
-        def render(sources, manifest, commits:, config_label:)
+        def render(sources, manifest, commits:, config_label:, own: [])
           @commits = commits
           lines = [bold("Configured sources")]
-          lines.concat(sources.empty? ? [note("none — add one to #{config_label}")] : sources.flat_map { describe(it) })
+          lines.concat(configured(sources, config_label))
           lines << "" << bold("Installed, by owner")
-          owners = manifest.owners
+          owners = own.empty? ? manifest.owners : manifest.owners.merge(OwnSkills::OWNER => own.size)
           lines.concat(owners.empty? ? [note("nothing installed yet — install first")] : owners.sort.map { |owner, count| "  #{owner.ljust(14)} #{count}" })
           lines.join("\n") << "\n"
         end
@@ -49,6 +50,15 @@ module Dot
 
         # @return [Commits]
         attr_reader :commits
+
+        # @param sources [Array<Source>, nil]
+        # @param config_label [String]
+        # @return [Array<String>]
+        def configured(sources, config_label)
+          return [note("none yet — run `dota configure` to write #{config_label}")] unless sources
+
+          sources.empty? ? [note("none — add one to #{config_label}")] : sources.flat_map { describe(it) }
+        end
 
         # @param source [Source]
         # @return [Array<String>]
