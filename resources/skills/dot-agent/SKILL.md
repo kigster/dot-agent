@@ -25,15 +25,15 @@ Propose a change to the profile to the user before you make it: it reaches every
 
 The user can type these. When they ask for the same thing in words, do what that skill says.
 
-| Command                                                 | What it does                                                   |
-| ------------------------------------------------------- | -------------------------------------------------------------- |
-| `/dota-generate [REPO]`                                 | Create the profile, then its configuration                     |
-| `/dota-install [agents] [skills] [executables] [hooks]` | Install those parts, or everything except hooks                |
-| `/dota-refresh`                                         | Move every source to its newest commit                         |
-| `/dota-list`                                            | Show every source and what it installed                        |
-| `/dota-concept [explain\|show]`                         | Open the diagrams of how `dota` works in the browser           |
-| `/dota-sdlc`                                            | Open the diagram of the review cycle and its labels            |
-| `/github-complete <pr-url or issue-url>`                | Work out what a pull request or an issue needs next, and do it |
+| Command                                                 | What it does                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `/dota-generate [REPO]`                                 | Create the profile, then its configuration                                |
+| `/dota-install [agents] [skills] [executables] [hooks]` | Install those parts, or everything except hooks                           |
+| `/dota-refresh`                                         | Move every source to its newest commit                                    |
+| `/dota-list`                                            | Show every source and what it installed                                   |
+| `/dota-concept [explain\|show]`                         | Open the diagrams of how `dota` works in the browser                      |
+| `/dota-sdlc`                                            | Open the diagram of the review cycle and its labels                       |
+| `/github-complete <pr-url or issue-url>`                | Work out what a pull request or an issue needs next, and do that one step |
 
 Each is a skill of its own beside this one, in `../<name>/SKILL.md`.
 
@@ -54,7 +54,7 @@ Each is a skill of its own beside this one, in `../<name>/SKILL.md`.
 - `dota COMMAND --help` lists the flags. `dota concept explain` explains the whole design.
 - `--overwrite` replaces edited copies, after saving them under `~/.agents/.backups`. Ask the user before you use it.
 - `dota local remove` and `dota local purge` take things off the machine. Run them only when the user asks for exactly that.
-- Exit codes: 0 done, 1 something failed (look for the `✗` lines), 64 wrong arguments, 65 `~/.agents` is a symlink, 78 the profile or its configuration needs fixing. The message says how.
+- Exit codes: 0 done, 1 something failed (look for the `✗` lines) or an option that does not exist, 2 or 64 wrong arguments, 65 `~/.agents` is a symlink, 78 the profile or its configuration needs fixing. The message says how.
 
 ## Submit a pull request into the review cycle
 
@@ -68,7 +68,7 @@ Labels show where a pull request is in its review. `pr-review-labels`, which the
 
 To find out what a pull request or an issue needs next, and do it: `/github-complete <pr-url or issue-url>`. To see the cycle as a diagram: `/dota-sdlc`.
 
-Never set a verdict on your own pull request, and never take off a label another agent set.
+Never set a verdict on your own pull request, and never take off a label another agent set, with one exception: the reviewer takes `review-addressed` and `completed` off when a new review starts.
 
 - Every label command, its exit codes and its errors: [`references/pr-review-labels.md`](references/pr-review-labels.md)
 - What the implementer and the reviewer each do, step by step: the `pr-review-cycle` skill, when it is installed.

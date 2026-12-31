@@ -170,7 +170,7 @@ We strongly recommend that you run `dota concept mermaid` or `dota concept show`
 | `dota version`                           | Print the version                                                                                                                 |
 | `dota completion bash\|zsh`              | Print a shell completion script                                                                                                   |
 
-Every command that changes your profile, your configuration or what is installed takes `-n` / `--dry-run`. `dota concept explain --markdown`, `--pdf`, `dota concept mermaid` and `dota concept sdlc` have no such flag: each writes one file, to a new temporary directory to open it or to the FILE you name with `-o`. Every command takes `--help`, and every command but `completion` takes `--profile DIR` and `-v` (full backtrace on failure).
+Every command that changes your profile, your configuration or what is installed takes `-n` / `--dry-run`. `dota concept explain --markdown`, `--pdf`, `dota concept mermaid` and `dota concept sdlc` have no such flag: each writes one file, to a new temporary directory to open it, and `explain` to the FILE you name with `-o` instead. Every command takes `--help`, and every command but `completion` takes `--profile DIR` and `-v` (full backtrace on failure).
 
 For shell completion, add one line to your shell's startup file:
 
@@ -526,22 +526,23 @@ Add `~/.agents/bin` to your `PATH`; `install` reminds you when it is missing. It
 
 Every `dota install`, `--no-skills` included, and every `dota agents install` also installs the skills that teach your agents `dota`. They need no line in the profile. They go into `~/.agents/skills` and are linked into the skills folder of each coding agent on the machine: Claude Code, Codex, Amp, opencode, Grok, Pi and Antigravity.
 
-| Skill                                                   | What it does                                                                                     |
-| :------------------------------------------------------ | :----------------------------------------------------------------------------------------------- |
-| `dot-agent`                                             | Teaches an agent `dota`, and how to take a pull request through review with `pr-review-labels`   |
-| `/dota-generate [REPO]`                                 | Creates your profile, then its configuration                                                     |
-| `/dota-install [agents] [skills] [executables] [hooks]` | Installs those parts, or everything the profile lists except hooks                               |
-| `/dota-refresh`                                         | Moves every source to its newest commit                                                          |
-| `/dota-list`                                            | Shows every source and what it installed                                                         |
-| `/dota-concept [explain\|show]`                         | Opens the diagrams of how `dota` works in your browser, or explains or draws them in the session |
-| `/dota-sdlc`                                            | Opens the diagram of the review cycle and its labels in your browser                             |
-| `/github-complete <pr-url or issue-url>`                | Works out what a pull request or an issue needs next, and does it: build, review, fix or merge   |
+| Skill                                                   | What it does                                                                                          |
+| :------------------------------------------------------ | :---------------------------------------------------------------------------------------------------- |
+| `dot-agent`                                             | Teaches an agent `dota`, and how to take a pull request through review with `pr-review-labels`        |
+| `/dota-generate [REPO]`                                 | Creates your profile, then its configuration                                                          |
+| `/dota-install [agents] [skills] [executables] [hooks]` | Installs those parts, or everything the profile lists except hooks                                    |
+| `/dota-refresh`                                         | Moves every source to its newest commit                                                               |
+| `/dota-list`                                            | Shows every source and what it installed                                                              |
+| `/dota-concept [explain\|show]`                         | Opens the diagrams of how `dota` works in your browser, or explains or draws them in the session      |
+| `/dota-sdlc`                                            | Opens the diagram of the review cycle and its labels in your browser                                  |
+| `/github-complete <pr-url or issue-url>`                | Works out what a pull request or an issue needs next, and does that step: build, review, fix or merge |
 
-- An unedited copy follows the gem. An edited one is left alone; `--overwrite` saves it under `~/.agents/.backups` and replaces it.
-- A skills folder that is itself a symlink, such as one kept with your dotfiles, gets no links. `dota` says so.
+- An unedited copy follows the gem. An edited one is left alone; `--overwrite` saves it under `~/.agents/.backups` and replaces it. `dota refresh` does not touch them.
+- A skill of the same name in your profile wins: `dota` leaves it alone and says so.
+- A skills folder that is a symlink, or is inside one, such as a `~/.config` kept with your dotfiles, gets no links. `dota` says so.
 - `dota local remove` takes the skills and their links off again.
 
-In Claude Code you type them as slash commands. None of them but `dot-agent` runs unless you ask for it.
+In Claude Code you type them as slash commands. There, none of them but `dot-agent` runs unless you ask for it. Other agents may not read that setting, so `/github-complete`, which can merge, says so in its text too.
 
 ### The review cycle and its labels
 
@@ -564,7 +565,7 @@ pr-review-labels <pr-or-issue-url> show                # the labels that are the
 - `review-rejected` and `review-opsec-issue` block the merge. Only the reviewer who set one lifts it, with `--clear-blocking`.
 - `-n` prints the `gh` commands and changes nothing.
 
-`/github-complete <pr-url or issue-url>` reads the labels and takes the next step: it builds an issue, reviews a pull request nobody has reviewed, fixes a rejected one, and merges one that is approved or passed, and completed. It asks first when a label says that a person should merge.
+`/github-complete <pr-url or issue-url>` reads the labels and takes the next step: it builds an issue, reviews a pull request nobody has reviewed, fixes a rejected one, and merges one that is approved or passed, cleared for security, and completed. One run does one step. It never merges over changes a person asked for, or commits nobody reviewed, and asks first when a label says that a person should merge.
 
 ### Instructions
 

@@ -23,7 +23,7 @@ It needs `gh`, logged in. The dot-agent gem puts it on `PATH`, and `dota install
 
 A pull request holds one verdict, one opsec and one risk label at most. Setting one takes off the others of its group. `complete` takes nothing off.
 
-`completed` on a pull request means it is ready to merge: approved or passed, every thread answered, CI green. On an issue it means the work is on the default branch.
+`completed` on a pull request means it is ready to merge: approved or passed, every thread answered, CI green. On an issue it means the work is on the default branch. No command takes it off, so a reviewer who starts a new round does: `gh pr edit <n> --remove-label completed`.
 
 ## Flags
 
@@ -45,6 +45,8 @@ The implementer sets `review-addressed` to submit a pull request again, once eve
 gh label create review-addressed --color A2FF02 2>/dev/null
 gh pr edit <n> --add-label review-addressed
 ```
+
+The reviewer takes it off when the next review starts: `gh pr edit <n> --remove-label review-addressed`.
 
 Whoever resolves conflicts with the base branch sets `conflicts-resolved` (`008B75`) the same way.
 
